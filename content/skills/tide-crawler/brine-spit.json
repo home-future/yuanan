@@ -1,0 +1,14 @@
+{
+  "id": "brine-spit",
+  "nameKey": "skill.brine-spit.name",
+  "iconId": "icon.brine-spit",
+  "castTicks": 30,
+  "cooldownTicks": 120,
+  "triggersGcd": true,
+  "cost": null,
+  "range": 6,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [{ "kind": "damage", "school": "frost", "base": 3, "powerCoef": 0.5 }]
+}

@@ -1,1 +1,14 @@
-{ "id": "dummy", "tier": "normal", "level": 1, "maxHp": 10 }
+{
+  "id": "dummy",
+  "nameKey": "monster.dummy.name",
+  "tier": "normal",
+  "level": 1,
+  "stats": { "maxHp": 100, "power": 10, "armor": 0, "resist": 0 },
+  "speedTilesPerSecond": 2,
+  "aggroRange": 5,
+  "leashRange": 10,
+  "attackRange": 1.2,
+  "skills": [{ "skillId": "bite", "weight": 1 }],
+  "xpReward": 30,
+  "respawnTicks": 60
+}

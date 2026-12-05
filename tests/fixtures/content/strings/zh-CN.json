@@ -1,0 +1,9 @@
+{
+  "class.caster.name": "施法者",
+  "skill.bolt.name": "弹",
+  "skill.zap.name": "电击",
+  "skill.ignite.name": "点燃",
+  "skill.bite.name": "咬",
+  "status.burn.name": "灼烧",
+  "monster.dummy.name": "木桩"
+}

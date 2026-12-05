@@ -2,8 +2,8 @@ import { z } from "zod";
 import { contentId, vec2 } from "./common";
 
 /**
- * 骨架阶段的最小地图格式：用字符行表示格子（"#" 不可走，"." 可走）。
- * 正式地图按 ADR 0004 改用 Tiled JSON，由 tiled.ts 转换成同一个 MapData 形状。
+ * 规则层使用的地图。由 tiled.ts 从 Tiled 导出的 JSON 转换而来；
+ * tiles 用字符行表示格子（"#" 不可走，"." 可走），转换后不再变。
  */
 export const mapSchema = z
   .strictObject({

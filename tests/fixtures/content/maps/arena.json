@@ -1,0 +1,181 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.11.2",
+  "orientation": "orthogonal",
+  "infinite": false,
+  "width": 12,
+  "height": 9,
+  "tilewidth": 32,
+  "tileheight": 32,
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "name": "t",
+      "tiles": [
+        {
+          "id": 0
+        },
+        {
+          "id": 1,
+          "properties": [
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": 1,
+      "name": "collision",
+      "type": "tilelayer",
+      "width": 12,
+      "height": 9,
+      "data": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "id": 2,
+      "name": "spawns",
+      "type": "objectgroup",
+      "objects": [
+        {
+          "id": 1,
+          "name": "player-start",
+          "type": "player",
+          "point": true,
+          "x": 80,
+          "y": 144
+        },
+        {
+          "id": 2,
+          "name": "dummy-1",
+          "type": "monster",
+          "point": true,
+          "x": 144,
+          "y": 144,
+          "properties": [
+            {
+              "name": "monsterId",
+              "type": "string",
+              "value": "dummy"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -4,5 +4,5 @@
     "lib": ["ES2023"],
     "types": ["node"]
   },
-  "include": ["src/sim", "src/content", "tools"]
+  "include": ["src/sim", "src/content", "src/save", "tools"]
 }

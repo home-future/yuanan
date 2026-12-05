@@ -1,0 +1,36 @@
+/**
+ * 程序生成的占位图形的调色板与图标颜色（ADR 0008：占位图形不用第三方授权，登记在 assets/LICENSES.csv）。
+ * 只放数据，不引用 Phaser，方便单测检查"每个技能的 iconId 都有颜色"。
+ * 色调按 GDD §11：雾蓝、礁石灰、灯塔暖黄。
+ */
+export const PALETTE = {
+  sea: 0x1c2a33,
+  sandLight: 0xd8c9a3,
+  sandDark: 0xd0c09a,
+  reef: 0x5c6770,
+  reefTop: 0x7a8791,
+  mist: 0x9fc3d6,
+  lamp: 0xf2c14e,
+  hpGood: 0x58b368,
+  hpEnemy: 0xc4473a,
+  mana: 0x4a7fd4,
+  xp: 0x8e63c7,
+  castBar: 0xf2c14e,
+  castInterrupt: 0xc4473a,
+  panel: 0x10181d,
+  panelEdge: 0x3a4a54,
+  text: "#e8f1f5",
+  textWarn: "#ff8a7a",
+  textGood: "#ffe08a",
+} as const;
+
+/** 图标 id -> 底色。技能栏用纯色圆角方块加首字表示。 */
+export const ICON_COLORS: Readonly<Record<string, number>> = {
+  "icon.mist-bolt": 0x7fa8c9,
+  "icon.frost-bolt": 0x4fb3e8,
+  "icon.kindle": 0xe0762f,
+  "icon.tide-claw": 0x6a8f7a,
+  "icon.brine-spit": 0x4b7d8c,
+};
+
+export const FALLBACK_ICON_COLOR = 0x888888;

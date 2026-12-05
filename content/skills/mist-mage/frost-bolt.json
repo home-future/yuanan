@@ -1,0 +1,14 @@
+{
+  "id": "frost-bolt",
+  "nameKey": "skill.frost-bolt.name",
+  "iconId": "icon.frost-bolt",
+  "castTicks": 30,
+  "cooldownTicks": 0,
+  "triggersGcd": true,
+  "cost": { "kind": "mana", "amount": 12 },
+  "range": 8,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [{ "kind": "damage", "school": "frost", "base": 10, "powerCoef": 1 }]
+}

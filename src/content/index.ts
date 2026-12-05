@@ -6,4 +6,14 @@ export {
   type RawContent,
   type ValidationResult,
 } from "./validate";
-export type { MapData, MonsterDef } from "./schema";
+export { convertTiledMap, type TiledConversion } from "./tiled";
+export type {
+  Balance,
+  ClassDef,
+  Effect,
+  MapData,
+  MonsterDef,
+  SkillDef,
+  StatBlock,
+  StatusDef,
+} from "./schema";

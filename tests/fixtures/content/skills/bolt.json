@@ -1,0 +1,14 @@
+{
+  "id": "bolt",
+  "nameKey": "skill.bolt.name",
+  "iconId": "icon.test",
+  "castTicks": 20,
+  "cooldownTicks": 0,
+  "triggersGcd": true,
+  "cost": { "kind": "mana", "amount": 10 },
+  "range": 6,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [{ "kind": "damage", "school": "frost", "base": 10, "powerCoef": 1 }]
+}

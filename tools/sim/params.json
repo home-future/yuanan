@@ -1,0 +1,7 @@
+{
+  "runsPerScenario": 200,
+  "firstSeed": 1000,
+  "reactionJitterTicks": 3,
+  "startOffsetTiles": 1.5,
+  "maxTicksPerRun": 1200
+}

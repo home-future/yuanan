@@ -1,7 +1,7 @@
 /**
  * 规则层核心类型（程序设计 §2）。
- * 骨架只含"角色移动 + 木桩"需要的字段；战斗相关字段（施法、冷却、仇恨等）在后续切片按程序设计补入。
  * GameState 是纯数据：可 JSON.stringify，不含函数、类实例、Map、Set。
+ * M1-01 只含雾术师打一只怪需要的字段；背包、装备、任务、嘲讽等在后续工作项按程序设计补入。
  */
 
 /** 非负整数。20 Hz，1 tick = 50 ms。 */
@@ -11,18 +11,57 @@ export type ContentId = string;
 /** 单位：格（可带小数）。 */
 export type Vec2 = { x: number; y: number };
 
+export type ResourceKind = "rage" | "mana" | "focus";
+
+export interface CastState {
+  skillId: ContentId;
+  targetId: EntityId | null;
+  startedAt: Tick;
+  endsAt: Tick;
+}
+
+export interface StatusInstance {
+  defId: ContentId;
+  sourceId: EntityId;
+  appliedAt: Tick;
+  expiresAt: Tick;
+  /** M1 不叠层，恒为 1。 */
+  stacks: number;
+  nextTickAt: Tick | null;
+}
+
 export interface Combatant {
   id: EntityId;
   pos: Vec2;
   facing: Vec2;
   hp: number;
+  /** 派生值，升级时重算。 */
   maxHp: number;
+  resource: { kind: ResourceKind; value: number; max: number } | null;
+  cast: CastState | null;
+  gcdUntil: Tick;
+  /** 技能 id -> 可再次使用的 tick。 */
+  cooldowns: Record<ContentId, Tick>;
+  statuses: StatusInstance[];
   dead: boolean;
+  /** 死亡已处理后，等到这个 tick 复活 / 重生；null 表示还没处理死亡（或活着）。 */
+  respawnAt: Tick | null;
 }
 
 export interface PlayerState extends Combatant {
+  classId: ContentId;
+  name: string;
+  level: number;
+  /** 当前等级内已累计的经验。满级后恒为 0。 */
+  xp: number;
+  targetId: EntityId | null;
   /** 当前移动方向（单位向量或 null）。由 move 指令设置，持续到下一条 move 指令。 */
   moveDir: Vec2 | null;
+}
+
+export interface ThreatEntry {
+  sourceId: EntityId;
+  value: number;
 }
 
 export interface MonsterState extends Combatant {
@@ -30,6 +69,9 @@ export interface MonsterState extends Combatant {
   /** 对应地图里的刷新点。 */
   spawnId: string;
   home: Vec2;
+  ai: "idle" | "chase" | "fight" | "leash";
+  /** 按 value 降序维护。 */
+  threat: ThreatEntry[];
 }
 
 export interface GameState {
@@ -43,9 +85,45 @@ export interface GameState {
 }
 
 /** 渲染层不直接改状态，只提交指令。 */
-export type Command = { type: "move"; dir: Vec2 | null };
+export type Command =
+  | { type: "move"; dir: Vec2 | null }
+  | { type: "useSkill"; skillId: ContentId; targetId?: EntityId }
+  | { type: "selectTarget"; targetId: EntityId | null }
+  | { type: "cycleTarget" }
+  /** 主动取消施法（Esc）。不触发 2 秒冷却（程序设计 §3.4 的 4.3）。 */
+  | { type: "cancelCast" };
 
-export type RejectReason = "invalid";
+export type RejectReason =
+  | "onGcd"
+  | "onCooldown"
+  | "noResource"
+  | "outOfRange"
+  | "noTarget"
+  | "casting"
+  | "dead"
+  | "notUnlocked"
+  | "invalid";
+
+export type CastInterruptReason = "moved" | "interrupted" | "targetLost" | "cancelled";
 
 /** 规则层返回事件供画面播放提示。事件不进存档。 */
-export type SimEvent = { type: "commandRejected"; reason: RejectReason };
+export type SimEvent =
+  | {
+      type: "damage";
+      sourceId: EntityId;
+      targetId: EntityId;
+      amount: number;
+      skillId: ContentId | null;
+    }
+  | { type: "castStart"; entityId: EntityId; skillId: ContentId }
+  | { type: "castComplete"; entityId: EntityId; skillId: ContentId }
+  | {
+      type: "castInterrupted";
+      entityId: EntityId;
+      skillId: ContentId;
+      reason: CastInterruptReason;
+    }
+  | { type: "commandRejected"; reason: RejectReason; skillId?: ContentId }
+  | { type: "death"; entityId: EntityId }
+  | { type: "levelUp"; level: number; unlockedSkills: ContentId[] }
+  | { type: "saveRequested"; reason: "levelUp" | "kill" };

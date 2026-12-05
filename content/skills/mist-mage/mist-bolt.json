@@ -1,0 +1,14 @@
+{
+  "id": "mist-bolt",
+  "nameKey": "skill.mist-bolt.name",
+  "iconId": "icon.mist-bolt",
+  "castTicks": 20,
+  "cooldownTicks": 0,
+  "triggersGcd": true,
+  "cost": null,
+  "range": 8,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [{ "kind": "damage", "school": "frost", "base": 6, "powerCoef": 0.5 }]
+}
