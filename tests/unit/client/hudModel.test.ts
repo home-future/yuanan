@@ -17,7 +17,7 @@ function mage(level = 4): GameState {
   });
   const monster = state.monsters[0]!;
   state.player.targetId = monster.id;
-  monster.aggroRange; // 怪物保持待机：把它放到仇恨半径之外
+  // 怪物保持待机：把它放到仇恨半径之外
   monster.pos = { x: 11.5, y: 5.5 };
   return state;
 }
@@ -56,7 +56,7 @@ describe("hudModel: 技能栏、公共冷却、施法条", () => {
     expect(mid.gcdFraction).toBeCloseTo((20 - 9.5) / 20, 5);
     expect(mid.cast?.fraction).toBeCloseTo(9.5 / 30, 5);
 
-    for (let i = 0; i < 12; i++) step(state, [], real); // state.tick = 22，公共冷却已结束，施法已完成
+    for (let i = 0; i < 22; i++) step(state, [], real); // state.tick = 32，公共冷却已结束，30 tick 的施法已完成
     const done = buildHudModel(state, real, 0);
     expect(done.gcdFraction).toBe(0);
     expect(done.cast).toBeNull();
@@ -85,7 +85,14 @@ describe("hudModel: 技能栏、公共冷却、施法条", () => {
 
   it("头像：等级、血量、法力、经验；满级没有升级所需经验", () => {
     const model = buildHudModel(mage(4), real, 0);
-    expect(model.player).toMatchObject({ name: "旅人", level: 4, mana: 100, maxMana: 100, xp: 0, xpToNext: 300 });
+    expect(model.player).toMatchObject({
+      name: "旅人",
+      level: 4,
+      mana: 100,
+      maxMana: 100,
+      xp: 0,
+      xpToNext: 300,
+    });
     expect(buildHudModel(mage(10), real, 0).player.xpToNext).toBeNull();
   });
 });

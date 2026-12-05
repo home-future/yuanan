@@ -10,7 +10,10 @@ export function xpForKill(
   reward: number,
 ): number {
   const { xpLevelDiffStep, xpScaleMax } = content.balance;
-  const scale = Math.min(xpScaleMax, Math.max(0, 1 + (monsterLevel - playerLevel) * xpLevelDiffStep));
+  const scale = Math.min(
+    xpScaleMax,
+    Math.max(0, 1 + (monsterLevel - playerLevel) * xpLevelDiffStep),
+  );
   return Math.round(reward * scale);
 }
 

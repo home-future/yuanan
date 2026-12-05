@@ -27,11 +27,7 @@ function arriveHome(monster: MonsterState): void {
  * step 第 4 步：怪物选目标、换状态、决定用哪个技能。
  * 技能走与玩家相同的 checkUseSkill / beginSkill，冷却规则一致。
  */
-export function aiSystem(
-  state: GameState,
-  content: ContentDb,
-  events: SimEvent[],
-): void {
+export function aiSystem(state: GameState, content: ContentDb, events: SimEvent[]): void {
   const player = state.player;
   const map = content.getMap(state.mapId);
 

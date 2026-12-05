@@ -14,7 +14,17 @@ const simBoundary = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist", "dist-smoke", "node_modules", "docs", "playwright-report", "test-results", "sim-report"] },
+  {
+    ignores: [
+      "dist",
+      "dist-smoke",
+      "node_modules",
+      "docs",
+      "playwright-report",
+      "test-results",
+      "sim-report",
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

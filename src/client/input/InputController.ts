@@ -49,7 +49,9 @@ export class InputController {
     });
     if (Phaser.Input.Keyboard.JustDown(this.tab)) commands.push({ type: "cycleTarget" });
     if (Phaser.Input.Keyboard.JustDown(this.esc)) {
-      commands.push(playerCasting ? { type: "cancelCast" } : { type: "selectTarget", targetId: null });
+      commands.push(
+        playerCasting ? { type: "cancelCast" } : { type: "selectTarget", targetId: null },
+      );
     }
     return commands;
   }

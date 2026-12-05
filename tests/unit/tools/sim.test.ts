@@ -8,7 +8,12 @@ import { buildContentDb } from "../../../src/content";
 import { loadContentFromFs } from "../../../tools/content/loadFs";
 import { mistMageBot } from "../../../tools/sim/bots/mistMage";
 import { evaluate, MIN_RUNS } from "../../../tools/sim/report";
-import { runOne, runScenario, type ScenarioResult, type SimParams } from "../../../tools/sim/scenario";
+import {
+  runOne,
+  runScenario,
+  type ScenarioResult,
+  type SimParams,
+} from "../../../tools/sim/scenario";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const content = buildContentDb(loadContentFromFs(new URL("../../../content/", import.meta.url)));
@@ -61,7 +66,8 @@ describe("tools/sim: 断言", () => {
   });
 
   it("平均击杀时间过短（< 8 秒）、过长（> 12 秒）都失败；边界值通过", () => {
-    const at = (mean: number) => evaluate({ ...base, killTicks: { ...base.killTicks, mean } }, params);
+    const at = (mean: number) =>
+      evaluate({ ...base, killTicks: { ...base.killTicks, mean } }, params);
     expect(at(159).some((a) => !a.ok)).toBe(true);
     expect(at(241).some((a) => !a.ok)).toBe(true);
     expect(at(160).every((a) => a.ok)).toBe(true);

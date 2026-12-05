@@ -1,11 +1,4 @@
-import type {
-  Balance,
-  ClassDef,
-  MapData,
-  MonsterDef,
-  SkillDef,
-  StatusDef,
-} from "./schema";
+import type { Balance, ClassDef, MapData, MonsterDef, SkillDef, StatusDef } from "./schema";
 
 /** 校验后的内存内容库，只读，按 id 查询。 */
 export interface ContentDb {

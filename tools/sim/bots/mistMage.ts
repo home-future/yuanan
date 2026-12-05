@@ -30,9 +30,7 @@ export const mistMageBot: Bot = {
       return mana >= (content.getSkill(skillId).cost?.amount ?? 0);
     };
 
-    const burning = target.statuses.some(
-      (s) => s.defId === "kindled" && s.sourceId === player.id,
-    );
+    const burning = target.statuses.some((s) => s.defId === "kindled" && s.sourceId === player.id);
     let skillId: string | null = null;
     if (!burning && canUse("kindle")) skillId = "kindle";
     else if (canUse("frost-bolt")) skillId = "frost-bolt";

@@ -31,8 +31,7 @@ export interface RawContent {
 }
 
 export type ValidationResult =
-  | { ok: true; db: ContentDb; errors: [] }
-  | { ok: false; db: null; errors: string[] };
+  { ok: true; db: ContentDb; errors: [] } | { ok: false; db: null; errors: string[] };
 
 interface Parser<T> {
   safeParse(

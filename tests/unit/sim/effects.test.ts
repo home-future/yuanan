@@ -179,9 +179,7 @@ describe("effects: applyStatus（持续伤害）", () => {
     const content = quiet();
     const state = setup(content);
     monsterOf(state).dead = true;
-    expect(
-      step(state, [ignite], content).some((e) => e.type === "commandRejected"),
-    ).toBe(true);
+    expect(step(state, [ignite], content).some((e) => e.type === "commandRejected")).toBe(true);
     expect(monsterOf(state).statuses).toEqual([]);
   });
 });

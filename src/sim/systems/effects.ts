@@ -63,7 +63,8 @@ export function applyEffects(
   skill: SkillDef,
   events: SimEvent[],
 ): void {
-  for (const effect of skill.effects) applyEffect(state, content, caster, target, skill, effect, events);
+  for (const effect of skill.effects)
+    applyEffect(state, content, caster, target, skill, effect, events);
 }
 
 function applyEffect(
@@ -98,9 +99,7 @@ function applyEffect(
       const def = content.getStatus(effect.statusId);
       const expiresAt = state.tick + effect.durationTicks;
       // 同一来源同一状态：刷新持续时间，不叠层（M1）
-      const existing = target.statuses.find(
-        (s) => s.defId === def.id && s.sourceId === caster.id,
-      );
+      const existing = target.statuses.find((s) => s.defId === def.id && s.sourceId === caster.id);
       if (existing) {
         existing.expiresAt = expiresAt;
       } else {

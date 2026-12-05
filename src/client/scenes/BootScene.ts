@@ -45,7 +45,10 @@ export class BootScene extends Phaser.Scene {
     ];
     steps.forEach((run, i) => {
       run();
-      fill.clear().fillStyle(PALETTE.lamp, 1).fillRect(x, y, (barW * (i + 1)) / steps.length, 16);
+      fill
+        .clear()
+        .fillStyle(PALETTE.lamp, 1)
+        .fillRect(x, y, (barW * (i + 1)) / steps.length, 16);
     });
 
     this.scene.start("World", this.payload);

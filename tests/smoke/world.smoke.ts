@@ -30,7 +30,7 @@ function watchProblems(page: Page): string[] {
   return problems;
 }
 
-test("页面加载无控制台错误，且显示地图、角色和木桩", async ({ page }) => {
+test("页面加载无控制台错误，且显示地图、角色和怪物", async ({ page }) => {
   const problems = watchProblems(page);
   await page.goto("/");
 
@@ -40,7 +40,7 @@ test("页面加载无控制台错误，且显示地图、角色和木桩", async
     .toBeGreaterThan(0);
 
   const state = await getState(page);
-  expect(state.monsters.map((m) => m.defId)).toEqual(["training-dummy"]);
+  expect(state.monsters.map((m) => m.defId)).toEqual(["tide-crawler"]);
 
   // 给浏览器一点时间发出 favicon 等自动请求
   await page.waitForTimeout(500);

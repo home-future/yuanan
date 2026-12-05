@@ -38,8 +38,12 @@ describe("createNewGame", () => {
   });
 
   it("等级超出范围时抛错", () => {
-    expect(() => createNewGame(content, { mapId: MAP, classId: CLASS, name: "x", seed: 1, level: 0 })).toThrow();
-    expect(() => createNewGame(content, { mapId: MAP, classId: CLASS, name: "x", seed: 1, level: 11 })).toThrow();
+    expect(() =>
+      createNewGame(content, { mapId: MAP, classId: CLASS, name: "x", seed: 1, level: 0 }),
+    ).toThrow();
+    expect(() =>
+      createNewGame(content, { mapId: MAP, classId: CLASS, name: "x", seed: 1, level: 11 }),
+    ).toThrow();
   });
 });
 
@@ -193,7 +197,10 @@ describe("确定性（验收：同种子同指令序列跑 1000 tick，JSON.stri
   function script(state: GameState, tick: number): Command[] {
     const id = state.monsters[0]?.id ?? 0;
     const table: Record<number, Command[]> = {
-      0: [{ type: "selectTarget", targetId: id }, { type: "useSkill", skillId: "kindle" }],
+      0: [
+        { type: "selectTarget", targetId: id },
+        { type: "useSkill", skillId: "kindle" },
+      ],
       20: [{ type: "useSkill", skillId: "frost-bolt" }],
       45: [{ type: "move", dir: { x: -1, y: 0 } }],
       47: [{ type: "move", dir: null }],
@@ -203,7 +210,10 @@ describe("确定性（验收：同种子同指令序列跑 1000 tick，JSON.stri
       200: [{ type: "useSkill", skillId: "frost-bolt" }],
       260: [{ type: "cycleTarget" }, { type: "useSkill", skillId: "mist-bolt" }],
       400: [{ type: "move", dir: { x: 0, y: 1 } }],
-      430: [{ type: "move", dir: null }, { type: "useSkill", skillId: "kindle" }],
+      430: [
+        { type: "move", dir: null },
+        { type: "useSkill", skillId: "kindle" },
+      ],
       600: [{ type: "useSkill", skillId: "frost-bolt" }],
       700: [{ type: "move", dir: { x: 1, y: -1 } }],
     };

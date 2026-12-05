@@ -170,7 +170,10 @@ export class WorldScene extends Phaser.Scene {
           this.setPrompt(this.content.text(`ui.reject.${event.reason}`), time);
           break;
         case "levelUp":
-          this.setPrompt(this.content.text("ui.levelUp").replace("{level}", String(event.level)), time);
+          this.setPrompt(
+            this.content.text("ui.levelUp").replace("{level}", String(event.level)),
+            time,
+          );
           break;
         default:
           break;
@@ -216,15 +219,21 @@ export class WorldScene extends Phaser.Scene {
     const map = this.content.getMap(MAP_ID);
     map.tiles.forEach((row, ty) => {
       [...row].forEach((cell, tx) => {
-        const key = cell === "#" ? "tile-reef" : (tx + ty) % 2 === 0 ? "tile-sand-a" : "tile-sand-b";
-        this.add.image(tx * TILE, ty * TILE, key).setOrigin(0, 0).setDepth(0);
+        const key =
+          cell === "#" ? "tile-reef" : (tx + ty) % 2 === 0 ? "tile-sand-a" : "tile-sand-b";
+        this.add
+          .image(tx * TILE, ty * TILE, key)
+          .setOrigin(0, 0)
+          .setDepth(0);
       });
     });
   }
 
   private createPlayerView(): Phaser.GameObjects.Container {
     const body = this.add.circle(0, 0, 14, 0x2f6f9f).setStrokeStyle(3, PALETTE.lamp);
-    const hat = this.add.triangle(0, -14, -12, 8, 12, 8, 0, -12, 0x9fc3d6).setStrokeStyle(2, 0x2f4f66);
+    const hat = this.add
+      .triangle(0, -14, -12, 8, 12, 8, 0, -12, 0x9fc3d6)
+      .setStrokeStyle(2, 0x2f4f66);
     const nose = this.add.circle(0, 8, 4, PALETTE.lamp);
     return this.add.container(0, 0, [body, nose, hat]).setDepth(5);
   }
@@ -271,6 +280,10 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.lastHud = buildHudModel(state, this.content, alpha);
-    this.hud.update(this.lastHud, this.prompt && time < this.prompt.until ? this.prompt.text : null, state.player.dead);
+    this.hud.update(
+      this.lastHud,
+      this.prompt && time < this.prompt.until ? this.prompt.text : null,
+      state.player.dead,
+    );
   }
 }

@@ -20,7 +20,12 @@ const tiledSchema = z.object({
     z.object({
       firstgid: z.number().int().positive(),
       tiles: z
-        .array(z.object({ id: z.number().int().nonnegative(), properties: z.array(property).optional() }))
+        .array(
+          z.object({
+            id: z.number().int().nonnegative(),
+            properties: z.array(property).optional(),
+          }),
+        )
         .optional(),
     }),
   ),

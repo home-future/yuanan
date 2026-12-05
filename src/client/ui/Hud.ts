@@ -51,10 +51,7 @@ export class Hud {
       x: number,
       y: number,
       style: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {},
-    ): Phaser.GameObjects.Text =>
-      scene.add
-        .text(x, y, "", { ...base, ...style })
-        .setDepth(31);
+    ): Phaser.GameObjects.Text => scene.add.text(x, y, "", { ...base, ...style }).setDepth(31);
 
     this.playerText = text(14, 12);
     this.xpText = text(14, 62, { fontSize: "11px", color: "#b9a3dd" });
@@ -121,7 +118,7 @@ export class Hud {
     this.g.fillStyle(PALETTE.panel, 0.85).fillRoundedRect(8, 6, 224, 74, 6);
     this.g.lineStyle(1, PALETTE.panelEdge, 1).strokeRoundedRect(8, 6, 224, 74, 6);
     this.playerText.setText(
-      `${p.name}　${this.content.text("ui.level").replace("{level}", String(p.level))}`,
+      `${p.name} ${this.content.text("ui.level").replace("{level}", String(p.level))}`,
     );
     this.bar(14, 30, 212, 12, p.hp / p.maxHp, PALETTE.hpGood);
     this.bar(14, 46, 212, 10, p.maxMana > 0 ? p.mana / p.maxMana : 0, PALETTE.mana);
@@ -144,7 +141,9 @@ export class Hud {
     }
     this.g.fillStyle(PALETTE.panel, 0.85).fillRoundedRect(240, 6, 224, 52, 6);
     this.g.lineStyle(1, PALETTE.panelEdge, 1).strokeRoundedRect(240, 6, 224, 52, 6);
-    this.targetText.setText(`${t.name}　${this.content.text("ui.level").replace("{level}", String(t.level))}`);
+    this.targetText.setText(
+      `${t.name} ${this.content.text("ui.level").replace("{level}", String(t.level))}`,
+    );
     this.bar(246, 30, 212, 12, t.hp / t.maxHp, PALETTE.hpEnemy);
   }
 
@@ -156,7 +155,9 @@ export class Hud {
       const widgets = this.slotWidgets[i];
 
       this.g.fillStyle(slot.unlocked ? color : 0x39434a, 1).fillRoundedRect(x, y, SLOT, SLOT, 8);
-      this.g.lineStyle(2, slot.onGcd ? PALETTE.lamp : PALETTE.panelEdge, 1).strokeRoundedRect(x, y, SLOT, SLOT, 8);
+      this.g
+        .lineStyle(2, slot.onGcd ? PALETTE.lamp : PALETTE.panelEdge, 1)
+        .strokeRoundedRect(x, y, SLOT, SLOT, 8);
 
       // 冷却转圈：阴影从顶部开始顺时针退去，剩多少比例就盖多少
       if (slot.sweep > 0) {

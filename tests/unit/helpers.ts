@@ -2,13 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildContentDb, type ContentDb, type RawContent } from "../../src/content";
-import {
-  createNewGame,
-  step,
-  type Command,
-  type GameState,
-  type SimEvent,
-} from "../../src/sim";
+import { createNewGame, step, type Command, type GameState, type SimEvent } from "../../src/sim";
 
 const fixtureRoot = new URL("../fixtures/content/", import.meta.url);
 
@@ -18,7 +12,8 @@ function readKind(kind: string): Record<string, unknown> {
     for (const name of readdirSync(dir).sort()) {
       const full = join(dir, name);
       if (statSync(full).isDirectory()) walk(full);
-      else if (name.endsWith(".json")) out[basename(name, ".json")] = JSON.parse(readFileSync(full, "utf8"));
+      else if (name.endsWith(".json"))
+        out[basename(name, ".json")] = JSON.parse(readFileSync(full, "utf8"));
     }
   };
   walk(fileURLToPath(new URL(`${kind}/`, fixtureRoot)));

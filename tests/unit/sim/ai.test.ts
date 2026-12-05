@@ -126,7 +126,11 @@ describe("ai: 怪物的施法", () => {
     monsterOf(state).pos = { x: 5.5, y: 1.5 };
     monsterOf(state).home = { x: 5.5, y: 1.5 };
     const first = step(state, [], casting);
-    expect(first).toContainEqual({ type: "castStart", entityId: monsterOf(state).id, skillId: "spit" });
+    expect(first).toContainEqual({
+      type: "castStart",
+      entityId: monsterOf(state).id,
+      skillId: "spit",
+    });
     expect(monsterOf(state).cast?.endsAt).toBe(10);
     const posDuringCast = { ...monsterOf(state).pos };
     const events = run(state, casting, 10);

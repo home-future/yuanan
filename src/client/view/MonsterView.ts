@@ -51,9 +51,7 @@ export class MonsterView {
     if (!visible) return;
 
     const def = content.getMonster(monster.defId);
-    this.nameText
-      .setText(`${content.text(def.nameKey)}  ${def.level}`)
-      .setPosition(px, py - 38);
+    this.nameText.setText(`${content.text(def.nameKey)}  ${def.level}`).setPosition(px, py - 38);
 
     if (isTarget) {
       overlay.lineStyle(2, PALETTE.lamp, 1).strokeEllipse(px, py + 14, 50, 18);
@@ -68,7 +66,10 @@ export class MonsterView {
 
     if (monster.cast) {
       const { startedAt, endsAt, skillId } = monster.cast;
-      const fraction = Math.min(1, Math.max(0, (now - startedAt) / Math.max(1, endsAt - startedAt)));
+      const fraction = Math.min(
+        1,
+        Math.max(0, (now - startedAt) / Math.max(1, endsAt - startedAt)),
+      );
       const cy = barY - 24;
       overlay.fillStyle(0x000000, 0.7).fillRect(barX - 1, cy - 1, BAR_W + 2, 7);
       overlay.fillStyle(PALETTE.castBar, 1).fillRect(barX, cy, BAR_W * fraction, 5);

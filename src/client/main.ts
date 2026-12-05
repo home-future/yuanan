@@ -17,7 +17,11 @@ async function main(): Promise<void> {
     store = new LocalStorageSaveStore(window.localStorage);
     save = await store.load();
   } catch (error) {
-    if (error instanceof SaveError && (error.kind === "corrupt" || error.kind === "newer") && store) {
+    if (
+      error instanceof SaveError &&
+      (error.kind === "corrupt" || error.kind === "newer") &&
+      store
+    ) {
       await showSaveProblem(content, error);
       await store.clear();
       save = null;

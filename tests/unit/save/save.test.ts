@@ -46,7 +46,16 @@ describe("migrate", () => {
   });
 
   it("不是对象、缺版本号、版本不是正整数：corrupt", () => {
-    for (const raw of [null, 5, "text", [], {}, { schemaVersion: "1" }, { schemaVersion: 0 }, { schemaVersion: 1.5 }]) {
+    for (const raw of [
+      null,
+      5,
+      "text",
+      [],
+      {},
+      { schemaVersion: "1" },
+      { schemaVersion: 0 },
+      { schemaVersion: 1.5 },
+    ]) {
       expect(kindOf(() => migrate(raw))).toBe("corrupt");
     }
   });
@@ -85,7 +94,9 @@ describe("migrate", () => {
   });
 
   it("缺少某一步迁移：corrupt", () => {
-    const gap: Migration[] = [{ from: 1, to: 2, run: (raw) => ({ ...(raw as object), schemaVersion: 2 }) }];
+    const gap: Migration[] = [
+      { from: 1, to: 2, run: (raw) => ({ ...(raw as object), schemaVersion: 2 }) },
+    ];
     expect(kindOf(() => applyMigrations({ schemaVersion: 1 }, 1, 3, gap))).toBe("corrupt");
   });
 
@@ -131,7 +142,10 @@ describe("codec: toSaveFile / fromSaveFile", () => {
   });
 
   it("经验超过本级所需（手改过）：压回合法范围；满级经验归零", () => {
-    const over: SaveFile = { ...v1Sample, character: { ...v1Sample.character, level: 3, xp: 9999 } };
+    const over: SaveFile = {
+      ...v1Sample,
+      character: { ...v1Sample.character, level: 3, xp: 9999 },
+    };
     expect(fromSaveFile(over, content, { mapId: "arena", seed: 1 }).player.xp).toBe(149);
     const max: SaveFile = { ...v1Sample, character: { ...v1Sample.character, level: 10, xp: 500 } };
     expect(fromSaveFile(max, content, { mapId: "arena", seed: 1 }).player.xp).toBe(0);
@@ -182,7 +196,9 @@ describe("LocalStorageSaveStore", () => {
     await store.save(file);
     const before = storage.data.get(SAVE_KEY);
     storage.failKeys.add(SAVE_KEY_TMP);
-    await expect(store.save({ ...file, character: { ...file.character, level: 9 } })).rejects.toMatchObject({
+    await expect(
+      store.save({ ...file, character: { ...file.character, level: 9 } }),
+    ).rejects.toMatchObject({
       kind: "storage",
     });
     expect(storage.data.get(SAVE_KEY)).toBe(before);
@@ -194,9 +210,9 @@ describe("LocalStorageSaveStore", () => {
     await store.save(file);
     const before = storage.data.get(SAVE_KEY);
     storage.failKeys.add(SAVE_KEY);
-    await expect(store.save({ ...file, character: { ...file.character, level: 9 } })).rejects.toBeInstanceOf(
-      SaveError,
-    );
+    await expect(
+      store.save({ ...file, character: { ...file.character, level: 9 } }),
+    ).rejects.toBeInstanceOf(SaveError);
     expect(storage.data.get(SAVE_KEY)).toBe(before);
     expect(storage.data.has(SAVE_KEY_TMP)).toBe(false);
   });
@@ -222,7 +238,9 @@ describe("LocalStorageSaveStore", () => {
     const storage = new MemoryStorage();
     const text = JSON.stringify({ ...file, character: { ...file.character, level: 99 } });
     storage.setItem(SAVE_KEY, text);
-    await expect(new LocalStorageSaveStore(storage).load()).rejects.toMatchObject({ kind: "corrupt" });
+    await expect(new LocalStorageSaveStore(storage).load()).rejects.toMatchObject({
+      kind: "corrupt",
+    });
     expect(storage.data.get(SAVE_KEY_CORRUPT)).toBe(text);
   });
 
@@ -230,7 +248,10 @@ describe("LocalStorageSaveStore", () => {
     const storage = new MemoryStorage();
     const text = JSON.stringify({ ...file, schemaVersion: 2, future: true });
     storage.setItem(SAVE_KEY, text);
-    await expect(new LocalStorageSaveStore(storage).load()).rejects.toMatchObject({ kind: "newer", raw: text });
+    await expect(new LocalStorageSaveStore(storage).load()).rejects.toMatchObject({
+      kind: "newer",
+      raw: text,
+    });
     expect(storage.data.get(SAVE_KEY)).toBe(text);
     expect(storage.data.has(SAVE_KEY_CORRUPT)).toBe(false);
   });
@@ -239,7 +260,9 @@ describe("LocalStorageSaveStore", () => {
     const storage = new MemoryStorage();
     storage.setItem(SAVE_KEY, "garbage");
     storage.failKeys.add(SAVE_KEY_CORRUPT);
-    await expect(new LocalStorageSaveStore(storage).load()).rejects.toMatchObject({ kind: "corrupt" });
+    await expect(new LocalStorageSaveStore(storage).load()).rejects.toMatchObject({
+      kind: "corrupt",
+    });
   });
 
   it("浏览器存储读取抛错：storage 错误", async () => {
@@ -250,7 +273,9 @@ describe("LocalStorageSaveStore", () => {
       setItem: () => {},
       removeItem: () => {},
     };
-    await expect(new LocalStorageSaveStore(broken).load()).rejects.toMatchObject({ kind: "storage" });
+    await expect(new LocalStorageSaveStore(broken).load()).rejects.toMatchObject({
+      kind: "storage",
+    });
   });
 
   it("clear 删除主档、临时档、备份，保留 .corrupt", async () => {

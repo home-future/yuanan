@@ -145,7 +145,6 @@ export function runScenario(
       min: times[0] ?? Number.NaN,
       max: times[times.length - 1] ?? Number.NaN,
     },
-    hpLeftPercentMean:
-      results.reduce((sum, r) => sum + r.hpLeftPercent, 0) / (results.length || 1),
+    hpLeftPercentMean: results.reduce((sum, r) => sum + r.hpLeftPercent, 0) / (results.length || 1),
   };
 }

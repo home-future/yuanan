@@ -45,7 +45,9 @@ describe("内容校验: 坏数据必须报错", () => {
     const errors = errorsOf((raw) => {
       delete (raw.monsters["dummy"] as Obj)["xpReward"];
     });
-    expect(errors.some((e) => e.includes("monsters/dummy.json") && e.includes("xpReward"))).toBe(true);
+    expect(errors.some((e) => e.includes("monsters/dummy.json") && e.includes("xpReward"))).toBe(
+      true,
+    );
   });
 
   it("未知字段", () => {
@@ -74,16 +76,23 @@ describe("内容校验: 坏数据必须报错", () => {
 
   it("悬空引用：职业引用不存在的技能", () => {
     const errors = errorsOf((raw) => {
-      (raw.classes["caster"] as { skills: Obj[] }).skills.push({ skillId: "no-skill", unlockLevel: 5 });
+      (raw.classes["caster"] as { skills: Obj[] }).skills.push({
+        skillId: "no-skill",
+        unlockLevel: 5,
+      });
     });
-    expect(errors.some((e) => e.includes("classes/caster.json") && e.includes("no-skill"))).toBe(true);
+    expect(errors.some((e) => e.includes("classes/caster.json") && e.includes("no-skill"))).toBe(
+      true,
+    );
   });
 
   it("悬空引用：怪物引用不存在的技能", () => {
     const errors = errorsOf((raw) => {
       (raw.monsters["dummy"] as { skills: Obj[] }).skills = [{ skillId: "no-skill", weight: 1 }];
     });
-    expect(errors.some((e) => e.includes("monsters/dummy.json") && e.includes("no-skill"))).toBe(true);
+    expect(errors.some((e) => e.includes("monsters/dummy.json") && e.includes("no-skill"))).toBe(
+      true,
+    );
   });
 
   it("悬空引用：技能引用不存在的状态", () => {
@@ -92,7 +101,9 @@ describe("内容校验: 坏数据必须报错", () => {
         { kind: "applyStatus", statusId: "no-status", durationTicks: 10 },
       ];
     });
-    expect(errors.some((e) => e.includes("skills/ignite.json") && e.includes("no-status"))).toBe(true);
+    expect(errors.some((e) => e.includes("skills/ignite.json") && e.includes("no-status"))).toBe(
+      true,
+    );
   });
 
   it("悬空引用：文字键不在 strings/zh-CN.json 里", () => {
@@ -132,8 +143,14 @@ describe("内容校验: 坏数据必须报错", () => {
   });
 
   it("缺 balance/global.json 或 strings/zh-CN.json", () => {
-    expect(errorsOf((raw) => void delete raw.balance["global"]).some((e) => e.includes("balance/global.json"))).toBe(true);
-    expect(errorsOf((raw) => void delete raw.strings["zh-CN"]).some((e) => e.includes("zh-CN"))).toBe(true);
+    expect(
+      errorsOf((raw) => void delete raw.balance["global"]).some((e) =>
+        e.includes("balance/global.json"),
+      ),
+    ).toBe(true);
+    expect(
+      errorsOf((raw) => void delete raw.strings["zh-CN"]).some((e) => e.includes("zh-CN")),
+    ).toBe(true);
   });
 
   it("重复的 spawnId", () => {
@@ -163,10 +180,20 @@ describe("内容校验: 坏数据必须报错", () => {
 
     const sealed = errorsOf((raw) => {
       // 在 (10.5, 4.5) 周围围一圈墙，刷新点放进去
-      const map = raw.maps["arena"] as { width: number; layers: { data?: number[]; objects?: Obj[] }[] };
+      const map = raw.maps["arena"] as {
+        width: number;
+        layers: { data?: number[]; objects?: Obj[] }[];
+      };
       const data = map.layers[0]!.data!;
       for (const [x, y] of [
-        [9, 3], [10, 3], [11, 3], [9, 4], [11, 4], [9, 5], [10, 5], [11, 5],
+        [9, 3],
+        [10, 3],
+        [11, 3],
+        [9, 4],
+        [11, 4],
+        [9, 5],
+        [10, 5],
+        [11, 5],
       ] as const) {
         data[y * map.width + x] = 2;
       }

@@ -67,13 +67,11 @@ export function commandsSystem(
         // Tab：从近到远依次切换活着的敌人；距离相同按 id
         const candidates = state.monsters
           .filter((m) => !m.dead)
-          .sort(
-            (a, b) =>
-              distance(player.pos, a.pos) - distance(player.pos, b.pos) || a.id - b.id,
-          );
+          .sort((a, b) => distance(player.pos, a.pos) - distance(player.pos, b.pos) || a.id - b.id);
         if (candidates.length === 0) break;
         const index = candidates.findIndex((m) => m.id === player.targetId);
-        player.targetId = (candidates[(index + 1) % candidates.length] ?? candidates[0])?.id ?? null;
+        player.targetId =
+          (candidates[(index + 1) % candidates.length] ?? candidates[0])?.id ?? null;
         break;
       }
 

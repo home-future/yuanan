@@ -35,9 +35,7 @@ function monsterBlocked(
   if (boxHitsWall(map, x, y, MONSTER_HALF_SIZE)) return true;
   if (!avoidPlayer || state.player.dead) return false;
   const reach = PLAYER_HALF_SIZE + MONSTER_HALF_SIZE;
-  return (
-    Math.abs(state.player.pos.x - x) < reach && Math.abs(state.player.pos.y - y) < reach
-  );
+  return Math.abs(state.player.pos.x - x) < reach && Math.abs(state.player.pos.y - y) < reach;
 }
 
 /** 怪物这个 tick 要去哪里：回归时是出生点，追击和战斗时是仇恨最高者；不需要动返回 null。 */
@@ -71,8 +69,10 @@ function moveMonster(
   const avoidPlayer = monster.ai !== "leash";
 
   const next: Vec2 = { x: monster.pos.x, y: monster.pos.y };
-  if (stepX !== 0 && !monsterBlocked(state, map, next.x + stepX, next.y, avoidPlayer)) next.x += stepX;
-  if (stepY !== 0 && !monsterBlocked(state, map, next.x, next.y + stepY, avoidPlayer)) next.y += stepY;
+  if (stepX !== 0 && !monsterBlocked(state, map, next.x + stepX, next.y, avoidPlayer))
+    next.x += stepX;
+  if (stepY !== 0 && !monsterBlocked(state, map, next.x, next.y + stepY, avoidPlayer))
+    next.y += stepY;
   monster.pos = next;
   monster.facing = { x: dx / length, y: dy / length };
 }

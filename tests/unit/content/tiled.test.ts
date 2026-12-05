@@ -67,7 +67,7 @@ describe("tiled: Tiled JSON -> MapData", () => {
 
   it("solid 属性决定哪些瓦片不可走（不是写死 gid）", () => {
     const raw = realMap();
-    const tiles = ((raw["tilesets"] as Obj[])[0]!["tiles"] as Obj[]);
+    const tiles = (raw["tilesets"] as Obj[])[0]!["tiles"] as Obj[];
     tiles[1]!["properties"] = [{ name: "solid", type: "bool", value: false }];
     const result = convertTiledMap("x", raw);
     if (!result.ok) throw new Error("应转换成功");

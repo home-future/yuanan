@@ -43,7 +43,11 @@ describe("程序设计 §3.4 · 4.1 使用请求：每一步失败都返回 comm
   it("2. 技能未解锁 -> notUnlocked（zap 2 级解锁，1 级玩家用不了）", () => {
     const state = ready({ level: 1 });
     const events = step(state, [useZap], content);
-    expect(events).toContainEqual({ type: "commandRejected", reason: "notUnlocked", skillId: "zap" });
+    expect(events).toContainEqual({
+      type: "commandRejected",
+      reason: "notUnlocked",
+      skillId: "zap",
+    });
   });
 
   it("2. 技能不存在或不属于该职业 -> invalid", () => {
@@ -115,15 +119,17 @@ describe("程序设计 §3.4 · 4.1 使用请求：每一步失败都返回 comm
     monsterOf(dead).dead = true;
     expect(rejected(step(dead, [useBolt], content))).toEqual(["noTarget"]);
     const missing = ready();
-    expect(rejected(step(missing, [{ type: "useSkill", skillId: "bolt", targetId: 99 }], content))).toEqual([
-      "noTarget",
-    ]);
+    expect(
+      rejected(step(missing, [{ type: "useSkill", skillId: "bolt", targetId: 99 }], content)),
+    ).toEqual(["noTarget"]);
   });
 
   it("6. 目标不是敌人（对自己用）-> noTarget", () => {
     const state = ready();
     expect(
-      rejected(step(state, [{ type: "useSkill", skillId: "bolt", targetId: state.player.id }], content)),
+      rejected(
+        step(state, [{ type: "useSkill", skillId: "bolt", targetId: state.player.id }], content),
+      ),
     ).toEqual(["noTarget"]);
   });
 
@@ -148,7 +154,11 @@ describe("程序设计 §3.4 · 4.1 使用请求：每一步失败都返回 comm
   it("命令里的 targetId 优先于当前目标", () => {
     const state = ready();
     state.player.targetId = null;
-    const events = step(state, [{ type: "useSkill", skillId: "bolt", targetId: monsterOf(state).id }], content);
+    const events = step(
+      state,
+      [{ type: "useSkill", skillId: "bolt", targetId: monsterOf(state).id }],
+      content,
+    );
     expect(rejected(events)).toEqual([]);
     expect(state.player.cast?.targetId).toBe(monsterOf(state).id);
   });
@@ -163,7 +173,11 @@ describe("程序设计 §3.4 · 4.1 使用请求：每一步失败都返回 comm
       startedAt: 0,
       endsAt: 20,
     });
-    expect(events).toContainEqual({ type: "castStart", entityId: state.player.id, skillId: "bolt" });
+    expect(events).toContainEqual({
+      type: "castStart",
+      entityId: state.player.id,
+      skillId: "bolt",
+    });
     expect(state.player.resource!.value).toBe(100);
   });
 
@@ -202,7 +216,11 @@ describe("程序设计 §3.4 · 4.2 结算", () => {
     run(state, content, 19); // 执行到 tick 19
     expect(monsterOf(state).hp).toBe(100);
     const events = step(state, [], content); // tick 20
-    expect(events).toContainEqual({ type: "castComplete", entityId: state.player.id, skillId: "bolt" });
+    expect(events).toContainEqual({
+      type: "castComplete",
+      entityId: state.player.id,
+      skillId: "bolt",
+    });
     expect(state.player.cast).toBeNull();
     // power = 10 + 2 * 2 = 14；raw = 10 + 14 = 24；resist 0 -> 24
     expect(monsterOf(state).hp).toBe(76);
@@ -249,7 +267,9 @@ describe("程序设计 §3.4 · 4.2 结算", () => {
     step(state, [useBolt], content);
     monsterOf(state).pos = { x: 11, y: 7 };
     const events = run(state, content, 20);
-    expect(events.some((e) => e.type === "castInterrupted" && e.reason === "targetLost")).toBe(true);
+    expect(events.some((e) => e.type === "castInterrupted" && e.reason === "targetLost")).toBe(
+      true,
+    );
     expect(state.player.resource!.value).toBe(100);
     expect(state.player.cooldowns["bolt"]).toBeUndefined();
   });

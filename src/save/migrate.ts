@@ -19,10 +19,7 @@ export function migrate(raw: unknown, migrations: readonly Migration[] = MIGRATI
   }
   const version: number = declared;
   if (version > LATEST_SCHEMA_VERSION) {
-    throw new SaveError(
-      "newer",
-      `存档版本 ${version} 高于当前支持的 ${LATEST_SCHEMA_VERSION}`,
-    );
+    throw new SaveError("newer", `存档版本 ${version} 高于当前支持的 ${LATEST_SCHEMA_VERSION}`);
   }
 
   const current = applyMigrations(current0, version, LATEST_SCHEMA_VERSION, migrations);
