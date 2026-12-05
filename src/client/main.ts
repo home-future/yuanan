@@ -3,6 +3,7 @@ import { LocalStorageSaveStore, SaveError, type SaveFile, type SaveStore } from 
 import { MAP_ID, VIEW_H, VIEW_W } from "./layout";
 import { loadContentFromBundle, loadPresentationFromBundle } from "./loadContent";
 import { BootScene } from "./scenes/BootScene";
+import { CharacterCreateScene } from "./scenes/CharacterCreateScene";
 import { WorldScene } from "./scenes/WorldScene";
 import { UiScene } from "./ui/UiScene";
 import { showSaveProblem } from "./ui/saveProblem";
@@ -53,6 +54,7 @@ async function main(): Promise<void> {
     scene: [],
   });
   game.scene.add("Boot", BootScene, false);
+  game.scene.add("CharacterCreate", CharacterCreateScene, false);
   game.scene.add("World", WorldScene, false);
   game.scene.add("UiOverlay", UiScene, false);
   game.scene.start("Boot", { content, view, tiledMap, save, store });

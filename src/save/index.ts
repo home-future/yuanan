@@ -2,7 +2,13 @@ export { SaveError, type SaveErrorKind } from "./errors";
 export { fromSaveFile, toSaveFile } from "./codec";
 export { applyMigrations, migrate } from "./migrate";
 export type { Migration } from "./migrations";
-export { LATEST_SCHEMA_VERSION, saveFileSchema, type SaveFile } from "./schema";
+export {
+  LATEST_SCHEMA_VERSION,
+  NAME_MAX_LENGTH,
+  nameLength,
+  saveFileSchema,
+  type SaveFile,
+} from "./schema";
 export type { SaveStore } from "./SaveStore";
 export {
   LocalStorageSaveStore,
