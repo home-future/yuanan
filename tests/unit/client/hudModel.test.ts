@@ -3,6 +3,7 @@ import { buildHudModel } from "../../../src/client/ui/hudModel";
 import { ICON_COLORS } from "../../../src/client/view/placeholderArt";
 import { buildContentDb } from "../../../src/content";
 import { createNewGame, step, type GameState } from "../../../src/sim";
+import { addXp } from "../../../src/sim/systems/progression";
 import { loadContentFromFs } from "../../../tools/content/loadFs";
 
 const real = buildContentDb(loadContentFromFs(new URL("../../../content/", import.meta.url)));
@@ -23,24 +24,37 @@ function mage(level = 4): GameState {
 }
 
 describe("hudModel: 技能栏、公共冷却、施法条", () => {
-  it("1 到 5 号键对应职业技能的顺序，按等级显示是否解锁", () => {
+  it("技能栏只放已解锁的技能，按职业技能表的顺序对应 1 号键起", () => {
     const model = buildHudModel(mage(1), real, 0);
-    expect(model.slots.map((s) => [s.keyLabel, s.skillId, s.unlocked])).toEqual([
-      ["1", "mist-bolt", true],
-      ["2", "frost-bolt", false],
-      ["3", "kindle", false],
-      ["4", "mist-blink", false],
-      ["5", "mana-surge", false],
+    expect(model.slots.map((s) => [s.keyLabel, s.skillId])).toEqual([["1", "mist-bolt"]]);
+    expect(buildHudModel(mage(4), real, 0).slots.map((s) => s.skillId)).toEqual([
+      "mist-bolt",
+      "frost-bolt",
+      "kindle",
     ]);
-    expect(buildHudModel(mage(4), real, 0).slots.map((s) => s.unlocked)).toEqual([
-      true,
-      true,
-      true,
-      false,
-      false,
+    expect(buildHudModel(mage(8), real, 0).slots.map((s) => [s.keyLabel, s.skillId])).toEqual([
+      ["1", "mist-bolt"],
+      ["2", "frost-bolt"],
+      ["3", "kindle"],
+      ["4", "mist-blink"],
+      ["5", "mana-surge"],
     ]);
-    expect(buildHudModel(mage(8), real, 0).slots.every((s) => s.unlocked)).toBe(true);
     expect(model.slots[0]?.name).toBe("雾弹");
+  });
+
+  it("升级解锁技能后，新技能出现在技能栏末尾", () => {
+    const state = mage(5);
+    expect(buildHudModel(state, real, 0).slots.map((s) => s.skillId)).not.toContain("mist-blink");
+    addXp(state, real, real.balance.xpToNext[4]!, []);
+    expect(state.player.level).toBe(6);
+    const slots = buildHudModel(state, real, 0).slots;
+    expect(slots.map((s) => s.skillId)).toEqual([
+      "mist-bolt",
+      "frost-bolt",
+      "kindle",
+      "mist-blink",
+    ]);
+    expect(slots[3]?.keyLabel).toBe("4");
   });
 
   it("空闲时没有转圈，也没有施法条", () => {
@@ -51,7 +65,7 @@ describe("hudModel: 技能栏、公共冷却、施法条", () => {
   });
 
   it("使用技能后：触发公共冷却的技能都在转圈，剩余比例随时间下降；施法条同步推进", () => {
-    const state = mage();
+    const state = mage(6); // 6 级才有雾隐闪现，用来检查不触发公共冷却的技能
     step(state, [{ type: "useSkill", skillId: "frost-bolt" }], real); // tick 0 开始，30 tick 施法
     // state.tick = 1；渲染时间 = tick - 1 + alpha
     const start = buildHudModel(state, real, 0);

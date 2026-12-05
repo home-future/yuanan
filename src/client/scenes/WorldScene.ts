@@ -16,7 +16,8 @@ import { depthKey, occluderAlpha, project, unproject } from "../iso/iso";
 import { MAP_ID } from "../layout";
 import { GameLoop } from "../loop/GameLoop";
 import { SaveScheduler } from "../save/SaveScheduler";
-import { buildHudModel, type HudModel } from "../ui/hudModel";
+import { ACTION_BAR_SLOTS, buildHudModel, type HudModel } from "../ui/hudModel";
+import { levelUpNotice } from "../ui/levelUp";
 import type { UiFrame } from "../ui/UiScene";
 import { EntityView, registerSpriteAnims } from "../view/EntityView";
 import { Vfx } from "../view/Vfx";
@@ -25,6 +26,8 @@ import { GROUND_TEXTURE, TILEMAP_KEY, type WorldInit } from "./BootScene";
 const PROMPT_MS = 1600;
 const INTERRUPT_MS = 900;
 const REJECT_FLASH_MS = 300;
+/** 升级提示和新技能在技能栏上的高亮持续多久。 */
+const LEVEL_UP_MS = 4000;
 
 /** 绘制顺序（程序设计 §6.2）：地面 → 贴花 → 阴影与光圈 → 深度排序组（0–1000）→ 弹道、粒子、飘字。 */
 const DEPTH = { ground: -3000, decals: -2900, shadows: -2800 } as const;
@@ -66,10 +69,12 @@ export class WorldScene extends Phaser.Scene {
   /** 地上的陷阱：GroundObject id -> 贴地标记（VfxDef.groundMark 的帧）。 */
   private readonly groundMarks = new Map<number, Phaser.GameObjects.Image>();
   private missingFrames: string[] = [];
-  private skillIds: string[] = [];
   private prompt: { text: string; until: number } | null = null;
   private interrupted: UiFrame["interrupted"] = null;
   private rejectFlash: Record<string, number> = {};
+  private levelUp: UiFrame["levelUp"] = null;
+  /** 技能 id -> 新解锁高亮到这个时刻（ms）。 */
+  private newSkillGlow: Record<string, number> = {};
   private lastHud: HudModel | null = null;
   private cleanup: (() => void)[] = [];
 
@@ -101,7 +106,6 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.skillIds = this.content.getClass(this.state.player.classId).skills.map((s) => s.skillId);
     for (const sprite of Object.values(this.view.sprites)) {
       this.missingFrames.push(...registerSpriteAnims(this, sprite));
     }
@@ -109,7 +113,7 @@ export class WorldScene extends Phaser.Scene {
     this.shadows = this.add.graphics().setDepth(DEPTH.shadows);
     this.overlay = this.add.graphics().setDepth(9500);
     this.vfx = new Vfx(this, this.view);
-    this.input_ = new InputController(this, this.skillIds.length);
+    this.input_ = new InputController(this, ACTION_BAR_SLOTS);
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => this.onPointerDown(pointer));
     this.snapshotPositions();
     this.syncViews(1, 0);
@@ -152,7 +156,11 @@ export class WorldScene extends Phaser.Scene {
       // 只存在于冒烟测试构建：让测试读到规则层状态、界面数据和画面快照。
       (window as unknown as Record<string, unknown>)["__yuananSmoke"] = {
         getState: (): GameState => JSON.parse(JSON.stringify(this.state)) as GameState,
-        getHud: () => ({ hud: this.lastHud, prompt: this.currentPrompt() }),
+        getHud: () => ({
+          hud: this.lastHud,
+          prompt: this.currentPrompt(),
+          levelUp: this.levelUp && this.levelUp.untilMs > this.time.now ? this.levelUp : null,
+        }),
         renderSnapshot: (): RenderSnapshot => this.renderSnapshot(),
         fps: (): number => this.game.loop.actualFps,
       };
@@ -163,7 +171,9 @@ export class WorldScene extends Phaser.Scene {
   }
 
   override update(time: number, delta: number): void {
-    const skillCommands = this.input_.collect(this.skillIds, this.state.player.cast !== null);
+    // 数字键对应技能栏上的技能（只有已解锁的），与界面上看到的顺序一致
+    const slotSkills = this.lastHud?.slots.map((s) => s.skillId) ?? [];
+    const skillCommands = this.input_.collect(slotSkills, this.state.player.cast !== null);
     this.pending.push(...skillCommands);
 
     const ticks = this.loop.advance(delta);
@@ -239,15 +249,15 @@ export class WorldScene extends Phaser.Scene {
           this.setPrompt(this.rejectText(event.reason), time);
           if (event.skillId) this.rejectFlash[event.skillId] = time + REJECT_FLASH_MS;
           break;
-        case "levelUp":
-          this.setPrompt(
-            this.content.text("ui.levelUp").replace("{level}", String(event.level)),
-            time,
-          );
-          break;
         default:
           break;
       }
+    }
+    const notice = levelUpNotice(this.content, events);
+    if (notice) {
+      const untilMs = time + LEVEL_UP_MS;
+      this.levelUp = { title: notice.title, detail: notice.detail, untilMs };
+      for (const id of notice.skillIds) this.newSkillGlow[id] = untilMs;
     }
   }
 
@@ -499,6 +509,8 @@ export class WorldScene extends Phaser.Scene {
       playerDead: this.state.player.dead,
       interrupted: this.interrupted,
       rejectFlash: this.rejectFlash,
+      levelUp: this.levelUp,
+      newSkillGlow: this.newSkillGlow,
       nowMs: this.time.now,
       zoneName: this.content.text(`zone.${MAP_ID}.name`),
     };

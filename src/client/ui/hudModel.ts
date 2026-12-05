@@ -7,15 +7,16 @@ import {
   type ResourceKind,
 } from "../../sim";
 
-/** 技能栏上的一格。键位 1–3 对应职业技能表的顺序（程序设计 §6，M1 不做自定义）。 */
+/**
+ * 技能栏上的一格。只放已解锁的技能，按职业技能表的顺序排；1–6 号键依次对应
+ * （程序设计 §6.5：技能栏对应当前已解锁技能的栏位顺序，M1 不做自定义）。升级解锁新技能时它出现在栏上。
+ */
 export interface SlotModel {
   index: number;
   keyLabel: string;
   skillId: string;
   name: string;
   iconId: string;
-  unlocked: boolean;
-  unlockLevel: number;
   /** 冷却转圈：还剩多少比例（0 = 可用，1 = 刚开始）。取公共冷却和自身冷却里更长的那个。 */
   sweep: number;
   /** 自身冷却还剩几秒；只有公共冷却或没有冷却时为 null。 */
@@ -55,6 +56,9 @@ export interface HudModel {
   gcdFraction: number;
 }
 
+/** 动作条格数，对应 1–6 号键（GDD 的技能栏）。 */
+export const ACTION_BAR_SLOTS = 6;
+
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
 
 /**
@@ -73,7 +77,8 @@ export function buildHudModel(state: GameState, content: ContentDb, alpha: numbe
     targetMob && !targetMob.dead
       ? (range: number): boolean => distance(player.pos, targetMob.pos) <= range
       : null;
-  const slots: SlotModel[] = cls.skills.map((entry, index) => {
+  const unlocked = cls.skills.filter((entry) => player.level >= entry.unlockLevel);
+  const slots: SlotModel[] = unlocked.slice(0, ACTION_BAR_SLOTS).map((entry, index) => {
     const skill = content.getSkill(entry.skillId);
     const cdRemaining = Math.max(0, (player.cooldowns[entry.skillId] ?? 0) - now);
     const gcdApplies = skill.triggersGcd && gcdRemaining > 0;
@@ -90,8 +95,6 @@ export function buildHudModel(state: GameState, content: ContentDb, alpha: numbe
       skillId: entry.skillId,
       name: content.text(skill.nameKey),
       iconId: skill.iconId,
-      unlocked: player.level >= entry.unlockLevel,
-      unlockLevel: entry.unlockLevel,
       sweep,
       cooldownSeconds: cdRemaining > 0 ? cdRemaining / TICKS_PER_SECOND : null,
       onGcd: gcdApplies,
