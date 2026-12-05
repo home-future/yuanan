@@ -49,10 +49,13 @@ export function createNewGame(content: ContentDb, params: NewGameParams): GameSt
       gcdUntil: 0,
       cooldowns: {},
       statuses: [],
+      mitigations: [],
       dead: false,
       respawnAt: null,
       ai: "idle",
       threat: [],
+      forcedTargetId: null,
+      forcedTargetUntil: 0,
     };
   });
 
@@ -76,6 +79,7 @@ export function createNewGame(content: ContentDb, params: NewGameParams): GameSt
       gcdUntil: 0,
       cooldowns: {},
       statuses: [],
+      mitigations: [],
       dead: false,
       respawnAt: null,
       classId: cls.id,

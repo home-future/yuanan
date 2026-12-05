@@ -1,0 +1,7 @@
+{
+  "id": "shield-bash",
+  "impact": {
+    "particles": "brine-burst",
+    "flash": true
+  }
+}

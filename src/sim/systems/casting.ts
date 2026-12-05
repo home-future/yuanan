@@ -12,6 +12,7 @@ import type {
   SimEvent,
 } from "../types";
 import { applyEffects } from "./effects";
+import { gainResource } from "./resources";
 
 /** 技能是否对这名施法者可用（已解锁 / 在怪物技能表里）。 */
 function skillAvailable(
@@ -52,6 +53,7 @@ export function checkUseSkill(
   if (availability === "unknown") return "invalid";
   if (availability === "locked") return "notUnlocked";
   const skill = content.getSkill(skillId);
+  if (skill.passive) return "invalid";
 
   // 3. 技能自身冷却已过
   if (state.tick < (caster.cooldowns[skillId] ?? 0)) return "onCooldown";
@@ -67,7 +69,8 @@ export function checkUseSkill(
     }
   }
 
-  // 6. 目标合法且在射程内，视线无阻挡
+  // 6. 目标合法且在射程内，视线无阻挡。对自身的技能忽略选中的目标
+  if (skill.target === "self") return null;
   const target = targetId === null ? undefined : getCombatant(state, targetId);
   if (!target || target.dead || !isHostile(state, caster, target)) return "noTarget";
   if (!targetReachable(state, content, caster, target, skill)) return "outOfRange";
@@ -91,11 +94,12 @@ export function beginSkill(
   content: ContentDb,
   caster: Combatant,
   skillId: ContentId,
-  targetId: EntityId,
+  chosenTargetId: EntityId | null,
   events: SimEvent[],
 ): void {
   const skill = content.getSkill(skillId);
   if (skill.triggersGcd) caster.gcdUntil = state.tick + content.balance.gcdTicks;
+  const targetId = skill.target === "self" ? caster.id : chosenTargetId;
 
   if (skill.castTicks === 0) {
     resolveSkill(state, content, caster, skillId, targetId, events);
@@ -131,10 +135,11 @@ export function resolveSkill(
     return;
   }
 
-  // 2. 扣除资源
+  // 2. 扣除资源，应用 gain（例如潮卫的攻击生成怒意）
   if (skill.cost && caster.resource) {
     caster.resource.value = Math.max(0, caster.resource.value - skill.cost.amount);
   }
+  if (skill.gain) gainResource(caster, skill.gain.kind, skill.gain.amount);
 
   // 3. 技能冷却
   if (skill.cooldownTicks > 0) caster.cooldowns[skillId] = state.tick + skill.cooldownTicks;

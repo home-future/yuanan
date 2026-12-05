@@ -1,7 +1,8 @@
 import type { ContentDb, MapData } from "../../content";
 import { MONSTER_HALF_SIZE, PLAYER_HALF_SIZE, TICKS_PER_SECOND } from "../constants";
 import { distance, tileSolid } from "../geometry";
-import { topThreat } from "../threat";
+import { getCombatant } from "../combatants";
+import { currentTargetId } from "../threat";
 import type { EntityId, GameState, MonsterState, Vec2 } from "../types";
 
 function boxHitsWall(map: MapData, x: number, y: number, half: number): boolean {
@@ -38,15 +39,16 @@ function monsterBlocked(
   return Math.abs(state.player.pos.x - x) < reach && Math.abs(state.player.pos.y - y) < reach;
 }
 
-/** 怪物这个 tick 要去哪里：回归时是出生点，追击和战斗时是仇恨最高者；不需要动返回 null。 */
+/** 怪物这个 tick 要去哪里：回归时是出生点，追击和战斗时是当前目标（嘲讽者或仇恨最高者）；不需要动返回 null。 */
 function monsterGoal(state: GameState, monster: MonsterState, stopDistance: number): Vec2 | null {
   if (monster.ai === "leash") {
     return distance(monster.pos, monster.home) > 0.05 ? monster.home : null;
   }
   if (monster.ai === "idle") return null;
-  const targetId = topThreat(monster);
-  if (targetId !== state.player.id || state.player.dead) return null;
-  return distance(monster.pos, state.player.pos) > stopDistance ? state.player.pos : null;
+  const targetId = currentTargetId(state, monster);
+  const target = targetId === null ? undefined : getCombatant(state, targetId);
+  if (!target || target.dead || target.id === monster.id) return null;
+  return distance(monster.pos, target.pos) > stopDistance ? target.pos : null;
 }
 
 function moveMonster(

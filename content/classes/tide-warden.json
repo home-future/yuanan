@@ -1,0 +1,50 @@
+{
+  "id": "tide-warden",
+  "nameKey": "class.tide-warden.name",
+  "resource": {
+    "kind": "rage",
+    "max": 100,
+    "startValue": 0,
+    "regenPerTick": 0,
+    "gainOnDamageTaken": 5
+  },
+  "baseStats": {
+    "maxHp": 90,
+    "power": 8,
+    "armor": 6,
+    "resist": 2
+  },
+  "perLevel": {
+    "maxHp": 14,
+    "power": 2,
+    "armor": 2,
+    "resist": 1
+  },
+  "skills": [
+    {
+      "skillId": "tide-strike",
+      "unlockLevel": 1
+    },
+    {
+      "skillId": "shield-bash",
+      "unlockLevel": 2
+    },
+    {
+      "skillId": "taunt",
+      "unlockLevel": 4
+    },
+    {
+      "skillId": "breaking-wave",
+      "unlockLevel": 6
+    },
+    {
+      "skillId": "hold-fast",
+      "unlockLevel": 8
+    }
+  ],
+  "passive": {
+    "skillId": "surging-resolve",
+    "unlockLevel": 1
+  },
+  "spriteId": "tide-warden"
+}

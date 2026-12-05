@@ -1,5 +1,11 @@
 import type { ContentDb } from "../../content";
-import { distance, getMonster, TICKS_PER_SECOND, type GameState } from "../../sim";
+import {
+  distance,
+  getMonster,
+  TICKS_PER_SECOND,
+  type GameState,
+  type ResourceKind,
+} from "../../sim";
 
 /** 技能栏上的一格。键位 1–3 对应职业技能表的顺序（程序设计 §6，M1 不做自定义）。 */
 export interface SlotModel {
@@ -25,6 +31,8 @@ export interface HudModel {
     level: number;
     hp: number;
     maxHp: number;
+    /** 资源条：雾术师是法力，潮卫是怒意（字段名沿用 M1-01）。没有资源时为 null。 */
+    resourceKind: ResourceKind | null;
     mana: number;
     maxMana: number;
     xp: number;
@@ -89,7 +97,7 @@ export function buildHudModel(state: GameState, content: ContentDb, alpha: numbe
       onGcd: gcdApplies,
       usable:
         (skill.cost === null || (player.resource?.value ?? 0) >= skill.cost.amount) &&
-        (targetInRange === null || targetInRange(skill.range)),
+        (skill.target === "self" || targetInRange === null || targetInRange(skill.range)),
     };
   });
 
@@ -131,6 +139,7 @@ export function buildHudModel(state: GameState, content: ContentDb, alpha: numbe
       level: player.level,
       hp: player.hp,
       maxHp: player.maxHp,
+      resourceKind: player.resource?.kind ?? null,
       mana: player.resource?.value ?? 0,
       maxMana: player.resource?.max ?? 0,
       xp: player.xp,

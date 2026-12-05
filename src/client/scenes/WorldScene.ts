@@ -234,7 +234,7 @@ export class WorldScene extends Phaser.Scene {
           }
           break;
         case "commandRejected":
-          this.setPrompt(this.content.text(`ui.reject.${event.reason}`), time);
+          this.setPrompt(this.rejectText(event.reason), time);
           if (event.skillId) this.rejectFlash[event.skillId] = time + REJECT_FLASH_MS;
           break;
         case "levelUp":
@@ -280,6 +280,16 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     this.vfx.launch(vfx, source.chest(), () => target.chest(), time, arrive);
+  }
+
+  /** 被拒提示；资源不足时按职业资源说"法力不足"或"怒意不足"。 */
+  private rejectText(reason: string): string {
+    const kind = this.state.player.resource?.kind;
+    if (reason === "noResource" && kind) {
+      const key = `ui.reject.noResource.${kind}`;
+      if (key in this.content.strings) return this.content.text(key);
+    }
+    return this.content.text(`ui.reject.${reason}`);
   }
 
   private setPrompt(text: string, time: number): void {
@@ -374,7 +384,7 @@ export class WorldScene extends Phaser.Scene {
       }
       const pos = this.interpolated(c.id, c.pos, alpha);
       let facing = c.facing;
-      if (c.cast?.targetId !== undefined && c.cast.targetId !== null) {
+      if (c.cast?.targetId !== undefined && c.cast.targetId !== null && c.cast.targetId !== c.id) {
         const target = this.positionOf(c.cast.targetId);
         if (target) facing = { x: target.x - c.pos.x, y: target.y - c.pos.y };
       }

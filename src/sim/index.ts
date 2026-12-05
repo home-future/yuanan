@@ -4,6 +4,7 @@ export { TICK_MS, TICKS_PER_SECOND } from "./constants";
 export { xpForKill } from "./systems/progression";
 export { getCombatant, getMonster, playerStats } from "./combatants";
 export { distance } from "./geometry";
+export { currentTargetId } from "./threat";
 export type {
   CastInterruptReason,
   CastState,
@@ -12,6 +13,7 @@ export type {
   ContentId,
   EntityId,
   GameState,
+  MitigationInstance,
   MonsterState,
   PlayerState,
   RejectReason,

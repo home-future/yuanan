@@ -45,7 +45,7 @@ export function commandsSystem(
           events.push({ type: "commandRejected", reason, skillId: command.skillId });
           break;
         }
-        beginSkill(state, content, player, command.skillId, targetId as number, events);
+        beginSkill(state, content, player, command.skillId, targetId, events);
         break;
       }
 

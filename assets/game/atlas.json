@@ -8,6 +8,14 @@
       "height": 460,
       "frameCount": 111
     },
+    "tide-warden": {
+      "json": "atlas/tide-warden.json",
+      "image": "atlas/tide-warden.png",
+      "imageBytes": 132297,
+      "width": 1024,
+      "height": 424,
+      "frameCount": 111
+    },
     "tide-crawler": {
       "json": "atlas/tide-crawler.json",
       "image": "atlas/tide-crawler.png",
@@ -27,10 +35,10 @@
     "fx": {
       "json": "atlas/fx.json",
       "image": "atlas/fx.png",
-      "imageBytes": 5856,
+      "imageBytes": 10092,
       "width": 256,
-      "height": 84,
-      "frameCount": 12
+      "height": 152,
+      "frameCount": 18
     }
   }
 }

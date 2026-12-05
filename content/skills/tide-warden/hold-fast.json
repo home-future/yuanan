@@ -1,0 +1,20 @@
+{
+  "id": "hold-fast",
+  "nameKey": "skill.hold-fast.name",
+  "iconId": "icon.hold-fast",
+  "castTicks": 0,
+  "cooldownTicks": 600,
+  "triggersGcd": false,
+  "cost": null,
+  "range": 0,
+  "target": "self",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "mitigation",
+      "percent": 40,
+      "durationTicks": 120
+    }
+  ]
+}

@@ -152,6 +152,40 @@ function checkSkills(
       if (effect.kind === "applyStatus" && !(effect.statusId in statuses)) {
         errors.push(`${where}: 引用了不存在的状态 "${effect.statusId}"`);
       }
+      if (effect.kind === "taunt" && skill.target !== "enemy") {
+        errors.push(`${where}: 嘲讽效果只能用在 target 为 "enemy" 的技能上`);
+      }
+    }
+    if (skill.target === "enemy" && skill.range <= 0) {
+      errors.push(`${where}: 对敌技能的 range 必须大于 0`);
+    }
+    if (skill.passive) {
+      if (skill.target !== "self") errors.push(`${where}: 被动技能的 target 必须是 "self"`);
+      if (skill.castTicks !== 0) errors.push(`${where}: 被动技能的 castTicks 必须是 0`);
+      if (skill.cost !== null) errors.push(`${where}: 被动技能不能有消耗`);
+      // 受击触发时只允许不会再造成伤害的效果，避免受击 → 伤害 → 受击的循环
+      for (const effect of skill.effects) {
+        if (effect.kind !== "gainResource" && effect.kind !== "mitigation") {
+          errors.push(
+            `${where}: 被动技能只能有 gainResource 或 mitigation 效果（有 ${effect.kind}）`,
+          );
+        }
+      }
+    }
+  }
+}
+
+/** 技能消耗、获得的资源要和职业资源一致。 */
+function checkResourceKinds(where: string, skill: SkillDef, kind: string, errors: string[]): void {
+  if (skill.cost && skill.cost.kind !== kind) {
+    errors.push(`${where}: 技能 "${skill.id}" 消耗 ${skill.cost.kind}，职业资源是 ${kind}`);
+  }
+  if (skill.gain && skill.gain.kind !== kind) {
+    errors.push(`${where}: 技能 "${skill.id}" 获得 ${skill.gain.kind}，职业资源是 ${kind}`);
+  }
+  for (const effect of skill.effects) {
+    if (effect.kind === "gainResource" && effect.resource !== kind) {
+      errors.push(`${where}: 技能 "${skill.id}" 获得 ${effect.resource}，职业资源是 ${kind}`);
     }
   }
 }
@@ -174,14 +208,24 @@ function checkClasses(
       }
       if (seen.has(entry.skillId)) errors.push(`${where}: 技能 "${entry.skillId}" 重复`);
       seen.add(entry.skillId);
-      if (skill.cost && skill.cost.kind !== cls.resource.kind) {
-        errors.push(
-          `${where}: 技能 "${skill.id}" 消耗 ${skill.cost.kind}，职业资源是 ${cls.resource.kind}`,
-        );
+      if (skill.passive) {
+        errors.push(`${where}: 被动技能 "${skill.id}" 不能放进 skills，应写在 passive`);
       }
+      checkResourceKinds(where, skill, cls.resource.kind, errors);
     }
     if (!cls.skills.some((s) => s.unlockLevel === 1)) {
       errors.push(`${where}: 没有 1 级可用的技能（基础攻击）`);
+    }
+    if (cls.passive) {
+      const passive = skills[cls.passive.skillId];
+      if (!passive) {
+        errors.push(`${where}: 被动引用了不存在的技能 "${cls.passive.skillId}"`);
+      } else if (!passive.passive) {
+        errors.push(`${where}: 被动 "${passive.id}" 不是被动技能（缺少 passive 字段）`);
+      } else {
+        if (seen.has(passive.id)) errors.push(`${where}: 技能 "${passive.id}" 重复`);
+        checkResourceKinds(where, passive, cls.resource.kind, errors);
+      }
     }
   }
 }
@@ -201,6 +245,8 @@ function checkMonsters(
         errors.push(`${where}: 引用了不存在的技能 "${entry.skillId}"`);
       } else if (skill.cost !== null) {
         errors.push(`${where}: 技能 "${skill.id}" 有资源消耗，怪物没有资源`);
+      } else if (skill.passive) {
+        errors.push(`${where}: 技能 "${skill.id}" 是被动技能，怪物不能使用`);
       }
     }
   }

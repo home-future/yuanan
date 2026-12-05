@@ -1,4 +1,5 @@
 import type { ContentDb } from "../../content";
+import { clearForcedTarget } from "../threat";
 import type { GameState } from "../types";
 
 /**
@@ -15,7 +16,9 @@ export function spawnSystem(state: GameState, content: ContentDb): void {
     monster.gcdUntil = 0;
     monster.cooldowns = {};
     monster.statuses = [];
+    monster.mitigations = [];
     monster.threat = [];
+    clearForcedTarget(monster);
     monster.ai = "idle";
   }
 
@@ -31,6 +34,7 @@ export function spawnSystem(state: GameState, content: ContentDb): void {
     player.gcdUntil = 0;
     player.cooldowns = {};
     player.statuses = [];
+    player.mitigations = [];
     player.targetId = null;
   }
 }

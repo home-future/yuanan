@@ -10,6 +10,8 @@ export const classSchema = z.strictObject({
     startValue: z.number().nonnegative(),
     /** 每 tick 恢复多少（20 tick = 1 秒）。 */
     regenPerTick: z.number().nonnegative(),
+    /** 每次受到伤害获得多少（潮卫的怒意）。省略等于 0。 */
+    gainOnDamageTaken: z.number().nonnegative().optional(),
   }),
   baseStats: statBlock,
   /** 每升一级的成长。 */
@@ -23,6 +25,10 @@ export const classSchema = z.strictObject({
       }),
     )
     .min(1),
+  /** 被动技能（引用一个带 passive 字段的技能）。雾术师、潮猎的被动在 M1-05、M1-04 补上之前可以省略。 */
+  passive: z
+    .strictObject({ skillId: contentId, unlockLevel: z.number().int().min(1).max(10) })
+    .optional(),
   /** 只给客户端，规则层不读（ADR 0009）。 */
   spriteId: contentId,
 });

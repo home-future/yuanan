@@ -1,0 +1,7 @@
+{
+  "id": "tide-strike",
+  "impact": {
+    "particles": "sand-hit",
+    "flash": true
+  }
+}

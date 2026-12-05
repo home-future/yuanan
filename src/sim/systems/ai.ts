@@ -1,7 +1,8 @@
 import type { ContentDb } from "../../content";
 import { distance, lineClear } from "../geometry";
 import { nextFloat } from "../rng";
-import { addThreat, topThreat } from "../threat";
+import { getCombatant, isHostile } from "../combatants";
+import { addThreat, clearForcedTarget, currentTargetId } from "../threat";
 import type { GameState, MonsterState, SimEvent } from "../types";
 import { beginSkill, checkUseSkill } from "./casting";
 
@@ -12,6 +13,7 @@ function leash(monster: MonsterState): void {
   monster.ai = "leash";
   monster.threat = [];
   monster.cast = null;
+  clearForcedTarget(monster);
 }
 
 /** 回到出生点：满血、清状态、回到待机。 */
@@ -19,7 +21,9 @@ function arriveHome(monster: MonsterState): void {
   monster.pos = { x: monster.home.x, y: monster.home.y };
   monster.hp = monster.maxHp;
   monster.statuses = [];
+  monster.mitigations = [];
   monster.threat = [];
+  clearForcedTarget(monster);
   monster.ai = "idle";
 }
 
@@ -50,9 +54,10 @@ export function aiSystem(state: GameState, content: ContentDb, events: SimEvent[
       monster.ai = "chase";
     }
 
-    // chase / fight：目标没了或被拉得太远就回归
-    const targetId = topThreat(monster);
-    const target = targetId === player.id && !player.dead ? player : null;
+    // chase / fight：目标没了或被拉得太远就回归。嘲讽生效时目标是嘲讽者（threat.ts）
+    const targetId = currentTargetId(state, monster);
+    const found = targetId === null ? undefined : getCombatant(state, targetId);
+    const target = found && !found.dead && isHostile(state, monster, found) ? found : null;
     if (!target || distance(monster.pos, monster.home) > def.leashRange) {
       leash(monster);
       continue;
