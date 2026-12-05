@@ -7,8 +7,11 @@ export {
   type ValidationResult,
 } from "./validate";
 export {
+  checkPlacements,
   convertTiledMap,
   convertTiledRender,
+  reachableFromSpawn,
+  walkable,
   type RenderConversion,
   type RenderMapData,
   type TiledConversion,

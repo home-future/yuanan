@@ -56,7 +56,11 @@ test("等距画面：待机、施法、击杀后的动画与截图", async ({ pa
 
   const first = await snapshot(page);
   expect(first.missingFrames).toEqual([]);
-  expect(first.entities.map((e) => e.spriteId).sort()).toEqual(["mist-mage", "tide-crawler"]);
+  // 灯塔湾有多个刷新点（M1-07）：玩家一个，其余都是潮裔爬行者
+  expect([...new Set(first.entities.map((e) => e.spriteId))].sort()).toEqual([
+    "mist-mage",
+    "tide-crawler",
+  ]);
   expect(first.entities.every((e) => e.anim === "idle")).toBe(true);
   await shot(page, info, "1-idle");
 

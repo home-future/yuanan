@@ -112,7 +112,9 @@ test("页面加载无控制台错误，且显示地图、角色和怪物", async
     .toBeGreaterThan(0);
 
   const state = await getState(page);
-  expect(state.monsters.map((m) => m.defId)).toEqual(["tide-crawler"]);
+  // 灯塔湾有多个刷新点（M1-07），目前都是潮裔爬行者
+  expect(state.monsters.length).toBeGreaterThan(1);
+  expect(new Set(state.monsters.map((m) => m.defId))).toEqual(new Set(["tide-crawler"]));
 
   // 给浏览器一点时间发出 favicon 等自动请求
   await page.waitForTimeout(500);

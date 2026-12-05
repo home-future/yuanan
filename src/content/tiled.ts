@@ -10,6 +10,11 @@ import type { MapData } from "./schema";
  *   对象名是 spawnId，自定义属性 monsterId 指向怪物。位置按像素写，转换时除以瓦片尺寸得到格。
  *   isometric 地图里 Tiled 把对象坐标存成"每格 tileheight × tileheight 像素"的未投影坐标，
  *   两个轴都除以 tileheight（程序设计 §4.3）。
+ * - 对象层 "npcs"（可选）：点对象，type 为 "npc"，自定义属性 npcId 指向 NPC。
+ * - 对象层 "zones"（可选）：矩形对象，对象名是区域 id；type 为 "safe" 是安全区，"area" 是普通区域。
+ * - 对象层 "gather"（可选）：点对象，type 为 "gather"，对象名是采集点 id，自定义属性 itemId 指向物品。
+ * - 转换时校验（程序设计 §4.3）：点对象都落在可走格上；出生点与每个 NPC 之间可通行（四邻域洪水填充）；
+ *   每个区域在地图内，且含有从出生点走得到的格。
  * - isometric 地图的表现层图层（ADR 0009）：
  *   "ground" 平地图块（客户端用 TilemapLayer 画）；"decals" 贴地装饰；"walls"、"props" 有高度的图块。
  *   decals / walls / props 的瓦片带字符串属性 frame，指向图集里的帧名。
@@ -47,6 +52,9 @@ const tiledSchema = z.object({
             type: z.string().optional(),
             x: z.number(),
             y: z.number(),
+            width: z.number().nonnegative().optional(),
+            height: z.number().nonnegative().optional(),
+            point: z.boolean().optional(),
             properties: z.array(property).optional(),
           }),
         )
@@ -130,11 +138,131 @@ export function convertTiledMap(id: string, raw: unknown): TiledConversion {
   }
   if (!playerSpawn) errors.push("spawns 图层里没有 type 为 player 的出生点");
 
-  if (errors.length > 0 || !playerSpawn) return { ok: false, errors };
-  return {
-    ok: true,
-    map: { id, width: tiled.width, height: tiled.height, tiles, playerSpawn, monsterSpawns },
+  const objectLayer = (name: string): TiledObject[] =>
+    tiled.layers.find((l) => l.name === name && l.type === "objectgroup")?.objects ?? [];
+  const stringProp = (o: TiledObject, name: string): string | null => {
+    const value = o.properties?.find((p) => p.name === name)?.value;
+    return typeof value === "string" ? value : null;
   };
+
+  const npcPlacements: MapData["npcPlacements"] = [];
+  for (const o of objectLayer("npcs")) {
+    const npcId = stringProp(o, "npcId");
+    if (o.type !== "npc") errors.push(`npcs 图层里的对象 "${o.name}" 的 type 必须是 npc`);
+    else if (npcId === null) errors.push(`NPC "${o.name}" 缺少字符串属性 npcId`);
+    else npcPlacements.push({ npcId, pos: toTile(o) });
+  }
+
+  const safeZones: MapData["safeZones"] = [];
+  const areas: MapData["areas"] = [];
+  for (const o of objectLayer("zones")) {
+    if (o.type !== "safe" && o.type !== "area") {
+      errors.push(`zones 图层里的对象 "${o.name}" 的 type 必须是 safe 或 area`);
+      continue;
+    }
+    const corner = toTile(o);
+    const size = toTile({ x: o.width ?? 0, y: o.height ?? 0 });
+    if (size.x <= 0 || size.y <= 0) {
+      errors.push(`区域 "${o.name}" 必须是有宽高的矩形`);
+      continue;
+    }
+    const rect = { x: corner.x, y: corner.y, w: size.x, h: size.y };
+    areas.push({ id: o.name, safe: o.type === "safe", rect });
+    if (o.type === "safe") safeZones.push(rect);
+  }
+
+  const gatherPoints: MapData["gatherPoints"] = [];
+  for (const o of objectLayer("gather")) {
+    const itemId = stringProp(o, "itemId");
+    if (o.type !== "gather") errors.push(`gather 图层里的对象 "${o.name}" 的 type 必须是 gather`);
+    else if (itemId === null) errors.push(`采集点 "${o.name}" 缺少字符串属性 itemId`);
+    else gatherPoints.push({ id: o.name, itemId, pos: toTile(o) });
+  }
+
+  if (errors.length > 0 || !playerSpawn) return { ok: false, errors };
+  const map: MapData = {
+    id,
+    width: tiled.width,
+    height: tiled.height,
+    tiles,
+    playerSpawn,
+    monsterSpawns,
+    safeZones,
+    areas,
+    npcPlacements,
+    gatherPoints,
+  };
+  const placementErrors = checkPlacements(map);
+  if (placementErrors.length > 0) return { ok: false, errors: placementErrors };
+  return { ok: true, map };
+}
+
+type TiledObject = NonNullable<TiledMap["layers"][number]["objects"]>[number];
+
+/** 格 (x, y) 是否可走；越界算不可走。坐标可以带小数，取所在格。 */
+export function walkable(map: MapData, x: number, y: number): boolean {
+  return map.tiles[Math.floor(y)]?.[Math.floor(x)] === ".";
+}
+
+/** 从出生点出发，四邻域洪水填充能走到的格，键为 "x,y"。 */
+export function reachableFromSpawn(map: MapData): Set<string> {
+  const start: [number, number] = [Math.floor(map.playerSpawn.x), Math.floor(map.playerSpawn.y)];
+  const seen = new Set<string>();
+  if (!walkable(map, start[0], start[1])) return seen;
+  seen.add(`${start[0]},${start[1]}`);
+  const queue: [number, number][] = [start];
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i] as [number, number];
+    for (const [nx, ny] of [
+      [x + 1, y],
+      [x - 1, y],
+      [x, y + 1],
+      [x, y - 1],
+    ] as const) {
+      const key = `${nx},${ny}`;
+      if (seen.has(key) || !walkable(map, nx, ny)) continue;
+      seen.add(key);
+      queue.push([nx, ny]);
+    }
+  }
+  return seen;
+}
+
+/** 程序设计 §4.3 的转换校验：点对象落在可走格上，NPC 从出生点可达，区域在图内且可达。 */
+export function checkPlacements(map: MapData): string[] {
+  const errors: string[] = [];
+  const at = (p: { x: number; y: number }): string => `(${p.x}, ${p.y})`;
+  const points: { what: string; pos: { x: number; y: number } }[] = [
+    { what: "玩家出生点 playerSpawn", pos: map.playerSpawn },
+    ...map.monsterSpawns.map((s) => ({ what: `刷新点 "${s.spawnId}"`, pos: s.pos })),
+    ...map.npcPlacements.map((n) => ({ what: `NPC "${n.npcId}"`, pos: n.pos })),
+    ...map.gatherPoints.map((g) => ({ what: `采集点 "${g.id}"`, pos: g.pos })),
+  ];
+  for (const { what, pos } of points) {
+    if (!walkable(map, pos.x, pos.y)) errors.push(`${what} ${at(pos)} 落在不可走格上`);
+  }
+  const reachable = reachableFromSpawn(map);
+  const cell = (p: { x: number; y: number }): string => `${Math.floor(p.x)},${Math.floor(p.y)}`;
+  for (const npc of map.npcPlacements) {
+    if (walkable(map, npc.pos.x, npc.pos.y) && !reachable.has(cell(npc.pos))) {
+      errors.push(`NPC "${npc.npcId}" ${at(npc.pos)} 从玩家出生点走不到`);
+    }
+  }
+  for (const area of map.areas) {
+    const { x, y, w, h } = area.rect;
+    if (x < 0 || y < 0 || x + w > map.width || y + h > map.height) {
+      errors.push(`区域 "${area.id}" 超出地图范围`);
+      continue;
+    }
+    let any = false;
+    for (let ty = Math.floor(y); ty < Math.ceil(y + h) && !any; ty++) {
+      for (let tx = Math.floor(x); tx < Math.ceil(x + w) && !any; tx++) {
+        any = reachable.has(`${tx},${ty}`);
+      }
+    }
+    if (!any) errors.push(`区域 "${area.id}" 里没有从玩家出生点走得到的格`);
+  }
+  return errors;
 }
 
 /** 给客户端的地图表现数据（程序设计 §2.6）。只从 isometric 地图产出。 */

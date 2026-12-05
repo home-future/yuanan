@@ -35,10 +35,10 @@
     "shore": {
       "json": "atlas/shore.json",
       "image": "atlas/shore.png",
-      "imageBytes": 2162,
-      "width": 256,
-      "height": 148,
-      "frameCount": 7
+      "imageBytes": 8402,
+      "width": 512,
+      "height": 168,
+      "frameCount": 16
     },
     "fx": {
       "json": "atlas/fx.json",

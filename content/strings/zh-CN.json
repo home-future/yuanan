@@ -73,5 +73,6 @@
   "ui.save.failed": "存档失败：浏览器拒绝写入（可能空间已满）",
   "ui.save.unavailable": "无法使用浏览器存储，本次进度不会保存",
   "zone.landing-beach.name": "登岸滩",
+  "zone.lighthouse-bay.name": "灯塔湾",
   "ui.minimap.pending": "小地图（待实现）"
 }
