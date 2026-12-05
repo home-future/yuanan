@@ -1,0 +1,8 @@
+# 内容数据
+
+每个条目一个 JSON 文件，文件名（不含扩展名）就是 `id`。Schema 在 `src/content/schema/`，用 `pnpm content:check` 校验。
+
+JSON 不能写注释，字段含义看 Schema。
+
+- `maps/`：地图。骨架阶段用字符行（`#` 不可走，`.` 可走），正式地图按 ADR 0004 改用 Tiled 导出。
+- `monsters/`：怪物。骨架里只有一只训练木桩。
