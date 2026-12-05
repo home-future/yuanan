@@ -1,0 +1,12 @@
+{
+  "id": "quick-shot",
+  "projectile": {
+    "frame": "fx/arrow",
+    "flightMs": 180,
+    "arcPx": 6
+  },
+  "impact": {
+    "particles": "sand-hit",
+    "flash": true
+  }
+}

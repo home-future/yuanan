@@ -16,6 +16,14 @@
       "height": 424,
       "frameCount": 111
     },
+    "tide-hunter": {
+      "json": "atlas/tide-hunter.json",
+      "image": "atlas/tide-hunter.png",
+      "imageBytes": 107806,
+      "width": 1024,
+      "height": 300,
+      "frameCount": 111
+    },
     "tide-crawler": {
       "json": "atlas/tide-crawler.json",
       "image": "atlas/tide-crawler.png",
@@ -35,10 +43,10 @@
     "fx": {
       "json": "atlas/fx.json",
       "image": "atlas/fx.png",
-      "imageBytes": 10092,
+      "imageBytes": 14421,
       "width": 256,
-      "height": 152,
-      "frameCount": 18
+      "height": 216,
+      "frameCount": 26
     }
   }
 }

@@ -1,0 +1,23 @@
+{
+  "id": "leap-back",
+  "nameKey": "skill.leap-back.name",
+  "iconId": "icon.leap-back",
+  "castTicks": 0,
+  "cooldownTicks": 240,
+  "triggersGcd": false,
+  "cost": {
+    "kind": "focus",
+    "amount": 10
+  },
+  "range": 0,
+  "target": "self",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "blink",
+      "distance": 5,
+      "direction": "awayFromTarget"
+    }
+  ]
+}

@@ -15,9 +15,10 @@ const real = buildContentDb(loadContentFromFs(new URL("../../../content/", impor
 const NOW = new Date("2026-12-06T00:00:00.000Z");
 
 describe("characterCreate: 职业列表由内容数据驱动", () => {
-  it("真实内容里有雾术师和潮卫时两个都列出，按 id 排序", () => {
+  it("真实内容里的雾术师、潮猎和潮卫都列出，按 id 排序", () => {
     expect(classOptions(real)).toEqual([
       { id: "mist-mage", name: "雾术师" },
+      { id: "tide-hunter", name: "潮猎" },
       { id: "tide-warden", name: "潮卫" },
     ]);
   });

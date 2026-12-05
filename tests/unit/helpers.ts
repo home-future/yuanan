@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildContentDb, type ContentDb, type RawContent } from "../../src/content";
@@ -16,7 +16,8 @@ function readKind(kind: string): Record<string, unknown> {
         out[basename(name, ".json")] = JSON.parse(readFileSync(full, "utf8"));
     }
   };
-  walk(fileURLToPath(new URL(`${kind}/`, fixtureRoot)));
+  const root = fileURLToPath(new URL(`${kind}/`, fixtureRoot));
+  if (existsSync(root)) walk(root);
   return out;
 }
 
@@ -32,6 +33,7 @@ export function fixtureRaw(): RawContent {
     classes: readKind("classes"),
     skills: readKind("skills"),
     statuses: readKind("statuses"),
+    traps: readKind("traps"),
     balance: readKind("balance"),
     strings: readKind("strings"),
   };

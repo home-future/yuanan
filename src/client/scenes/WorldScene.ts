@@ -63,6 +63,8 @@ export class WorldScene extends Phaser.Scene {
   private readonly entities = new Map<number, EntityView>();
   private readonly prevPos = new Map<number, Vec2>();
   private props: PropView[] = [];
+  /** 地上的陷阱：GroundObject id -> 贴地标记（VfxDef.groundMark 的帧）。 */
+  private readonly groundMarks = new Map<number, Phaser.GameObjects.Image>();
   private missingFrames: string[] = [];
   private skillIds: string[] = [];
   private prompt: { text: string; until: number } | null = null;
@@ -428,6 +430,8 @@ export class WorldScene extends Phaser.Scene {
       }
     }
 
+    this.syncGroundMarks();
+
     // 施法时在施法者身上播放 castLoop 粒子（每 100 ms 一次）
     for (const { c } of this.combatants()) {
       if (!c.cast) continue;
@@ -453,6 +457,26 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.lastHud = buildHudModel(state, this.content, alpha);
+  }
+
+  /** 陷阱画在贴花层（地面之上、阴影之下）；触发或到期后从状态里消失，标记随之销毁。 */
+  private syncGroundMarks(): void {
+    const present = new Set<number>();
+    for (const obj of this.state.groundObjects) {
+      present.add(obj.id);
+      if (this.groundMarks.has(obj.id)) continue;
+      const frame = this.view.vfx[obj.skillId]?.groundMark?.frame;
+      const atlas = frame === undefined ? undefined : this.view.frameAtlas[frame];
+      if (frame === undefined || !atlas) continue;
+      const { sx, sy } = project(obj.pos);
+      const img = this.add.image(sx, sy, atlas, frame).setDepth(DEPTH.decals + 1);
+      this.groundMarks.set(obj.id, img);
+    }
+    for (const [id, img] of this.groundMarks) {
+      if (present.has(id)) continue;
+      img.destroy();
+      this.groundMarks.delete(id);
+    }
   }
 
   private positionOf(id: number): Vec2 | null {

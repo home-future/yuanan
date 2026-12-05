@@ -30,6 +30,7 @@ export type {
   SkillDef,
   StatBlock,
   StatusDef,
+  TrapDef,
   AnimName,
   AtlasJson,
   AtlasManifest,

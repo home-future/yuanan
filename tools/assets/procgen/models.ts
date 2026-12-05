@@ -1,7 +1,8 @@
 /**
  * 原创模型（基本体组合）与五种动画的姿势。外观按 STYLE.md 的色板；
  * 不参照任何游戏的角色设计：雾术师是披雾蓝长袍、戴尖兜帽、持灯芯法杖的海岸术士，
- * 潮卫是穿海青色鳞甲、持圆盾和短刃的海岸守卫，潮裔爬行者是背上长藤壶的青灰色滩蟹。
+ * 潮卫是穿海青色鳞甲、持圆盾和短刃的海岸守卫，潮猎是披苔绿短斗篷、背箭袋、持浮木长弓的滩涂猎手，
+ * 潮裔爬行者是背上长藤壶的青灰色滩蟹。
  */
 import type { AnimName } from "../../../src/content";
 import { ball, limb, type Box, type Model, type Prim, type V3 } from "./render";
@@ -31,6 +32,12 @@ export const COLORS = {
   blade: 0xc9d6dc,
   shield: 0x6b4a32,
   shieldRim: 0xa88a52,
+  leather: 0x8a6a48,
+  leatherDark: 0x5e4630,
+  cloak: 0x4f6e52,
+  cloakDark: 0x3a5440,
+  bow: 0xb08a5a,
+  string: 0xe8e0cc,
 } as const;
 
 /** 每种动画的帧数与帧率（写进 content/sprites/<id>.json）。 */
@@ -278,6 +285,86 @@ export function tideWarden(anim: AnimName, t: number, yaw: number): Model {
   prims.push(ball(sc, [0.08, 0.05, 0.3], C.shieldRim));
   prims.push(ball([sc[0] + 0.02, sc[1] + 0.02, sc[2]], [0.07, 0.04, 0.25], C.shield));
   prims.push(ball([sc[0] + 0.05, sc[1] + 0.04, sc[2]], 0.06, C.trim, 0.25));
+
+  return { prims, yaw, pitch, lift };
+}
+
+/** 潮猎，面朝 +x，约 1.75 格高：苔绿短斗篷、皮甲、背上箭袋、左手浮木长弓，身形比雾术师瘦。 */
+export function tideHunter(anim: AnimName, t: number, yaw: number): Model {
+  const C = COLORS;
+  let bob = 0.012 * Math.sin(t * TAU);
+  let lean = 0;
+  let pitch = 0;
+  let lift = 0;
+  let footSwing = 0;
+  let bowHand: V3 = [0.2, 0.3, 0.86];
+  let drawHand: V3 = [0.12, -0.3, 0.82];
+  let bowRaise = 0;
+
+  if (anim === "walk") {
+    bob = 0.035 * Math.abs(Math.sin(t * TAU));
+    footSwing = Math.sin(t * TAU);
+    lean = 0.05;
+    bowHand = [0.16 + 0.06 * footSwing, 0.3, 0.84];
+  } else if (anim === "cast") {
+    // 举弓拉弦：弓手前伸，拉弦手往后拉
+    const s = 0.5 + 0.5 * Math.sin(t * TAU);
+    bowRaise = 1;
+    bowHand = [0.52, 0.08, 1.12];
+    drawHand = [0.3 - 0.22 * s, -0.04, 1.12];
+    lean = 0.04;
+  } else if (anim === "hit") {
+    pitch = -0.24 * Math.sin(Math.min(1, t * 1.5) * Math.PI);
+  } else if (anim === "death") {
+    const p = Math.min(1, t * 1.25);
+    pitch = -1.45 * p * p;
+    lift = -0.05 * p;
+    bowHand = [0.2, 0.42, 0.5];
+  }
+
+  const z = bob;
+  const prims: Prim[] = [
+    // 靴子与腿
+    ball([0.1 + 0.15 * footSwing, -0.11, 0.05], [0.12, 0.07, 0.06], C.leatherDark),
+    ball([0.1 - 0.15 * footSwing, 0.11, 0.05], [0.12, 0.07, 0.06], C.leatherDark),
+    limb([0.05 + 0.1 * footSwing, -0.11, 0.1], [lean * 0.3, -0.1, z + 0.5], 0.065, C.leather),
+    limb([0.05 - 0.1 * footSwing, 0.11, 0.1], [lean * 0.3, 0.1, z + 0.5], 0.065, C.leather),
+    // 躯干、腰带、斗篷
+    ball([lean * 0.5, 0, z + 0.62], [0.2, 0.24, 0.16], C.leather),
+    ball([lean * 0.6, 0, z + 0.86], [0.21, 0.25, 0.26], C.leatherDark),
+    ball([lean * 0.6, 0, z + 0.6], [0.22, 0.26, 0.04], C.trim),
+    ball([lean * 0.6 - 0.12, 0, z + 0.92], [0.14, 0.3, 0.3], C.cloak),
+    // 背上箭袋
+    limb([lean - 0.2, 0.1, z + 0.7], [lean - 0.26, -0.08, z + 1.2], 0.07, C.leatherDark),
+    ball([lean - 0.27, -0.09, z + 1.24], [0.05, 0.08, 0.04], C.white),
+    // 头与兜帽
+    ball([lean + 0.04, 0, z + 1.27], 0.16, C.skin),
+    ball([lean + 0.18, -0.055, z + 1.28], 0.028, C.eye),
+    ball([lean + 0.18, 0.055, z + 1.28], 0.028, C.eye),
+    ball([lean - 0.03, 0, z + 1.35], [0.19, 0.2, 0.14], C.cloakDark),
+    ball([lean - 0.12, 0, z + 1.16], [0.1, 0.22, 0.1], C.cloak),
+    // 手臂
+    limb([lean, -0.25, z + 1.02], [drawHand[0], drawHand[1], drawHand[2] + z], 0.06, C.leather),
+    limb([lean, 0.25, z + 1.02], [bowHand[0], bowHand[1], bowHand[2] + z], 0.06, C.leather),
+    ball([drawHand[0], drawHand[1], drawHand[2] + z], 0.05, C.skin),
+  ];
+  // 长弓：举弓时竖在身前，平时斜挎在左手
+  const bh: V3 = [bowHand[0], bowHand[1], bowHand[2] + z];
+  const top: V3 = bowRaise
+    ? [bh[0] - 0.06, bh[1], bh[2] + 0.5]
+    : [bh[0] - 0.1, bh[1] + 0.06, bh[2] + 0.48];
+  const bottom: V3 = bowRaise
+    ? [bh[0] - 0.06, bh[1], bh[2] - 0.5]
+    : [bh[0] + 0.12, bh[1] - 0.04, bh[2] - 0.44];
+  const mid: V3 = [bh[0] + 0.06, bh[1], bh[2]];
+  prims.push(limb(top, mid, 0.03, C.bow));
+  prims.push(limb(mid, bottom, 0.03, C.bow));
+  const pull: V3 = bowRaise
+    ? [drawHand[0], drawHand[1], drawHand[2] + z]
+    : [bh[0] - 0.02, bh[1], bh[2]];
+  prims.push(limb(top, pull, 0.008, C.string));
+  prims.push(limb(pull, bottom, 0.008, C.string));
+  prims.push(ball(bh, 0.05, C.skin));
 
   return { prims, yaw, pitch, lift };
 }

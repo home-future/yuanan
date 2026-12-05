@@ -1,7 +1,8 @@
 /**
  * 规则层核心类型（程序设计 §2）。
  * GameState 是纯数据：可 JSON.stringify，不含函数、类实例、Map、Set。
- * M1-01 只含雾术师打一只怪需要的字段，M1-03 补了嘲讽与减伤；背包、装备、任务等在后续工作项按程序设计补入。
+ * M1-01 只含雾术师打一只怪需要的字段，M1-03 补了嘲讽与减伤，M1-04 补了陷阱（groundObjects）；
+ * 背包、装备、任务等在后续工作项按程序设计补入。
  */
 
 /** 非负整数。20 Hz，1 tick = 50 ms。 */
@@ -87,6 +88,22 @@ export interface MonsterState extends Combatant {
   forcedTargetUntil: Tick;
 }
 
+/** 地上的陷阱（placeTrap 效果放下，敌人进入触发范围时结算一次后移除）。 */
+export interface TrapObject {
+  kind: "trap";
+  id: EntityId;
+  trapId: ContentId;
+  /** 放下陷阱的技能；触发时的伤害事件带这个技能 id，画面按它找特效。 */
+  skillId: ContentId;
+  ownerId: EntityId;
+  pos: Vec2;
+  placedAt: Tick;
+  expiresAt: Tick;
+}
+
+/** 地面物体。M1-04 只有陷阱，掉落物在 M1-12 加入。 */
+export type GroundObject = TrapObject;
+
 export interface GameState {
   tick: Tick;
   rng: { seed: number; state: number };
@@ -95,6 +112,8 @@ export interface GameState {
   player: PlayerState;
   /** 按 id 升序，保证遍历顺序可复现。 */
   monsters: MonsterState[];
+  /** 按 id 升序（放下的先后）。不进存档。 */
+  groundObjects: GroundObject[];
 }
 
 /** 渲染层不直接改状态，只提交指令。 */

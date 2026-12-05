@@ -1,0 +1,22 @@
+{
+  "id": "tripwire-trap",
+  "nameKey": "skill.tripwire-trap.name",
+  "iconId": "icon.tripwire-trap",
+  "castTicks": 0,
+  "cooldownTicks": 300,
+  "triggersGcd": true,
+  "cost": {
+    "kind": "focus",
+    "amount": 20
+  },
+  "range": 0,
+  "target": "self",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "placeTrap",
+      "trapId": "tripwire"
+    }
+  ]
+}

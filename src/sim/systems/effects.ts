@@ -1,6 +1,6 @@
-import type { ContentDb, Effect, SkillDef } from "../../content";
+import type { ContentDb, Effect, SkillDef, TrapDef } from "../../content";
 import { getCombatant, isPlayer, statsOf } from "../combatants";
-import { addThreat, raiseThreatAboveTop } from "../threat";
+import { addThreat, currentTargetId, raiseThreatAboveTop } from "../threat";
 import type {
   Combatant,
   ContentId,
@@ -9,7 +9,9 @@ import type {
   MonsterState,
   PlayerState,
   SimEvent,
+  Vec2,
 } from "../types";
+import { blink } from "./movement";
 import { gainResource } from "./resources";
 
 type School = "physical" | "frost" | "fire";
@@ -106,7 +108,34 @@ export function applyEffects(
   events: SimEvent[],
 ): void {
   for (const effect of skill.effects)
-    applyEffect(state, content, caster, target, skill, effect, events);
+    applyEffect(state, content, caster, target, skill.id, effect, events);
+}
+
+/** 陷阱被触发：以放陷阱的人为来源，对触发者结算陷阱的效果。伤害事件带放陷阱的技能 id。 */
+export function applyTrapEffects(
+  state: GameState,
+  content: ContentDb,
+  owner: Combatant,
+  target: Combatant,
+  skillId: ContentId,
+  trap: TrapDef,
+  events: SimEvent[],
+): void {
+  for (const effect of trap.effects)
+    applyEffect(state, content, owner, target, skillId, effect, events);
+}
+
+/** 后跃的方向：背离当前目标；没有活着的目标（或与目标重合）时沿朝向的反方向。 */
+function awayFromTarget(state: GameState, caster: Combatant): Vec2 {
+  const targetId = isPlayer(state, caster)
+    ? caster.targetId
+    : currentTargetId(state, caster as MonsterState);
+  const target = targetId === null ? undefined : getCombatant(state, targetId);
+  if (target && !target.dead && target.id !== caster.id) {
+    const dir = { x: caster.pos.x - target.pos.x, y: caster.pos.y - target.pos.y };
+    if (Math.hypot(dir.x, dir.y) > 1e-6) return dir;
+  }
+  return { x: -caster.facing.x, y: -caster.facing.y };
 }
 
 function applyEffect(
@@ -114,7 +143,7 @@ function applyEffect(
   content: ContentDb,
   caster: Combatant,
   target: Combatant,
-  skill: SkillDef,
+  skillId: ContentId,
   effect: Effect,
   events: SimEvent[],
 ): void {
@@ -130,7 +159,7 @@ function applyEffect(
           base: effect.base,
           powerCoef: effect.powerCoef,
           threatMult: effect.threatMult,
-          skillId: skill.id,
+          skillId,
         },
         events,
       );
@@ -151,7 +180,7 @@ function applyEffect(
           appliedAt: state.tick,
           expiresAt,
           stacks: 1,
-          nextTickAt: state.tick + def.tickTicks,
+          nextTickAt: def.kind === "dot" ? state.tick + def.tickTicks : null,
         });
       }
       // 上状态也算攻击：怪物从 idle 进入战斗并记仇恨
@@ -182,13 +211,52 @@ function applyEffect(
       if (caster.dead) break;
       const expiresAt = state.tick + effect.durationTicks;
       // 同一技能再次生效：刷新持续时间与百分比
-      const existing = caster.mitigations.find((m) => m.skillId === skill.id);
+      const existing = caster.mitigations.find((m) => m.skillId === skillId);
       if (existing) {
         existing.expiresAt = expiresAt;
         existing.percent = effect.percent;
       } else {
-        caster.mitigations.push({ skillId: skill.id, percent: effect.percent, expiresAt });
+        caster.mitigations.push({ skillId, percent: effect.percent, expiresAt });
       }
+      break;
+    }
+
+    case "blink": {
+      if (caster.dead) break;
+      if (effect.direction === "awayFromTarget") {
+        const dir = awayFromTarget(state, caster);
+        blink(state, content, caster, dir, effect.distance);
+        // 向后跳：落地后仍面朝原来的目标方向
+        const len = Math.hypot(dir.x, dir.y);
+        if (len > 0) caster.facing = { x: -dir.x / len, y: -dir.y / len };
+      } else {
+        blink(state, content, caster, caster.facing, effect.distance);
+      }
+      break;
+    }
+
+    case "placeTrap": {
+      if (caster.dead) break;
+      const def = content.getTrap(effect.trapId);
+      // 同一施法者的同种陷阱最多 maxActive 个，超出时移除最早放下的
+      const mine = state.groundObjects.filter(
+        (o) => o.kind === "trap" && o.ownerId === caster.id && o.trapId === def.id,
+      );
+      const excess = mine.length + 1 - def.maxActive;
+      if (excess > 0) {
+        const drop = new Set(mine.slice(0, excess).map((o) => o.id));
+        state.groundObjects = state.groundObjects.filter((o) => !drop.has(o.id));
+      }
+      state.groundObjects.push({
+        kind: "trap",
+        id: state.nextEntityId++,
+        trapId: def.id,
+        skillId,
+        ownerId: caster.id,
+        pos: { x: caster.pos.x, y: caster.pos.y },
+        placedAt: state.tick,
+        expiresAt: state.tick + def.durationTicks,
+      });
       break;
     }
 

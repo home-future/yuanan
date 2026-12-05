@@ -1,0 +1,13 @@
+{
+  "id": "steady-shot",
+  "castLoop": "kindle-glow",
+  "projectile": {
+    "frame": "fx/arrow",
+    "flightMs": 160,
+    "arcPx": 0
+  },
+  "impact": {
+    "particles": "sand-hit",
+    "flash": true
+  }
+}

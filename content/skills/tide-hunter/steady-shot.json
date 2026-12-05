@@ -1,0 +1,24 @@
+{
+  "id": "steady-shot",
+  "nameKey": "skill.steady-shot.name",
+  "iconId": "icon.steady-shot",
+  "castTicks": 30,
+  "cooldownTicks": 0,
+  "triggersGcd": true,
+  "cost": {
+    "kind": "focus",
+    "amount": 20
+  },
+  "range": 9,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "physical",
+      "base": 14,
+      "powerCoef": 1.1
+    }
+  ]
+}

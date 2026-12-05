@@ -1,0 +1,49 @@
+{
+  "id": "tide-hunter",
+  "nameKey": "class.tide-hunter.name",
+  "resource": {
+    "kind": "focus",
+    "max": 100,
+    "startValue": 100,
+    "regenPerTick": 0.5
+  },
+  "baseStats": {
+    "maxHp": 70,
+    "power": 9,
+    "armor": 3,
+    "resist": 1
+  },
+  "perLevel": {
+    "maxHp": 11,
+    "power": 2,
+    "armor": 1,
+    "resist": 1
+  },
+  "skills": [
+    {
+      "skillId": "quick-shot",
+      "unlockLevel": 1
+    },
+    {
+      "skillId": "steady-shot",
+      "unlockLevel": 2
+    },
+    {
+      "skillId": "multi-shot",
+      "unlockLevel": 4
+    },
+    {
+      "skillId": "tripwire-trap",
+      "unlockLevel": 6
+    },
+    {
+      "skillId": "leap-back",
+      "unlockLevel": 8
+    }
+  ],
+  "passive": {
+    "skillId": "tidal-breath",
+    "unlockLevel": 1
+  },
+  "spriteId": "tide-hunter"
+}

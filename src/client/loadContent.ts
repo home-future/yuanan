@@ -34,6 +34,9 @@ export function loadContentFromBundle(): ContentDb {
     statuses: byFileName(
       import.meta.glob("../../content/statuses/*.json", { eager: true, import: "default" }),
     ),
+    traps: byFileName(
+      import.meta.glob("../../content/traps/*.json", { eager: true, import: "default" }),
+    ),
     balance: byFileName(
       import.meta.glob("../../content/balance/*.json", { eager: true, import: "default" }),
     ),

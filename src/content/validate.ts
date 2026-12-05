@@ -7,12 +7,14 @@ import {
   monsterSchema,
   skillSchema,
   statusSchema,
+  trapSchema,
   type Balance,
   type ClassDef,
   type MapData,
   type MonsterDef,
   type SkillDef,
   type StatusDef,
+  type TrapDef,
 } from "./schema";
 import { convertTiledMap } from "./tiled";
 
@@ -26,6 +28,7 @@ export interface RawContent {
   classes: Record<string, unknown>;
   skills: Record<string, unknown>;
   statuses: Record<string, unknown>;
+  traps: Record<string, unknown>;
   balance: Record<string, unknown>;
   strings: Record<string, unknown>;
 }
@@ -142,6 +145,7 @@ function checkMaps(
 function checkSkills(
   skills: Record<string, SkillDef>,
   statuses: Record<string, StatusDef>,
+  traps: Record<string, TrapDef>,
   strings: Record<string, string>,
   errors: string[],
 ): void {
@@ -154,6 +158,13 @@ function checkSkills(
       }
       if (effect.kind === "taunt" && skill.target !== "enemy") {
         errors.push(`${where}: 嘲讽效果只能用在 target 为 "enemy" 的技能上`);
+      }
+      if (effect.kind === "placeTrap" && !(effect.trapId in traps)) {
+        errors.push(`${where}: 引用了不存在的陷阱 "${effect.trapId}"`);
+      }
+      // 瞬移和放陷阱都以施法者自己为中心结算
+      if ((effect.kind === "blink" || effect.kind === "placeTrap") && skill.target !== "self") {
+        errors.push(`${where}: ${effect.kind} 效果只能用在 target 为 "self" 的技能上`);
       }
     }
     if (skill.target === "enemy" && skill.range <= 0) {
@@ -170,6 +181,23 @@ function checkSkills(
             `${where}: 被动技能只能有 gainResource 或 mitigation 效果（有 ${effect.kind}）`,
           );
         }
+      }
+    }
+  }
+}
+
+function checkTraps(
+  traps: Record<string, TrapDef>,
+  statuses: Record<string, StatusDef>,
+  strings: Record<string, string>,
+  errors: string[],
+): void {
+  for (const trap of Object.values(traps)) {
+    const where = `traps/${trap.id}.json`;
+    if (!(trap.nameKey in strings)) errors.push(`${where}: 文字键 "${trap.nameKey}" 不存在`);
+    for (const effect of trap.effects) {
+      if (effect.kind === "applyStatus" && !(effect.statusId in statuses)) {
+        errors.push(`${where}: 引用了不存在的状态 "${effect.statusId}"`);
       }
     }
   }
@@ -260,6 +288,7 @@ export function validateContent(raw: RawContent): ValidationResult {
   const classes = parseKind<ClassDef>("classes", classSchema, raw.classes, errors);
   const skills = parseKind<SkillDef>("skills", skillSchema, raw.skills, errors);
   const statuses = parseKind<StatusDef>("statuses", statusSchema, raw.statuses, errors);
+  const traps = parseKind<TrapDef>("traps", trapSchema, raw.traps, errors);
   const balances = parseKind<Balance>("balance", balanceSchema, raw.balance, errors);
 
   const stringsRaw = raw.strings["zh-CN"];
@@ -278,14 +307,24 @@ export function validateContent(raw: RawContent): ValidationResult {
   }
 
   checkMaps(maps, monsters, errors);
-  checkSkills(skills, statuses, strings, errors);
+  checkSkills(skills, statuses, traps, strings, errors);
+  checkTraps(traps, statuses, strings, errors);
   checkClasses(classes, skills, strings, errors);
   checkMonsters(monsters, skills, strings, errors);
 
   if (errors.length > 0 || !balance) return { ok: false, db: null, errors };
   return {
     ok: true,
-    db: createContentDb({ maps, monsters, classes, skills, statuses, balance, strings }),
+    db: createContentDb({
+      maps,
+      monsters,
+      classes,
+      skills,
+      statuses,
+      traps,
+      balance,
+      strings,
+    }),
     errors: [],
   };
 }

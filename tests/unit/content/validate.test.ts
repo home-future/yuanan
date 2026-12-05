@@ -305,3 +305,87 @@ describe("内容校验: 被动、自身技能与资源（M1-03）", () => {
     expect(cls.passive && db.getSkill(cls.passive.skillId).passive).toBeTruthy();
   });
 });
+
+describe("内容校验: 陷阱、瞬移与定身（M1-04）", () => {
+  const trapSkill = {
+    id: "snare",
+    nameKey: "skill.bolt.name",
+    iconId: "icon.bolt",
+    castTicks: 0,
+    cooldownTicks: 0,
+    triggersGcd: true,
+    cost: null,
+    range: 0,
+    target: "self",
+    movableWhileCasting: false,
+    interruptLockoutTicks: 40,
+    effects: [{ kind: "placeTrap", trapId: "wire" }],
+  };
+  const trap = {
+    id: "wire",
+    nameKey: "skill.bolt.name",
+    triggerRadius: 1,
+    durationTicks: 100,
+    maxActive: 1,
+    effects: [
+      { kind: "damage", school: "physical", base: 1, powerCoef: 0 },
+      { kind: "applyStatus", statusId: "held", durationTicks: 20 },
+    ],
+  };
+  const root = { id: "held", nameKey: "skill.bolt.name", kind: "root" };
+
+  function withTrap(raw: RawContent): void {
+    raw.skills["snare"] = structuredClone(trapSkill);
+    raw.traps["wire"] = structuredClone(trap);
+    raw.statuses["held"] = structuredClone(root);
+  }
+
+  it("陷阱、定身状态与放陷阱的技能通过", () => {
+    const raw = structuredClone(fixtureRaw());
+    withTrap(raw);
+    const result = validateContent(raw);
+    expect(result.errors).toEqual([]);
+  });
+
+  it("placeTrap 引用了不存在的陷阱", () => {
+    const errors = errorsOf((raw) => {
+      withTrap(raw);
+      delete raw.traps["wire"];
+    });
+    expect(errors.some((e) => e.includes('引用了不存在的陷阱 "wire"'))).toBe(true);
+  });
+
+  it("陷阱引用了不存在的状态；陷阱效果只能是伤害和上状态", () => {
+    const missing = errorsOf((raw) => {
+      withTrap(raw);
+      delete raw.statuses["held"];
+    });
+    expect(missing.some((e) => e.startsWith("traps/wire.json") && e.includes('"held"'))).toBe(true);
+    const badKind = errorsOf((raw) => {
+      withTrap(raw);
+      ((raw.traps["wire"] as Obj)["effects"] as unknown[]).push({ kind: "taunt", holdTicks: 5 });
+    });
+    expect(badKind.some((e) => e.startsWith("traps/wire.json"))).toBe(true);
+  });
+
+  it("blink、placeTrap 只能用在对自身的技能上", () => {
+    const errors = errorsOf((raw) => {
+      (raw.skills["bolt"] as Obj)["effects"] = [
+        { kind: "blink", distance: 3, direction: "awayFromTarget" },
+      ];
+    });
+    expect(errors.some((e) => e.includes('blink 效果只能用在 target 为 "self" 的技能上'))).toBe(
+      true,
+    );
+  });
+
+  it("真实内容里的潮猎：1 个基础攻击 + 4 个主动（2、4、6、8 级）+ 1 个被动", () => {
+    const db = buildContentDb(loadContentFromFs(new URL("../../../content/", import.meta.url)));
+    const cls = db.getClass("tide-hunter");
+    expect(cls.skills.filter((s) => s.unlockLevel === 1)).toHaveLength(1);
+    expect(cls.skills.filter((s) => s.unlockLevel > 1).map((s) => s.unlockLevel)).toEqual([
+      2, 4, 6, 8,
+    ]);
+    expect(cls.passive && db.getSkill(cls.passive.skillId).passive).toBeTruthy();
+  });
+});

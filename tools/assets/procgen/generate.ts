@@ -14,7 +14,15 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ANIM_NAMES, MIRRORED_DIRS, DIR8, type AnimName, type Dir8 } from "../../../src/content";
 import { createImage, encodePng, packAtlas, type Image } from "./image";
-import { ANIM_SPECS, COLORS, mistMage, rockWall, tideCrawler, tideWarden } from "./models";
+import {
+  ANIM_SPECS,
+  COLORS,
+  mistMage,
+  rockWall,
+  tideCrawler,
+  tideHunter,
+  tideWarden,
+} from "./models";
 import { outline, render, type Model } from "./render";
 
 const root = new URL("../../../", import.meta.url);
@@ -56,6 +64,13 @@ const SPRITES: SpriteJob[] = [
     shadow: { rx: 20, ry: 9 },
     hitArea: { w: 46, h: 76 },
     portrait: { zoom: 2.6, focusZ: 1.34 },
+  },
+  {
+    id: "tide-hunter",
+    model: tideHunter,
+    shadow: { rx: 18, ry: 8 },
+    hitArea: { w: 42, h: 74 },
+    portrait: { zoom: 2.6, focusZ: 1.3 },
   },
   {
     id: "tide-crawler",
@@ -132,6 +147,46 @@ function shard(): Image {
   return img;
 }
 
+/** 箭矢：细杆、三角箭头、尾羽，朝 +x。 */
+function arrow(): Image {
+  const img = createImage(30, 9);
+  for (let x = 3; x < 24; x++) put(img, x, 4, 0xc8a77a, 1);
+  for (let x = 23; x < 30; x++) {
+    const half = (29 - x) * 0.6;
+    for (let y = 0; y < 9; y++) if (Math.abs(y - 4) <= half) put(img, x, y, 0xdfe7ea, 1);
+  }
+  for (let x = 0; x < 6; x++) {
+    put(img, x, 2 + (x >> 2), 0xf2f7f9, 1);
+    put(img, x, 6 - (x >> 2), 0xf2f7f9, 1);
+  }
+  outline(img, 0x2a2016);
+  return img;
+}
+
+/** 绊索陷阱的地面标记：一圈木桩加中间交叉的绳索，64×32 的地面菱形里。 */
+function tripwireMark(): Image {
+  const img = createImage(64, 32);
+  for (let y = 0; y < 32; y++)
+    for (let x = 0; x < 64; x++) {
+      const d = Math.hypot((x + 0.5 - 32) / 26, (y + 0.5 - 16) / 13);
+      if (d < 1 && d > 0.82) put(img, x, y, 0xf2c14e, 0.55);
+      const u = (x + 0.5 - 32) / 26;
+      const v = (y + 0.5 - 16) / 13;
+      if (d < 0.85 && (Math.abs(u - v) < 0.07 || Math.abs(u + v) < 0.07))
+        put(img, x, y, 0xe8e0cc, 0.9);
+    }
+  for (const [cx, cy] of [
+    [10, 16],
+    [54, 16],
+    [32, 5],
+    [32, 27],
+  ] as const) {
+    for (let y = -3; y <= 1; y++)
+      for (let x = -1; x <= 1; x++) put(img, cx + x, cy + y, 0x6b4a32, 1);
+  }
+  return img;
+}
+
 function noise(x: number, y: number, s: number): number {
   const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
   return v - Math.floor(v);
@@ -195,6 +250,12 @@ function icon(kind: string): Image {
     "icon.breaking-wave": [0x163a5a, 0x4f9fd0],
     "icon.hold-fast": [0x2a3a44, 0x8fa3ae],
     "icon.surging-resolve": [0x4a1a16, 0xe0763a],
+    "icon.quick-shot": [0x3a3020, 0x9c8a5a],
+    "icon.steady-shot": [0x3c2a18, 0xc49a4e],
+    "icon.multi-shot": [0x2e3a24, 0x86a05a],
+    "icon.tripwire-trap": [0x3a2c1c, 0xa8804a],
+    "icon.leap-back": [0x1e3a3a, 0x5aa0a0],
+    "icon.tidal-breath": [0x2a4a3a, 0x7ac4a0],
   };
   const [dark, light] = bg[kind] ?? [0x333333, 0x888888];
   for (let y = 0; y < 48; y++)
@@ -264,6 +325,38 @@ function icon(kind: string): Image {
         const yy = y - 6;
         return yy < 8 && yy > -14 && Math.abs(x - ox) < (8 - yy) * 0.18;
       }, 0xffd27a);
+    }
+  } else if (kind === "icon.quick-shot") {
+    // 一支斜飞的箭
+    glyph((x, y) => Math.abs(x + y) < 2 && x > -13 && x < 10, 0xeef4f6);
+    glyph((x, y) => x - y > 12 && x + y < 4 && x + y > -4 && x < 15, 0xeef4f6);
+  } else if (kind === "icon.steady-shot") {
+    // 拉满的弓与箭
+    glyph((x, y) => Math.abs(Math.hypot(x + 10, y) - 16) < 2 && x > -6, 0xf2d79a);
+    glyph((x, y) => Math.abs(y) < 1.5 && x > -12 && x < 14, 0xeef4f6);
+  } else if (kind === "icon.multi-shot") {
+    for (const oy of [-9, 0, 9]) {
+      glyph((x, y) => Math.abs(y - oy) < 1.5 && x > -13 && x < 9, 0xeef4f6);
+      glyph((x, y) => x >= 9 && x < 15 && Math.abs(y - oy) < (15 - x) * 0.6, 0xeef4f6);
+    }
+  } else if (kind === "icon.tripwire-trap") {
+    // 两根木桩之间的绊索
+    glyph(
+      (x, y) => (Math.abs(x + 11) < 2.5 || Math.abs(x - 11) < 2.5) && y > -6 && y < 12,
+      0x6b4a32,
+    );
+    glyph((x, y) => Math.abs(y - 2 - Math.abs(x) * 0.12) < 1.3 && Math.abs(x) < 11, 0xe8e0cc);
+  } else if (kind === "icon.leap-back") {
+    // 向后的弧形箭头
+    glyph((x, y) => Math.abs(Math.hypot(x - 4, y + 4) - 11) < 2 && y < 0, 0xe8f6ff);
+    glyph((x, y) => y >= -4 && y < 6 && Math.abs(x + 7) < (y + 4) * 0.7, 0xe8f6ff);
+  } else if (kind === "icon.tidal-breath") {
+    // 三道上升的气流
+    for (const ox of [-8, 0, 8]) {
+      glyph(
+        (x, y) => Math.abs(x - ox - Math.sin(y * 0.4) * 2) < 1.6 && y > -13 && y < 13,
+        0xd8f5e6,
+      );
     }
   } else {
     glyph(
@@ -368,6 +461,8 @@ for (const job of SPRITES) {
     { name: "fx/mist-orb", img: softDot(22, 0xcfe9f7, 0.45) },
     { name: "fx/fire-seed", img: softDot(18, 0xff8a3d, 0.5) },
     { name: "fx/frost-shard", img: shard() },
+    { name: "fx/arrow", img: arrow() },
+    { name: "fx/tripwire", img: tripwireMark() },
   ];
   for (const id of [
     "icon.mist-bolt",
@@ -381,6 +476,12 @@ for (const job of SPRITES) {
     "icon.breaking-wave",
     "icon.hold-fast",
     "icon.surging-resolve",
+    "icon.quick-shot",
+    "icon.steady-shot",
+    "icon.multi-shot",
+    "icon.tripwire-trap",
+    "icon.leap-back",
+    "icon.tidal-breath",
   ]) {
     frames.push({ name: id, img: icon(id) });
   }
