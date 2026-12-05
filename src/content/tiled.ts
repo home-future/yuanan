@@ -13,8 +13,9 @@ import type { MapData } from "./schema";
  * - 对象层 "npcs"（可选）：点对象，type 为 "npc"，自定义属性 npcId 指向 NPC。
  * - 对象层 "zones"（可选）：矩形对象，对象名是区域 id；type 为 "safe" 是安全区，"area" 是普通区域。
  * - 对象层 "gather"（可选）：点对象，type 为 "gather"，对象名是采集点 id，自定义属性 itemId 指向物品。
- * - 转换时校验（程序设计 §4.3）：点对象都落在可走格上；出生点与每个 NPC 之间可通行（四邻域洪水填充）；
- *   每个区域在地图内，且含有从出生点走得到的格。
+ * - 转换时校验（程序设计 §4.3）：点对象都落在可走格上，且从出生点走得到（四邻域洪水填充）；
+ *   每个区域在地图内，且含有从出生点走得到的格；NPC、区域、采集点的 id 各自不重复。
+ *   区域列表随转换结果一起返回（TiledConversion.areas），不放进 MapData。
  * - isometric 地图的表现层图层（ADR 0009）：
  *   "ground" 平地图块（客户端用 TilemapLayer 画）；"decals" 贴地装饰；"walls"、"props" 有高度的图块。
  *   decals / walls / props 的瓦片带字符串属性 frame，指向图集里的帧名。
@@ -63,7 +64,18 @@ const tiledSchema = z.object({
   ),
 });
 
-export type TiledConversion = { ok: true; map: MapData } | { ok: false; errors: string[] };
+/**
+ * zones 图层里的一个命名区域（含安全区）。只在转换结果里给出，不进 MapData：
+ * 程序设计 §2.5 的 MapData 只有 safeZones。
+ */
+export interface TiledArea {
+  id: string;
+  safe: boolean;
+  rect: MapData["safeZones"][number];
+}
+
+export type TiledConversion =
+  { ok: true; map: MapData; areas: TiledArea[] } | { ok: false; errors: string[] };
 
 type TiledMap = z.infer<typeof tiledSchema>;
 
@@ -154,7 +166,7 @@ export function convertTiledMap(id: string, raw: unknown): TiledConversion {
   }
 
   const safeZones: MapData["safeZones"] = [];
-  const areas: MapData["areas"] = [];
+  const areas: TiledArea[] = [];
   for (const o of objectLayer("zones")) {
     if (o.type !== "safe" && o.type !== "area") {
       errors.push(`zones 图层里的对象 "${o.name}" 的 type 必须是 safe 或 area`);
@@ -188,13 +200,12 @@ export function convertTiledMap(id: string, raw: unknown): TiledConversion {
     playerSpawn,
     monsterSpawns,
     safeZones,
-    areas,
     npcPlacements,
     gatherPoints,
   };
-  const placementErrors = checkPlacements(map);
+  const placementErrors = checkPlacements(map, areas);
   if (placementErrors.length > 0) return { ok: false, errors: placementErrors };
-  return { ok: true, map };
+  return { ok: true, map, areas };
 }
 
 type TiledObject = NonNullable<TiledMap["layers"][number]["objects"]>[number];
@@ -228,9 +239,32 @@ export function reachableFromSpawn(map: MapData): Set<string> {
   return seen;
 }
 
-/** 程序设计 §4.3 的转换校验：点对象落在可走格上，NPC 从出生点可达，区域在图内且可达。 */
-export function checkPlacements(map: MapData): string[] {
+/**
+ * 程序设计 §4.3 的转换校验：点对象落在可走格上，且从出生点走得到；区域在图内且可达；
+ * NPC、区域、采集点各自的 id 不重复（spawnId 重复由 validate.ts 检查）。
+ */
+export function checkPlacements(map: MapData, areas: readonly TiledArea[] = []): string[] {
   const errors: string[] = [];
+  const unique = (what: string, ids: string[]): void => {
+    const seen = new Set<string>();
+    for (const id of ids) {
+      if (seen.has(id)) errors.push(`${what} id "${id}" 重复`);
+      seen.add(id);
+    }
+  };
+  unique(
+    "NPC",
+    map.npcPlacements.map((n) => n.npcId),
+  );
+  unique(
+    "区域",
+    areas.map((a) => a.id),
+  );
+  unique(
+    "采集点",
+    map.gatherPoints.map((g) => g.id),
+  );
+
   const at = (p: { x: number; y: number }): string => `(${p.x}, ${p.y})`;
   const points: { what: string; pos: { x: number; y: number } }[] = [
     { what: "玩家出生点 playerSpawn", pos: map.playerSpawn },
@@ -238,17 +272,13 @@ export function checkPlacements(map: MapData): string[] {
     ...map.npcPlacements.map((n) => ({ what: `NPC "${n.npcId}"`, pos: n.pos })),
     ...map.gatherPoints.map((g) => ({ what: `采集点 "${g.id}"`, pos: g.pos })),
   ];
-  for (const { what, pos } of points) {
-    if (!walkable(map, pos.x, pos.y)) errors.push(`${what} ${at(pos)} 落在不可走格上`);
-  }
   const reachable = reachableFromSpawn(map);
   const cell = (p: { x: number; y: number }): string => `${Math.floor(p.x)},${Math.floor(p.y)}`;
-  for (const npc of map.npcPlacements) {
-    if (walkable(map, npc.pos.x, npc.pos.y) && !reachable.has(cell(npc.pos))) {
-      errors.push(`NPC "${npc.npcId}" ${at(npc.pos)} 从玩家出生点走不到`);
-    }
+  for (const { what, pos } of points) {
+    if (!walkable(map, pos.x, pos.y)) errors.push(`${what} ${at(pos)} 落在不可走格上`);
+    else if (!reachable.has(cell(pos))) errors.push(`${what} ${at(pos)} 从玩家出生点走不到`);
   }
-  for (const area of map.areas) {
+  for (const area of areas) {
     const { x, y, w, h } = area.rect;
     if (x < 0 || y < 0 || x + w > map.width || y + h > map.height) {
       errors.push(`区域 "${area.id}" 超出地图范围`);

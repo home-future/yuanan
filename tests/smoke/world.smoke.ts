@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { continueCharacter, createCharacter } from "./startPage";
+import { continueCharacter, createCharacter, walkOutOfTown } from "./startPage";
 
 interface SmokeState {
   tick: number;
@@ -50,9 +50,13 @@ async function tap(page: Page, key: string): Promise<void> {
   await page.keyboard.up(key);
 }
 
-/** 用 Tab 选中怪，再轮流按 1–3 号技能，直到怪死（经验或等级变化）。顺带记录是否看到过公共冷却和施法条。 */
+/**
+ * 走出镇门（出生点在安全区里，打不到怪），用 Tab 选中怪，再轮流按 1–3 号技能，直到怪死（经验或等级变化）。
+ * 顺带记录是否看到过公共冷却和施法条。
+ */
 async function killMonster(page: Page): Promise<{ sawGcd: boolean; sawCast: boolean }> {
   await page.locator("canvas").click(); // 让画布获得焦点
+  await walkOutOfTown(page);
   const before = await getState(page);
   await tap(page, "Tab");
   await expect
@@ -152,6 +156,7 @@ test("键盘可以移动角色，松开后停下", async ({ page }) => {
 });
 
 test("选中怪并用技能打死它，期间出现公共冷却和施法条", async ({ page }) => {
+  test.setTimeout(90_000); // 击杀最多等 40 秒，CI 约 7 fps
   const problems = watchProblems(page);
   await openWorld(page);
   const before = await getState(page);
@@ -168,6 +173,7 @@ test("选中怪并用技能打死它，期间出现公共冷却和施法条", as
 });
 
 test("打怪得到的等级和经验在刷新页面后仍在", async ({ page }) => {
+  test.setTimeout(90_000); // 击杀最多等 40 秒，CI 约 7 fps
   const problems = watchProblems(page);
   await openWorld(page);
   await killMonster(page);

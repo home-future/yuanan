@@ -14,6 +14,7 @@ export {
   walkable,
   type RenderConversion,
   type RenderMapData,
+  type TiledArea,
   type TiledConversion,
 } from "./tiled";
 export {

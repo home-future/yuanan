@@ -25,8 +25,6 @@ export const mapSchema = z
     ),
     /** 安全区（程序设计 §2.5），玩家复活与存档用。 */
     safeZones: z.array(rect),
-    /** 全部命名区域（含安全区），供小地图区域名与可达性检查使用。 */
-    areas: z.array(z.strictObject({ id: contentId, safe: z.boolean(), rect })),
     /** NPC 的位置；npcId 指向 content/npcs/（M1-14 起做引用检查）。 */
     npcPlacements: z.array(z.strictObject({ npcId: contentId, pos: vec2 })),
     /** 采集点；itemId 指向物品（M1-11 起做引用检查）。 */

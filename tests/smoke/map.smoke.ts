@@ -1,11 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { pngLumaVariance } from "./pngStats";
-import { createCharacter } from "./startPage";
+import { createCharacter, walkOutOfTown } from "./startPage";
 
 /**
  * 灯塔湾地图（M1-07）：出生点截图作为 CI 产物；从出生点出镇门，经礁石海滩、礁石岭通道走到潮洞入口；
  * 栅栏挡住玩家。
  * 出生点 (17.5, 16.5) 在港口小镇东侧，镇门是 x = 21 上 y 14–18 的缺口，海滩从 x = 22 开始；
+ * 镇门外的第一只怪在 (28.5, 15.5)，离安全区超过仇恨范围，在镇子里不会惊动它；
  * 礁石岭在 x = 42，通道是 y 17–21，潮洞入口从 x = 43 开始。
  *
  * 移动都是"按住方向键直到坐标满足条件"，不按固定时长断言距离：CI 机器帧率低（实测 7 fps）时，
@@ -114,7 +115,8 @@ test("灯塔湾：出生点截图，出镇门经礁石海滩走到潮洞入口",
   await info.attach("map-spawn", { body: png, contentType: "image/png" });
   expect(pngLumaVariance(png), "出生点截图的像素方差").toBeGreaterThan(100);
 
-  // 镇门外的潮裔爬行者一出门就会迎上来挡路：先用 Tab 选中它，用雾弹（1 号键）打死，再出门
+  // 镇门外的潮裔爬行者一出门就会迎上来挡路：出镇门后用 Tab 选中它，用雾弹（1 号键）打死，再往东走
+  await walkOutOfTown(page);
   await hold(page, ["Tab"], 80);
   await expect.poll(async () => (await getState(page)).player.targetId).not.toBeNull();
   const targetId = (await getState(page)).player.targetId;
@@ -146,7 +148,7 @@ test("灯塔湾：出生点截图，出镇门经礁石海滩走到潮洞入口",
 test("灯塔湾：镇门以外的栅栏挡住玩家", async ({ page }) => {
   test.setTimeout(60_000);
   await enter(page);
-  // 先往西北走到 y ≈ 11.5：离镇门外的怪越来越远，不会惊动它（它会进镇子挡路，见 CI 失败记录）
+  // 先往西北走到 y ≈ 11.5，一直在安全区里，不会惊动镇门外的怪
   const north = await holdUntil(page, ["w"], (p) => p.y <= 11.6, { timeout: 10_000 });
   expect(north.player.pos.y).toBeLessThanOrEqual(11.6);
   expect(north.player.pos.y, "停在 y 11 这一行").toBeGreaterThan(11.3);

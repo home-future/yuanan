@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createCharacter, savedCharacter } from "./startPage";
+import { createCharacter, savedCharacter, walkOutOfTown } from "./startPage";
 
 /** 潮卫（M1-03）：在启动页创建潮卫，进入世界后嘲讽把怪拉过来，用近战技能打死它。 */
 
@@ -39,6 +39,7 @@ async function tap(page: Page, key: string): Promise<void> {
 }
 
 test("创建潮卫，嘲讽拉怪并用近战技能打死一只普通怪", async ({ page }, info) => {
+  test.setTimeout(90_000); // 击杀最多等 40 秒，CI 约 7 fps
   const problems: string[] = [];
   page.on("console", (msg) => {
     if (msg.type() === "error") problems.push(`console.error: ${msg.text()}`);
@@ -61,6 +62,7 @@ test("创建潮卫，嘲讽拉怪并用近战技能打死一只普通怪", async
   expect(snap.missingFrames).toEqual([]);
 
   await page.locator("canvas").click();
+  await walkOutOfTown(page); // 出生点在安全区里，够不着怪
   await tap(page, "Tab");
   const monsterId = before.monsters[0]?.id;
   await expect

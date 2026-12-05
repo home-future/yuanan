@@ -1,5 +1,13 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildContentDb, reachableFromSpawn, walkable, type MapData } from "../../../src/content";
+import {
+  buildContentDb,
+  convertTiledMap,
+  reachableFromSpawn,
+  walkable,
+  type MapData,
+  type TiledArea,
+} from "../../../src/content";
 import { createNewGame, step, type GameState, type Vec2 } from "../../../src/sim";
 import { loadContentFromFs } from "../../../tools/content/loadFs";
 
@@ -10,6 +18,16 @@ import { loadContentFromFs } from "../../../tools/content/loadFs";
 const content = buildContentDb(loadContentFromFs(new URL("../../../content/", import.meta.url)));
 const MAP_ID = "lighthouse-bay";
 const map: MapData = content.getMap(MAP_ID);
+
+/** 区域只在 Tiled 转换结果里（MapData 只有 safeZones，程序设计 §2.5）。 */
+const areas: TiledArea[] = (() => {
+  const raw: unknown = JSON.parse(
+    readFileSync(new URL(`../../../content/maps/${MAP_ID}.json`, import.meta.url), "utf8"),
+  );
+  const result = convertTiledMap(MAP_ID, raw);
+  if (!result.ok) throw new Error(result.errors.join("\n"));
+  return result.areas;
+})();
 
 function newGame(): GameState {
   const state = createNewGame(content, {
@@ -76,7 +94,7 @@ function walk(state: GameState, path: Vec2[]): number {
 
 /** 区域里离区域中心最近、从出生点走得到的格。 */
 function goalIn(areaId: string): Vec2 {
-  const area = map.areas.find((a) => a.id === areaId);
+  const area = areas.find((a) => a.id === areaId);
   if (!area) throw new Error(`没有区域 ${areaId}`);
   const reachable = reachableFromSpawn(map);
   const cx = area.rect.x + area.rect.w / 2;
@@ -99,7 +117,7 @@ function goalIn(areaId: string): Vec2 {
 }
 
 function inArea(pos: Vec2, areaId: string): boolean {
-  const r = map.areas.find((a) => a.id === areaId)!.rect;
+  const r = areas.find((a) => a.id === areaId)!.rect;
   return pos.x >= r.x && pos.x < r.x + r.w && pos.y >= r.y && pos.y < r.y + r.h;
 }
 
