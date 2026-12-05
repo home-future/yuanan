@@ -17,6 +17,8 @@
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "content:check": "tsx tools/content-check.ts",
+    "assets:check": "tsx tools/check-assets/run.ts",
+    "assets:render": "tsx tools/assets/procgen/generate.ts",
     "test": "vitest run",
     "sim": "tsx tools/sim/run.ts",
     "test:smoke": "playwright test"

@@ -1,0 +1,12 @@
+{
+  "id": "brine-spit",
+  "projectile": {
+    "frame": "fx/mist-orb",
+    "flightMs": 250,
+    "arcPx": 20
+  },
+  "impact": {
+    "particles": "brine-burst",
+    "flash": true
+  }
+}

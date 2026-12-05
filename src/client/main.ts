@@ -1,14 +1,21 @@
 import Phaser from "phaser";
 import { LocalStorageSaveStore, SaveError, type SaveFile, type SaveStore } from "../save";
-import { HUD_HEIGHT, TILE, MAP_ID } from "./layout";
-import { loadContentFromBundle } from "./loadContent";
+import { MAP_ID, VIEW_H, VIEW_W } from "./layout";
+import { loadContentFromBundle, loadPresentationFromBundle } from "./loadContent";
 import { BootScene } from "./scenes/BootScene";
 import { WorldScene } from "./scenes/WorldScene";
+import { UiScene } from "./ui/UiScene";
 import { showSaveProblem } from "./ui/saveProblem";
 
 async function main(): Promise<void> {
   const content = loadContentFromBundle();
-  const map = content.getMap(MAP_ID);
+  const view = loadPresentationFromBundle(content);
+  const tiledMap = (
+    import.meta.glob("../../content/maps/*.json", { eager: true, import: "default" }) as Record<
+      string,
+      unknown
+    >
+  )[`../../content/maps/${MAP_ID}.json`];
 
   // 读存档。损坏或来自更新版本：给出明确提示，用户确认后才开始新游戏，不白屏。
   let store: SaveStore | null = null;
@@ -37,15 +44,18 @@ async function main(): Promise<void> {
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: "game",
-    width: map.width * TILE,
-    height: map.height * TILE + HUD_HEIGHT,
-    backgroundColor: "#1c2a33",
+    width: VIEW_W,
+    height: VIEW_H,
+    backgroundColor: "#16323d",
+    pixelArt: false,
+    roundPixels: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     scene: [],
   });
   game.scene.add("Boot", BootScene, false);
   game.scene.add("World", WorldScene, false);
-  game.scene.start("Boot", { content, save, store });
+  game.scene.add("UiOverlay", UiScene, false);
+  game.scene.start("Boot", { content, view, tiledMap, save, store });
 }
 
 main().catch((error: unknown) => {

@@ -10,5 +10,6 @@
   "attackRange": 1.2,
   "skills": [{ "skillId": "bite", "weight": 1 }],
   "xpReward": 30,
-  "respawnTicks": 60
+  "respawnTicks": 60,
+  "spriteId": "dummy"
 }

@@ -1,0 +1,17 @@
+{
+  "id": "spark",
+  "frame": "fx/dot",
+  "lifespanMs": [100, 200],
+  "speed": [10, 20],
+  "scale": {
+    "start": 1,
+    "end": 0
+  },
+  "alpha": {
+    "start": 1,
+    "end": 0
+  },
+  "quantity": 4,
+  "blend": "add",
+  "maxAlive": 20
+}

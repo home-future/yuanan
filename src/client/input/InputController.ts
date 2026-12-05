@@ -1,9 +1,13 @@
 import Phaser from "phaser";
 import type { Command } from "../../sim";
+import { screenDirToSim } from "../iso/iso";
 
 type KeyList = Phaser.Input.Keyboard.Key[];
 
-/** 键盘到 Command 的映射：移动、技能栏 1–3 号键、Tab 切换目标、Esc 取消施法。 */
+/**
+ * 键盘到 Command 的映射：移动（WASD 按屏幕方向，经 screenDirToSim 换成规则层方向）、
+ * 技能栏 1–6 号键、Tab 切换目标、Esc 取消施法。
+ */
 export class InputController {
   private readonly move: { up: KeyList; down: KeyList; left: KeyList; right: KeyList };
   private readonly skillKeys: Phaser.Input.Keyboard.Key[];
@@ -38,7 +42,7 @@ export class InputController {
     const dirKey = `${x},${y}`;
     if (dirKey !== this.lastDirKey) {
       this.lastDirKey = dirKey;
-      commands.push({ type: "move", dir: x === 0 && y === 0 ? null : { x, y } });
+      commands.push({ type: "move", dir: screenDirToSim({ dx: x, dy: y }) });
     }
 
     this.skillKeys.forEach((key, i) => {

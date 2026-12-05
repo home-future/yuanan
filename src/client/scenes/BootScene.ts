@@ -1,16 +1,22 @@
 import Phaser from "phaser";
-import type { ContentDb } from "../../content";
+import type { ContentDb, PresentationDb } from "../../content";
 import type { SaveFile, SaveStore } from "../../save";
+import { ATLAS_IMAGES, ATLAS_JSON, GROUND_TILES_URL } from "../loadContent";
 import { PALETTE } from "../view/placeholderArt";
-import { TILE } from "../layout";
 
 export interface WorldInit {
   content: ContentDb;
+  view: PresentationDb;
+  /** Tiled 原始地图 JSON（ground 图层交给 Phaser 的 TilemapLayer）。 */
+  tiledMap: unknown;
   save: SaveFile | null;
   store: SaveStore | null;
 }
 
-/** 加载进度条：生成占位图块纹理，每生成一张推进一格，完成后进入世界。 */
+export const GROUND_TEXTURE = "ground-tiles";
+export const TILEMAP_KEY = "map";
+
+/** 加载进度条：加载全部图集、地面图块和地图，完成后进入世界。 */
 export class BootScene extends Phaser.Scene {
   private payload!: WorldInit;
 
@@ -22,9 +28,9 @@ export class BootScene extends Phaser.Scene {
     this.payload = data;
   }
 
-  create(): void {
+  preload(): void {
     const { width, height } = this.scale;
-    const barW = 320;
+    const barW = 360;
     const x = (width - barW) / 2;
     const y = height / 2;
     this.add
@@ -34,48 +40,38 @@ export class BootScene extends Phaser.Scene {
         color: PALETTE.text,
       })
       .setOrigin(0.5);
-    const frame = this.add.graphics();
-    frame.lineStyle(2, PALETTE.panelEdge, 1).strokeRect(x, y, barW, 16);
+    this.add.graphics().lineStyle(2, PALETTE.panelEdge, 1).strokeRect(x, y, barW, 16);
     const fill = this.add.graphics();
-
-    const steps: (() => void)[] = [
-      () => this.makeSand("tile-sand-a", PALETTE.sandLight),
-      () => this.makeSand("tile-sand-b", PALETTE.sandDark),
-      () => this.makeReef("tile-reef"),
-    ];
-    steps.forEach((run, i) => {
-      run();
+    this.load.on("progress", (p: number) => {
       fill
         .clear()
         .fillStyle(PALETTE.lamp, 1)
-        .fillRect(x, y, (barW * (i + 1)) / steps.length, 16);
+        .fillRect(x, y, barW * p, 16);
     });
 
+    for (const [key, url] of Object.entries(ATLAS_IMAGES)) {
+      const json = ATLAS_JSON[key];
+      if (json) this.load.atlas(key, url, json as object);
+    }
+    this.load.image(GROUND_TEXTURE, GROUND_TILES_URL);
+    this.load.tilemapTiledJSON(TILEMAP_KEY, groundOnly(this.payload.tiledMap));
+  }
+
+  create(): void {
     this.scene.start("World", this.payload);
   }
+}
 
-  private makeSand(key: string, color: number): void {
-    const g = this.add.graphics();
-    g.fillStyle(color, 1).fillRect(0, 0, TILE, TILE);
-    g.fillStyle(0x000000, 0.06);
-    for (const [dx, dy] of [
-      [8, 10],
-      [30, 18],
-      [18, 36],
-      [40, 40],
-    ] as const) {
-      g.fillRect(dx, dy, 3, 2);
-    }
-    g.generateTexture(key, TILE, TILE);
-    g.destroy();
-  }
-
-  private makeReef(key: string): void {
-    const g = this.add.graphics();
-    g.fillStyle(PALETTE.reef, 1).fillRect(0, 0, TILE, TILE);
-    g.fillStyle(PALETTE.reefTop, 1).fillRect(0, 0, TILE, 10);
-    g.fillStyle(0x000000, 0.15).fillRect(0, TILE - 8, TILE, 8);
-    g.generateTexture(key, TILE, TILE);
-    g.destroy();
-  }
+/**
+ * Phaser 只负责画 ground 图层：只留下它和带图片的图块集。
+ * 碰撞、墙、道具、贴花由 tiled.ts 转换（规则层的 MapData 与客户端的 RenderMapData），
+ * 没有图片的图块集交给 Phaser 解析会出错。
+ */
+function groundOnly(raw: unknown): object {
+  const map = raw as { layers: { name: string }[]; tilesets: { image?: string }[] };
+  return {
+    ...map,
+    layers: map.layers.filter((l) => l.name === "ground"),
+    tilesets: map.tilesets.filter((t) => typeof t.image === "string"),
+  };
 }

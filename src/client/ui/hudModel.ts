@@ -1,5 +1,5 @@
 import type { ContentDb } from "../../content";
-import { getMonster, TICKS_PER_SECOND, type GameState } from "../../sim";
+import { distance, getMonster, TICKS_PER_SECOND, type GameState } from "../../sim";
 
 /** 技能栏上的一格。键位 1–3 对应职业技能表的顺序（程序设计 §6，M1 不做自定义）。 */
 export interface SlotModel {
@@ -15,6 +15,8 @@ export interface SlotModel {
   /** 自身冷却还剩几秒；只有公共冷却或没有冷却时为 null。 */
   cooldownSeconds: number | null;
   onGcd: boolean;
+  /** 资源不足或目标超出射程时为 false，动作条上变暗（程序设计 §6.6）。 */
+  usable: boolean;
 }
 
 export interface HudModel {
@@ -28,7 +30,16 @@ export interface HudModel {
     xp: number;
     xpToNext: number | null;
   };
-  target: { name: string; level: number; hp: number; maxHp: number } | null;
+  target: {
+    id: number;
+    defId: string;
+    name: string;
+    level: number;
+    hp: number;
+    maxHp: number;
+    /** 目标的施法条。 */
+    cast: { name: string; fraction: number } | null;
+  } | null;
   /** 玩家的施法条；没在施法时为 null。 */
   cast: { name: string; fraction: number } | null;
   slots: SlotModel[];
@@ -49,6 +60,11 @@ export function buildHudModel(state: GameState, content: ContentDb, alpha: numbe
   const gcdRemaining = Math.max(0, player.gcdUntil - now);
   const cls = content.getClass(player.classId);
 
+  const targetMob = player.targetId === null ? undefined : getMonster(state, player.targetId);
+  const targetInRange =
+    targetMob && !targetMob.dead
+      ? (range: number): boolean => distance(player.pos, targetMob.pos) <= range
+      : null;
   const slots: SlotModel[] = cls.skills.map((entry, index) => {
     const skill = content.getSkill(entry.skillId);
     const cdRemaining = Math.max(0, (player.cooldowns[entry.skillId] ?? 0) - now);
@@ -71,6 +87,9 @@ export function buildHudModel(state: GameState, content: ContentDb, alpha: numbe
       sweep,
       cooldownSeconds: cdRemaining > 0 ? cdRemaining / TICKS_PER_SECOND : null,
       onGcd: gcdApplies,
+      usable:
+        (skill.cost === null || (player.resource?.value ?? 0) >= skill.cost.amount) &&
+        (targetInRange === null || targetInRange(skill.range)),
     };
   });
 
@@ -87,6 +106,17 @@ export function buildHudModel(state: GameState, content: ContentDb, alpha: numbe
   const target =
     targetMonster && !targetMonster.dead
       ? {
+          id: targetMonster.id,
+          defId: targetMonster.defId,
+          cast: targetMonster.cast
+            ? {
+                name: content.text(content.getSkill(targetMonster.cast.skillId).nameKey),
+                fraction: clamp01(
+                  (now - targetMonster.cast.startedAt) /
+                    Math.max(1, targetMonster.cast.endsAt - targetMonster.cast.startedAt),
+                ),
+              }
+            : null,
           name: content.text(content.getMonster(targetMonster.defId).nameKey),
           level: content.getMonster(targetMonster.defId).level,
           hp: targetMonster.hp,

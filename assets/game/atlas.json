@@ -1,0 +1,36 @@
+{
+  "atlases": {
+    "mist-mage": {
+      "json": "atlas/mist-mage.json",
+      "image": "atlas/mist-mage.png",
+      "imageBytes": 134687,
+      "width": 1024,
+      "height": 460,
+      "frameCount": 111
+    },
+    "tide-crawler": {
+      "json": "atlas/tide-crawler.json",
+      "image": "atlas/tide-crawler.png",
+      "imageBytes": 139624,
+      "width": 1024,
+      "height": 456,
+      "frameCount": 111
+    },
+    "shore": {
+      "json": "atlas/shore.json",
+      "image": "atlas/shore.png",
+      "imageBytes": 2162,
+      "width": 256,
+      "height": 148,
+      "frameCount": 7
+    },
+    "fx": {
+      "json": "atlas/fx.json",
+      "image": "atlas/fx.png",
+      "imageBytes": 5856,
+      "width": 256,
+      "height": 84,
+      "frameCount": 12
+    }
+  }
+}

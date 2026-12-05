@@ -1,0 +1,385 @@
+/**
+ * pnpm assets:render —— 渲染 M1 切片的全部素材并打包图集（ADR 0009 管线的本机替代实现，见 docs/art-pipeline.md）。
+ *
+ * 输出：
+ *   assets/game/atlas/<key>.{png,json}   Phaser JSON 图集
+ *   assets/game/tiles/shore-ground.png   地面图块集（Tiled 的 ground 图层用）
+ *   assets/game/atlas.json               图集清单
+ *   content/sprites/<id>.json            精灵定义（帧数与渲染参数一致）
+ *   assets/LICENSES.csv                  台账（全部为 project 授权的程序生成素材）
+ * 结果是确定的：同一份脚本每次输出逐字节相同。
+ */
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { ANIM_NAMES, MIRRORED_DIRS, DIR8, type AnimName, type Dir8 } from "../../../src/content";
+import { createImage, encodePng, packAtlas, type Image } from "./image";
+import { ANIM_SPECS, COLORS, mistMage, rockWall, tideCrawler } from "./models";
+import { outline, render, type Model } from "./render";
+
+const root = new URL("../../../", import.meta.url);
+const out = (rel: string): string => fileURLToPath(new URL(rel, root));
+const write = (rel: string, data: string | Uint8Array): void => {
+  mkdirSync(dirname(out(rel)), { recursive: true });
+  writeFileSync(out(rel), data);
+};
+
+/** 屏幕方向的中心角（e = 0，顺时针 45°）对应的规则层朝向角。 */
+function yawFor(dir: Dir8): number {
+  const theta = (DIR8.indexOf(dir) * Math.PI) / 4;
+  const sx = Math.cos(theta) / 32;
+  const sy = Math.sin(theta) / 16;
+  return Math.atan2((sy - sx) / 2, (sx + sy) / 2);
+}
+
+const FRAME = { w: 128, h: 128, anchorX: 64, anchorY: 112 };
+
+interface SpriteJob {
+  id: string;
+  model: (anim: AnimName, t: number, yaw: number) => Model;
+  shadow: { rx: number; ry: number };
+  hitArea: { w: number; h: number };
+  portrait: { zoom: number; focusZ: number };
+}
+
+const SPRITES: SpriteJob[] = [
+  {
+    id: "mist-mage",
+    model: mistMage,
+    shadow: { rx: 18, ry: 8 },
+    hitArea: { w: 40, h: 76 },
+    portrait: { zoom: 2.6, focusZ: 1.32 },
+  },
+  {
+    id: "tide-crawler",
+    model: tideCrawler,
+    shadow: { rx: 30, ry: 13 },
+    hitArea: { w: 72, h: 44 },
+    portrait: { zoom: 2.0, focusZ: 0.42 },
+  },
+];
+
+function renderSprite(job: SpriteJob): { frames: { name: string; img: Image }[]; ms: number } {
+  const start = performance.now();
+  const frames: { name: string; img: Image }[] = [];
+  for (const anim of ANIM_NAMES) {
+    const spec = ANIM_SPECS[anim];
+    for (const dir of MIRRORED_DIRS) {
+      for (let i = 0; i < spec.frames; i++) {
+        // 不循环的动画最后一帧停在终点姿势
+        const t = spec.loop ? i / spec.frames : i / Math.max(1, spec.frames - 1);
+        const img = render(job.model(anim, Math.min(t, 0.999), yawFor(dir)), FRAME);
+        frames.push({ name: `${job.id}/${anim}/${dir}/${String(i).padStart(2, "0")}`, img });
+      }
+    }
+  }
+  const portrait = render(job.model("idle", 0, yawFor("se")), {
+    w: 56,
+    h: 56,
+    anchorX: 28,
+    anchorY: 30,
+    zoom: job.portrait.zoom,
+    focusZ: job.portrait.focusZ,
+  });
+  frames.push({ name: `${job.id}/portrait`, img: portrait });
+  return { frames, ms: performance.now() - start };
+}
+
+// ---- 2D 小工具：粒子贴图、弹道、图标、地面图块 ----
+
+function put(img: Image, x: number, y: number, c: number, a: number): void {
+  if (x < 0 || y < 0 || x >= img.w || y >= img.h || a <= 0) return;
+  const i = (y * img.w + x) * 4;
+  const src = Math.min(1, a);
+  const dst = (img.data[i + 3] ?? 0) / 255;
+  const outA = src + dst * (1 - src);
+  const mix = (s: number, d: number): number => (s * src + d * dst * (1 - src)) / (outA || 1);
+  img.data[i] = mix((c >> 16) & 255, img.data[i] ?? 0);
+  img.data[i + 1] = mix((c >> 8) & 255, img.data[i + 1] ?? 0);
+  img.data[i + 2] = mix(c & 255, img.data[i + 2] ?? 0);
+  img.data[i + 3] = outA * 255;
+}
+
+function softDot(size: number, color: number, hard = 0): Image {
+  const img = createImage(size, size);
+  const r = size / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x + 0.5 - r, y + 0.5 - r) / r;
+      if (d < 1) put(img, x, y, color, d < hard ? 1 : (1 - d) / (1 - hard));
+    }
+  }
+  return img;
+}
+
+function shard(): Image {
+  const img = createImage(28, 12);
+  for (let y = 0; y < 12; y++) {
+    for (let x = 0; x < 28; x++) {
+      const half = 6 * (1 - Math.abs(x - 16) / (x < 16 ? 16 : 12));
+      const dy = Math.abs(y + 0.5 - 6);
+      if (dy < half) put(img, x, y, dy < half * 0.4 ? 0xeefaff : 0x7fd0f2, 1);
+    }
+  }
+  outline(img, 0x1d4a66);
+  return img;
+}
+
+function noise(x: number, y: number, s: number): number {
+  const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+/** 地面图块：64×32 菱形，带细碎颗粒与上沿高光。 */
+function groundTile(base: number, speck: number, seed: number, wet = false): Image {
+  const img = createImage(64, 32);
+  for (let y = 0; y < 32; y++) {
+    for (let x = 0; x < 64; x++) {
+      const inside = Math.abs(x + 0.5 - 32) / 32 + Math.abs(y + 0.5 - 16) / 16 <= 1.0001;
+      if (!inside) continue;
+      const n = noise(x, y, seed);
+      let c = base;
+      if (n > 0.93) c = speck;
+      if (wet && noise(Math.floor(x / 6), Math.floor(y / 3), seed + 9) > 0.7) c = 0x9fb0a8;
+      put(img, x, y, c, 1);
+    }
+  }
+  return img;
+}
+
+function decal(kind: "shell" | "weed" | "puddle"): Image {
+  const img = createImage(64, 32);
+  if (kind === "puddle") {
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 64; x++) {
+        const d = Math.hypot((x - 32) / 20, (y - 16) / 8);
+        if (d < 1) put(img, x, y, d < 0.7 ? 0x6f95a6 : 0x8fb0bd, 0.7);
+      }
+  } else if (kind === "shell") {
+    for (const [cx, cy, c] of [
+      [24, 14, 0xf0e2c8],
+      [38, 19, 0xe8c9b0],
+    ] as const) {
+      for (let y = -3; y <= 3; y++)
+        for (let x = -4; x <= 4; x++)
+          if ((x * x) / 16 + (y * y) / 9 <= 1) put(img, cx + x, cy + y, c, 1);
+    }
+  } else {
+    for (let i = 0; i < 4; i++) {
+      for (let y = 0; y < 9; y++)
+        put(img, 24 + i * 5 + Math.round(Math.sin(y * 0.8 + i) * 1.5), 20 - y, COLORS.moss, 1);
+    }
+  }
+  return img;
+}
+
+/** 技能图标：圆角方块底 + 图形，48×48。 */
+function icon(kind: string): Image {
+  const img = createImage(48, 48);
+  const bg: Record<string, [number, number]> = {
+    "icon.mist-bolt": [0x335a78, 0x7fa8c9],
+    "icon.frost-bolt": [0x1f4f73, 0x4fb3e8],
+    "icon.kindle": [0x6a2c14, 0xe0762f],
+    "icon.tide-claw": [0x2c4a3e, 0x6a8f7a],
+    "icon.brine-spit": [0x22414c, 0x4b7d8c],
+  };
+  const [dark, light] = bg[kind] ?? [0x333333, 0x888888];
+  for (let y = 0; y < 48; y++)
+    for (let x = 0; x < 48; x++) {
+      const cx = Math.max(0, Math.abs(x + 0.5 - 24) - 18);
+      const cy = Math.max(0, Math.abs(y + 0.5 - 24) - 18);
+      if (Math.hypot(cx, cy) > 6) continue;
+      const t = (x + y) / 96;
+      const r = (((dark >> 16) & 255) * t + ((light >> 16) & 255) * (1 - t)) | 0;
+      const g = (((dark >> 8) & 255) * t + ((light >> 8) & 255) * (1 - t)) | 0;
+      const b = ((dark & 255) * t + (light & 255) * (1 - t)) | 0;
+      put(img, x, y, (r << 16) | (g << 8) | b, 1);
+    }
+  const glyph = (fn: (x: number, y: number) => boolean, c: number): void => {
+    for (let y = 0; y < 48; y++)
+      for (let x = 0; x < 48; x++) if (fn(x - 24, y - 24)) put(img, x, y, c, 1);
+  };
+  if (kind === "icon.mist-bolt") {
+    glyph((x, y) => {
+      const r = Math.hypot(x, y);
+      const a = Math.atan2(y, x);
+      return r < 15 && Math.abs(((a + r * 0.35) % (Math.PI / 1.5)) - 0.5) < 0.35 && r > 3;
+    }, 0xe8f4fa);
+  } else if (kind === "icon.frost-bolt") {
+    glyph(
+      (x, y) => Math.abs(x) + Math.abs(y) * 2.6 < 15 || Math.abs(y) + Math.abs(x) * 2.6 < 15,
+      0xeefaff,
+    );
+  } else if (kind === "icon.kindle") {
+    glyph((x, y) => {
+      const yy = y + 4;
+      return yy < 12 && Math.abs(x) < (12 - yy) * 0.55 * (1 + Math.sin(yy * 0.4) * 0.2) && yy > -14;
+    }, 0xffd27a);
+    glyph((x, y) => Math.hypot(x, y - 5) < 4.5, 0xfff3c4);
+  } else if (kind === "icon.tide-claw") {
+    glyph((x, y) => {
+      const r = Math.hypot(x + 2, y);
+      return r < 14 && r > 8 && !(x > 4 && Math.abs(y) < 4);
+    }, 0xe6efe9);
+  } else {
+    glyph(
+      (x, y) => Math.hypot(x, y + 2) < 9 || (y < -2 && Math.abs(x) < (y + 16) * 0.55 && y > -16),
+      0xd2f0f5,
+    );
+  }
+  outline(img, 0x0e151a);
+  return img;
+}
+
+// ---- 主流程 ----
+
+interface LedgerRow {
+  path: string;
+  notes: string;
+}
+const ledger: LedgerRow[] = [];
+const manifest: Record<
+  string,
+  {
+    json: string;
+    image: string;
+    imageBytes: number;
+    width: number;
+    height: number;
+    frameCount: number;
+  }
+> = {};
+const report: string[] = [];
+
+function writeAtlas(key: string, frames: { name: string; img: Image }[], notes: string): void {
+  const packed = packAtlas(`${key}.png`, frames);
+  const png = encodePng(packed.image);
+  write(`assets/game/atlas/${key}.png`, png);
+  write(`assets/game/atlas/${key}.json`, `${JSON.stringify(packed.json)}\n`);
+  manifest[key] = {
+    json: `atlas/${key}.json`,
+    image: `atlas/${key}.png`,
+    imageBytes: png.length,
+    width: packed.image.w,
+    height: packed.image.h,
+    frameCount: frames.length,
+  };
+  ledger.push({ path: `assets/game/atlas/${key}.png`, notes });
+  ledger.push({ path: `assets/game/atlas/${key}.json`, notes: `${key}.png 的帧表` });
+  report.push(
+    `${key}: ${frames.length} 帧，${packed.image.w}×${packed.image.h}，PNG ${(png.length / 1024).toFixed(1)} KB，` +
+      `JSON ${(statSync(out(`assets/game/atlas/${key}.json`)).size / 1024).toFixed(1)} KB`,
+  );
+}
+
+for (const job of SPRITES) {
+  const { frames, ms } = renderSprite(job);
+  writeAtlas(
+    job.id,
+    frames,
+    `${job.id} 的 5 方向 × 5 种动画与头像；tools/assets/procgen/models.ts 渲染`,
+  );
+  report.push(`${job.id}: 渲染 ${frames.length} 帧用时 ${(ms / 1000).toFixed(2)} 秒`);
+  const anims: Record<string, unknown> = {};
+  for (const anim of ANIM_NAMES) anims[anim] = ANIM_SPECS[anim];
+  const sprite = {
+    id: job.id,
+    atlas: job.id,
+    mirrored: true,
+    anchor: { x: FRAME.anchorX / FRAME.w, y: FRAME.anchorY / FRAME.h },
+    scale: 1,
+    shadow: job.shadow,
+    hitArea: job.hitArea,
+    anims,
+    portraitFrame: `${job.id}/portrait`,
+  };
+  write(`content/sprites/${job.id}.json`, `${JSON.stringify(sprite, null, 2)}\n`);
+}
+
+// 场景道具：墙与贴花
+{
+  const PROP = { w: 64, h: 128, anchorX: 32, anchorY: 112 };
+  const frames: { name: string; img: Image }[] = [];
+  frames.push({ name: "shore/rock-tall-a", img: render(rockWall(1.05, 1), PROP) });
+  frames.push({ name: "shore/rock-tall-b", img: render(rockWall(1.2, 2), PROP) });
+  frames.push({ name: "shore/rock-pillar", img: render(rockWall(1.6, 3), PROP) });
+  frames.push({ name: "shore/rock-low", img: render(rockWall(0.32, 4), PROP) });
+  frames.push({ name: "shore/decal-shell", img: decal("shell") });
+  frames.push({ name: "shore/decal-weed", img: decal("weed") });
+  frames.push({ name: "shore/decal-puddle", img: decal("puddle") });
+  writeAtlas(
+    "shore",
+    frames,
+    "礁石墙与贴地装饰；tools/assets/procgen/models.ts 与 generate.ts 渲染",
+  );
+}
+
+// 特效与图标
+{
+  const frames: { name: string; img: Image }[] = [
+    { name: "fx/spark", img: softDot(16, 0xffffff, 0.2) },
+    { name: "fx/mist", img: softDot(32, 0xdcefff, 0) },
+    { name: "fx/ember", img: softDot(10, 0xffb347, 0.4) },
+    { name: "fx/frost", img: softDot(12, 0xbfeaff, 0.35) },
+    { name: "fx/mist-orb", img: softDot(22, 0xcfe9f7, 0.45) },
+    { name: "fx/fire-seed", img: softDot(18, 0xff8a3d, 0.5) },
+    { name: "fx/frost-shard", img: shard() },
+  ];
+  for (const id of [
+    "icon.mist-bolt",
+    "icon.frost-bolt",
+    "icon.kindle",
+    "icon.tide-claw",
+    "icon.brine-spit",
+  ]) {
+    frames.push({ name: id, img: icon(id) });
+  }
+  writeAtlas("fx", frames, "粒子贴图、弹道与技能图标；tools/assets/procgen/generate.ts 程序生成");
+}
+
+// 地面图块集：4 张 64×32 横排
+{
+  const tiles = [
+    groundTile(0xd8c9a3, 0xb9a881, 1),
+    groundTile(0xd0c09a, 0xf0e6cc, 2),
+    groundTile(0xbfb08e, 0x8f826a, 3, true),
+    groundTile(0x8aa1a6, 0xb5c7c9, 4),
+  ];
+  const sheet = createImage(64 * tiles.length, 32);
+  tiles.forEach((t, i) => {
+    for (let y = 0; y < 32; y++)
+      sheet.data.set(t.data.subarray(y * 256, y * 256 + 256), (y * sheet.w + i * 64) * 4);
+  });
+  const png = encodePng(sheet);
+  write("assets/game/tiles/shore-ground.png", png);
+  ledger.push({
+    path: "assets/game/tiles/shore-ground.png",
+    notes: "地面图块集（干沙、沙、湿沙、礁石滩）；generate.ts 程序生成",
+  });
+  report.push(`shore-ground: ${sheet.w}×${sheet.h}，PNG ${(png.length / 1024).toFixed(1)} KB`);
+}
+
+write("assets/game/atlas.json", `${JSON.stringify({ atlases: manifest }, null, 2)}\n`);
+ledger.push({
+  path: "assets/game/atlas.json",
+  notes: "图集清单（tools/assets/procgen/generate.ts 生成）",
+});
+
+const header = "path,source_url,author,license,license_url,retrieved_on,modified,notes";
+const rows = ledger
+  .sort((a, b) => a.path.localeCompare(b.path))
+  .map((r) =>
+    [
+      r.path,
+      "tools/assets/procgen/generate.ts",
+      "Yuanan project",
+      "project",
+      "tools/assets/procgen/README.md",
+      "2026-12-06",
+      "no",
+      `"${r.notes.replace(/"/g, '""')}"`,
+    ].join(","),
+  );
+write("assets/LICENSES.csv", `${[header, ...rows].join("\n")}\n`);
+
+for (const line of report) console.log(line);

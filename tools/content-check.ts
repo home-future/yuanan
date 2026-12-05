@@ -1,7 +1,10 @@
-import { loadContentFromFs } from "./content/loadFs";
-import { validateContent } from "../src/content";
+import { loadContentFromFs, loadPresentationFromFs } from "./content/loadFs";
+import { fileURLToPath } from "node:url";
+import { validateContent, validatePresentation } from "../src/content";
+import { checkRepoAssets } from "./check-assets/checkAssets";
 
 const root = new URL("../content/", import.meta.url);
+const assets = new URL("../assets/", import.meta.url);
 const result = validateContent(loadContentFromFs(root));
 
 if (!result.ok) {
@@ -10,8 +13,29 @@ if (!result.ok) {
   process.exit(1);
 }
 const db = result.db;
+
+// 表现层：精灵、动画帧、特效、粒子、图集帧名、墙格碰撞（ADR 0009）
+const view = validatePresentation(loadPresentationFromFs(root, assets), db);
+for (const warning of view.warnings) console.warn(`  警告：${warning}`);
+if (!view.ok) {
+  console.error(`表现层内容校验失败（${view.errors.length} 个问题）：`);
+  for (const error of view.errors) console.error(`  - ${error}`);
+  process.exit(1);
+}
+
+// 素材台账（ADR 0008）也在这里跑一遍，CI 的内容校验步骤因此同时覆盖 check-assets
+const assetResult = checkRepoAssets(fileURLToPath(new URL("../", import.meta.url)));
+for (const w of assetResult.warnings) console.warn(`  警告：${w}`);
+if (assetResult.errors.length > 0) {
+  console.error(`素材检查失败（${assetResult.errors.length} 个问题）：`);
+  for (const e of assetResult.errors) console.error(`  - ${e}`);
+  process.exit(1);
+}
+
 console.log(
   `内容校验通过：${Object.keys(db.maps).length} 张地图，${Object.keys(db.classes).length} 个职业，` +
     `${Object.keys(db.skills).length} 个技能，${Object.keys(db.statuses).length} 个状态，` +
-    `${Object.keys(db.monsters).length} 种怪物，${Object.keys(db.strings).length} 条文字。`,
+    `${Object.keys(db.monsters).length} 种怪物，${Object.keys(db.strings).length} 条文字；` +
+    `${Object.keys(view.db.sprites).length} 个精灵，${Object.keys(view.db.vfx).length} 份技能特效，` +
+    `${Object.keys(view.db.particles).length} 个粒子预设。`,
 );

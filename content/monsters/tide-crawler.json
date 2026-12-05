@@ -13,5 +13,6 @@
     { "skillId": "brine-spit", "weight": 1, "minRange": 3 }
   ],
   "xpReward": 40,
-  "respawnTicks": 200
+  "respawnTicks": 200,
+  "spriteId": "tide-crawler"
 }

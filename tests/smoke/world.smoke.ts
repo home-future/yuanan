@@ -132,9 +132,10 @@ test("键盘可以移动角色，松开后停下", async ({ page }) => {
   await page.keyboard.up("d");
   await page.waitForTimeout(200);
 
+  // 等距画面：D 是屏幕右，对应规则层 (1, −1)/√2（程序设计 §6.5）
   const after = await getState(page);
-  expect(after.player.pos.x).toBeGreaterThan(before.player.pos.x + 0.5);
-  expect(after.player.pos.y).toBeCloseTo(before.player.pos.y, 5);
+  expect(after.player.pos.x).toBeGreaterThan(before.player.pos.x + 0.3);
+  expect(after.player.pos.y).toBeLessThan(before.player.pos.y - 0.3);
 
   // 松开按键后停下
   await page.waitForTimeout(300);

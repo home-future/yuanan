@@ -1,0 +1,228 @@
+/**
+ * 原创模型（基本体组合）与五种动画的姿势。外观按 STYLE.md 的色板；
+ * 不参照任何游戏的角色设计：雾术师是披雾蓝长袍、戴尖兜帽、持灯芯法杖的海岸术士，
+ * 潮裔爬行者是背上长藤壶的青灰色滩蟹。
+ */
+import type { AnimName } from "../../../src/content";
+import { ball, limb, type Box, type Model, type Prim, type V3 } from "./render";
+
+export const COLORS = {
+  robe: 0x5f86a8,
+  robeDark: 0x41627f,
+  hood: 0x2f4a66,
+  trim: 0xf2c14e,
+  skin: 0xe6c3a0,
+  eye: 0x1b2630,
+  staff: 0x7a5a3a,
+  orb: 0xbfe6f5,
+  shell: 0x4b7d8c,
+  shellTop: 0x6a9fae,
+  claw: 0x3b6270,
+  barnacle: 0xd9d0b4,
+  leg: 0x355866,
+  white: 0xf2f7f9,
+  rock: 0x5c6770,
+  rockTop: 0x7a8791,
+  rockDark: 0x47515a,
+  moss: 0x5f7d5a,
+} as const;
+
+/** 每种动画的帧数与帧率（写进 content/sprites/<id>.json）。 */
+export const ANIM_SPECS: Record<AnimName, { frames: number; frameRate: number; loop: boolean }> = {
+  idle: { frames: 4, frameRate: 5, loop: true },
+  walk: { frames: 6, frameRate: 10, loop: true },
+  cast: { frames: 4, frameRate: 8, loop: true },
+  hit: { frames: 3, frameRate: 12, loop: false },
+  death: { frames: 5, frameRate: 8, loop: false },
+};
+
+const TAU = Math.PI * 2;
+
+/** 雾术师，面朝 +x，脚底在原点，约 1.85 格高（≈72 像素）。t ∈ [0, 1) 是动画进度。 */
+export function mistMage(anim: AnimName, t: number, yaw: number): Model {
+  const C = COLORS;
+  let bob = 0.015 * Math.sin(t * TAU);
+  let lean = 0;
+  let pitch = 0;
+  let lift = 0;
+  let footSwing = 0;
+  let staffHand: V3 = [0.12, -0.34, 0.86];
+  let otherHand: V3 = [0.08, 0.3, 0.8];
+  let orbGlow = 0.55;
+  let orbR = 0.085;
+  const extras: Prim[] = [];
+
+  if (anim === "walk") {
+    bob = 0.04 * Math.abs(Math.sin(t * TAU));
+    footSwing = Math.sin(t * TAU);
+    lean = 0.08;
+    staffHand = [0.16 + 0.06 * footSwing, -0.34, 0.86];
+    otherHand = [0.08 - 0.12 * footSwing, 0.3, 0.8];
+  } else if (anim === "cast") {
+    const pulse = Math.sin(t * TAU);
+    staffHand = [0.34, -0.22, 1.12 + 0.03 * pulse];
+    otherHand = [0.42, 0.14, 1.22 + 0.05 * pulse];
+    orbGlow = 0.85;
+    orbR = 0.11 + 0.02 * pulse;
+    for (let i = 0; i < 3; i++) {
+      const a = t * TAU + (i * TAU) / 3;
+      extras.push(
+        ball(
+          [0.5 + 0.12 * Math.cos(a), 0.14 + 0.12 * Math.sin(a), 1.3 + 0.08 * Math.sin(a * 2)],
+          0.045,
+          C.orb,
+          0.9,
+        ),
+      );
+    }
+  } else if (anim === "hit") {
+    pitch = -0.28 * Math.sin(Math.min(1, t * 1.5) * Math.PI);
+    otherHand = [-0.05, 0.34, 0.95];
+  } else if (anim === "death") {
+    const p = Math.min(1, t * 1.25);
+    pitch = -1.45 * p * p;
+    lift = -0.05 * p;
+    orbGlow = 0.55 * (1 - p);
+    staffHand = [0.1, -0.4, 0.7];
+  }
+
+  const z = bob;
+  const hem = 0.02 + z;
+  const prims: Prim[] = [
+    // 脚
+    ball([0.12 + 0.16 * footSwing, -0.1, 0.05], [0.12, 0.07, 0.06], C.hood),
+    ball([0.12 - 0.16 * footSwing, 0.1, 0.05], [0.12, 0.07, 0.06], C.hood),
+    // 长袍：下摆、身体、腰带
+    ball([lean * 0.3, 0, hem + 0.26], [0.36, 0.36, 0.3], C.robeDark),
+    ball([lean * 0.6, 0, z + 0.66], [0.27, 0.27, 0.52], C.robe),
+    ball([lean * 0.7, 0, z + 0.8], [0.28, 0.28, 0.05], C.trim),
+    // 肩、披肩
+    ball([lean, 0, z + 1.08], [0.24, 0.3, 0.13], C.hood),
+    // 头与脸
+    ball([lean + 0.03, 0, z + 1.3], 0.18, C.skin),
+    ball([lean + 0.19, -0.065, z + 1.33], 0.032, C.eye),
+    ball([lean + 0.19, 0.065, z + 1.33], 0.032, C.eye),
+    // 尖兜帽（向后弯）
+    ball([lean - 0.04, 0, z + 1.38], [0.23, 0.24, 0.16], C.hood),
+    ball([lean - 0.1, 0, z + 1.55], [0.15, 0.16, 0.14], C.hood),
+    ball([lean - 0.19, 0, z + 1.7], [0.08, 0.09, 0.1], C.hood),
+    ball([lean - 0.27, 0, z + 1.78], 0.045, C.trim, 0.4),
+    // 手臂
+    limb([lean, -0.27, z + 1.05], [staffHand[0], staffHand[1], staffHand[2] + z], 0.075, C.robe),
+    limb([lean, 0.27, z + 1.05], [otherHand[0], otherHand[1], otherHand[2] + z], 0.075, C.robe),
+    ball([staffHand[0], staffHand[1], staffHand[2] + z], 0.06, C.skin),
+    ball([otherHand[0], otherHand[1], otherHand[2] + z], 0.06, C.skin),
+  ];
+  // 法杖：从手下方 0.55 到手上方 0.95，顶上是灯芯球
+  const sh: V3 = [staffHand[0], staffHand[1], staffHand[2] + z];
+  const tilt = anim === "cast" ? 0.25 : 0.05;
+  const top: V3 = [sh[0] + tilt, sh[1], sh[2] + 0.95];
+  const bottom: V3 = [sh[0] - tilt * 0.6, sh[1], Math.max(0.03, sh[2] - 0.8)];
+  prims.push(limb(bottom, top, 0.035, C.staff));
+  prims.push(ball([top[0], top[1], top[2] + 0.04], [0.07, 0.07, 0.04], C.trim));
+  prims.push(ball([top[0], top[1], top[2] + 0.12], orbR, C.orb, orbGlow));
+  prims.push(...extras);
+
+  return { prims, yaw, pitch, lift };
+}
+
+/** 潮裔爬行者，面朝 +x，约 0.75 格高、1.4 格宽。 */
+export function tideCrawler(anim: AnimName, t: number, yaw: number): Model {
+  const C = COLORS;
+  let bob = 0.015 * Math.sin(t * TAU);
+  let clawRaise = 0.04 * Math.sin(t * TAU);
+  let clawReach = 0;
+  let clawOpen = 0.04;
+  let legPhase = 0;
+  let legLift = 0;
+  let pitch = 0;
+  let roll = 0;
+  let lift = 0;
+  if (anim === "walk") {
+    legPhase = t * TAU;
+    legLift = 0.07;
+    bob = 0.025 * Math.abs(Math.sin(t * TAU * 2));
+  } else if (anim === "cast") {
+    const s = Math.sin(t * TAU);
+    clawRaise = 0.2 + 0.12 * s;
+    clawReach = 0.1 * Math.max(0, -s);
+    clawOpen = 0.06 + 0.06 * s;
+  } else if (anim === "hit") {
+    pitch = -0.25 * Math.sin(Math.min(1, t * 1.5) * Math.PI);
+    clawRaise = 0.12;
+  } else if (anim === "death") {
+    const p = Math.min(1, t * 1.25);
+    roll = Math.PI * 0.92 * p * p;
+    lift = 0.05 * Math.sin(p * Math.PI);
+    clawRaise = -0.05 * p;
+  }
+  const z = 0.06 + bob;
+  const prims: Prim[] = [
+    ball([0, 0, z + 0.26], [0.42, 0.5, 0.2], C.shell),
+    ball([-0.05, 0, z + 0.36], [0.34, 0.42, 0.14], C.shellTop),
+    ball([-0.1, -0.16, z + 0.48], 0.06, C.barnacle),
+    ball([-0.2, 0.12, z + 0.46], 0.05, C.barnacle),
+    ball([0.06, 0.2, z + 0.46], 0.045, C.barnacle),
+    ball([-0.25, -0.05, z + 0.44], 0.04, C.barnacle),
+  ];
+  for (const side of [-1, 1]) {
+    // 眼柄
+    prims.push(limb([0.26, side * 0.12, z + 0.38], [0.33, side * 0.15, z + 0.58], 0.028, C.claw));
+    prims.push(ball([0.34, side * 0.15, z + 0.61], 0.055, C.white));
+    prims.push(ball([0.385, side * 0.15, z + 0.62], 0.028, C.eye));
+    // 钳子
+    const shoulder: V3 = [0.28, side * 0.38, z + 0.26];
+    const wrist: V3 = [0.56 + clawReach, side * 0.48, z + 0.3 + clawRaise];
+    prims.push(limb(shoulder, wrist, 0.07, C.claw));
+    prims.push(ball([wrist[0] + 0.14, wrist[1], wrist[2] + clawOpen], [0.17, 0.1, 0.075], C.claw));
+    prims.push(
+      ball([wrist[0] + 0.12, wrist[1], wrist[2] - clawOpen - 0.02], [0.13, 0.07, 0.05], C.leg),
+    );
+    // 三对腿
+    for (let i = 0; i < 3; i++) {
+      const x = 0.12 - i * 0.2;
+      const phase = legPhase + i * 2.1 + (side > 0 ? Math.PI : 0);
+      const up = legLift * Math.max(0, Math.sin(phase));
+      const knee: V3 = [x + 0.03, side * 0.66, z + 0.26 + up];
+      prims.push(limb([x, side * 0.38, z + 0.2], knee, 0.04, C.leg));
+      prims.push(
+        limb(
+          knee,
+          [x + 0.06 + 0.05 * Math.cos(phase) * (legLift > 0 ? 1 : 0), side * 0.8, 0.02 + up],
+          0.035,
+          C.leg,
+        ),
+      );
+    }
+  }
+  return { prims, yaw, pitch, roll, rollHeight: 0.3, lift };
+}
+
+/** 礁石墙：一格的方块加几块碎石。height 单位为格。 */
+export function rockWall(height: number, seed: number): Model {
+  const C = COLORS;
+  const rnd = (n: number): number => {
+    const x = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const box = (min: V3, max: V3, color: number, top: number): Box => ({
+    kind: "box",
+    min,
+    max,
+    color,
+    top,
+  });
+  const prims: Prim[] = [
+    box([-0.5, -0.5, 0], [0.5, 0.5, height], C.rock, C.rockTop),
+    box(
+      [-0.42 + rnd(1) * 0.1, -0.4, height],
+      [0.1 + rnd(2) * 0.2, 0.15 + rnd(3) * 0.2, height + 0.08 + rnd(4) * 0.1],
+      C.rockDark,
+      C.rockTop,
+    ),
+  ];
+  if (height > 0.6) {
+    prims.push(ball([0.2 - rnd(5) * 0.3, 0.2, height + 0.02], [0.16, 0.14, 0.06], C.moss));
+  }
+  return { prims, yaw: 0 };
+}

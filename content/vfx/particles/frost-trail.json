@@ -1,0 +1,18 @@
+{
+  "id": "frost-trail",
+  "frame": "fx/spark",
+  "lifespanMs": [150, 300],
+  "speed": [0, 10],
+  "scale": {
+    "start": 0.5,
+    "end": 0
+  },
+  "alpha": {
+    "start": 0.8,
+    "end": 0
+  },
+  "tint": [12577535],
+  "quantity": 2,
+  "blend": "add",
+  "maxAlive": 40
+}

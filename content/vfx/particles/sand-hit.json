@@ -1,0 +1,18 @@
+{
+  "id": "sand-hit",
+  "frame": "fx/spark",
+  "lifespanMs": [200, 400],
+  "speed": [30, 70],
+  "scale": {
+    "start": 0.5,
+    "end": 0.1
+  },
+  "alpha": {
+    "start": 0.9,
+    "end": 0
+  },
+  "tint": [15260864],
+  "quantity": 8,
+  "blend": "normal",
+  "maxAlive": 30
+}

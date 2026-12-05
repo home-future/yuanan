@@ -1,0 +1,18 @@
+{
+  "id": "mist-burst",
+  "frame": "fx/mist",
+  "lifespanMs": [300, 550],
+  "speed": [30, 80],
+  "scale": {
+    "start": 0.7,
+    "end": 0.1
+  },
+  "alpha": {
+    "start": 0.9,
+    "end": 0
+  },
+  "tint": [14479359],
+  "quantity": 14,
+  "blend": "add",
+  "maxAlive": 60
+}
