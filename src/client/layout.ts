@@ -4,6 +4,7 @@ export const VIEW_H = 720;
 export const MAP_ID = "landing-beach";
 /**
  * 新角色的起始等级。垂直切片的技能与数值按 4 级调（程序设计 §9.2、tools/sim），
- * 经验与升级（M1-10）完成前，创建角色界面新建的角色也从 4 级开始。
+ * 地图上目前只有 4 级的潮裔爬行者；在低等级怪（M1-07、M1-08）就位前，新角色仍从 4 级开始。
+ * 经验与升级本身（M1-10）不依赖这个值。
  */
 export const START_LEVEL = 4;

@@ -1,7 +1,7 @@
 import Phaser from "phaser";
 import type { ContentDb, PresentationDb } from "../../content";
 import { FALLBACK_ICON_COLOR, ICON_COLORS, PALETTE } from "../view/placeholderArt";
-import type { HudModel } from "./hudModel";
+import { ACTION_BAR_SLOTS, type HudModel } from "./hudModel";
 
 /** WorldScene 每帧交给界面的数据。 */
 export interface UiFrame {
@@ -16,13 +16,19 @@ export interface UiFrame {
   interrupted: { text: string; untilMs: number } | null;
   /** 技能 id -> 被拒闪烁到这个时刻（ms）。 */
   rejectFlash: Record<string, number>;
+  /** 升级提示：显示到 untilMs（ms）。 */
+  levelUp: { title: string; detail: string | null; untilMs: number } | null;
+  /** 技能 id -> 刚解锁、在技能栏上高亮到这个时刻（ms）。 */
+  newSkillGlow: Record<string, number>;
   nowMs: number;
   zoneName: string;
 }
 
 const SLOT = 52;
 const SLOT_GAP = 6;
-const SLOTS = 6;
+const SLOTS = ACTION_BAR_SLOTS;
+/** 升级提示最后这段时间淡出（ms）。 */
+const LEVEL_UP_FADE_MS = 600;
 const RES_COLOR = { mana: PALETTE.mana, rage: 0xc4473a, focus: 0xf2c14e } as const;
 
 /** 界面层（程序设计 §6.6），不随相机移动。全部从 UiFrame 画出，自己不保存游戏状态。 */
@@ -80,6 +86,20 @@ export class UiScene extends Phaser.Scene {
       stroke: "#10181d",
       strokeThickness: 3,
     }).setOrigin(0.5, 1);
+    text("levelUp", width / 2, 150, {
+      fontSize: "30px",
+      fontStyle: "bold",
+      color: "#ffd46b",
+      stroke: "#10181d",
+      strokeThickness: 5,
+    }).setOrigin(0.5, 1);
+    text("levelUpDetail", width / 2, 158, {
+      fontSize: "18px",
+      fontStyle: "bold",
+      color: "#f4e7c5",
+      stroke: "#10181d",
+      strokeThickness: 4,
+    }).setOrigin(0.5, 0);
     text("dead", width / 2, height / 2, {
       fontSize: "28px",
       fontStyle: "bold",
@@ -145,6 +165,7 @@ export class UiScene extends Phaser.Scene {
     this.drawActionBar(frame);
     this.drawCastBar(frame);
     this.drawMinimap(frame);
+    this.drawLevelUp(frame);
     this.t("prompt").setText(frame.prompt ?? "");
     this.t("dead").setText(frame.playerDead ? this.content.text("ui.dead") : "");
   }
@@ -260,8 +281,7 @@ export class UiScene extends Phaser.Scene {
           .fillStyle(ICON_COLORS[slot.iconId] ?? FALLBACK_ICON_COLOR, 1)
           .fillRoundedRect(x + 2, y + 2, SLOT - 4, SLOT - 4, 6);
       }
-      const dim = !slot.unlocked || !slot.usable;
-      icon.setAlpha(dim ? 0.45 : 1);
+      icon.setAlpha(slot.usable ? 1 : 0.45);
       if (slot.sweep > 0) {
         const cx = x + SLOT / 2;
         const cy = y + SLOT / 2;
@@ -274,13 +294,12 @@ export class UiScene extends Phaser.Scene {
       const flashing = (f.rejectFlash[slot.skillId] ?? 0) > f.nowMs;
       const edge = flashing ? 0xff5a4a : slot.onGcd ? PALETTE.lamp : 0x6f8796;
       this.g.lineStyle(flashing ? 3 : 2, edge, 1).strokeRoundedRect(x, y, SLOT, SLOT, 6);
-      cd.setText(
-        slot.cooldownSeconds !== null
-          ? slot.cooldownSeconds.toFixed(1)
-          : slot.unlocked
-            ? ""
-            : String(slot.unlockLevel),
-      );
+      if ((f.newSkillGlow[slot.skillId] ?? 0) > f.nowMs) {
+        // 刚解锁的技能：金色外框呼吸闪烁
+        const pulse = 0.75 + 0.25 * Math.sin(f.nowMs / 140);
+        this.g.lineStyle(4, 0xffd46b, pulse).strokeRoundedRect(x - 4, y - 4, SLOT + 8, SLOT + 8, 8);
+      }
+      cd.setText(slot.cooldownSeconds !== null ? slot.cooldownSeconds.toFixed(1) : "");
     }
   }
 
@@ -307,6 +326,21 @@ export class UiScene extends Phaser.Scene {
         .setText(f.hud.cast.name)
         .setPosition(width / 2, y - 6);
     }
+  }
+
+  private drawLevelUp(f: UiFrame): void {
+    const notice = f.levelUp;
+    const left = notice ? notice.untilMs - f.nowMs : 0;
+    if (!notice || left <= 0) {
+      this.t("levelUp").setText("");
+      this.t("levelUpDetail").setText("");
+      return;
+    }
+    const alpha = Math.min(1, left / LEVEL_UP_FADE_MS);
+    this.t("levelUp").setText(notice.title).setAlpha(alpha);
+    this.t("levelUpDetail")
+      .setText(notice.detail ?? "")
+      .setAlpha(alpha);
   }
 
   private drawMinimap(f: UiFrame): void {
