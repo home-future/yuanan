@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { continueCharacter, createCharacter } from "./startPage";
 
 interface SmokeState {
   tick: number;
@@ -35,9 +36,10 @@ async function waitForWorld(page: Page): Promise<void> {
     .toBeGreaterThan(0);
 }
 
-/** 打开页面并等规则层开始推进。 */
+/** 打开页面，在启动页创建角色，等规则层开始推进。 */
 async function openWorld(page: Page): Promise<void> {
   await page.goto("/");
+  await createCharacter(page);
   await waitForWorld(page);
 }
 
@@ -102,6 +104,7 @@ function watchProblems(page: Page): string[] {
 test("页面加载无控制台错误，且显示地图、角色和怪物", async ({ page }) => {
   const problems = watchProblems(page);
   await page.goto("/");
+  await createCharacter(page);
 
   await expect(page.locator("canvas")).toBeVisible();
   await expect
@@ -119,6 +122,7 @@ test("页面加载无控制台错误，且显示地图、角色和怪物", async
 test("键盘可以移动角色，松开后停下", async ({ page }) => {
   const problems = watchProblems(page);
   await page.goto("/");
+  await createCharacter(page);
   await expect(page.locator("canvas")).toBeVisible();
   await expect
     .poll(async () => (await getState(page)).tick, { timeout: 10_000 })
@@ -186,6 +190,7 @@ test("打怪得到的等级和经验在刷新页面后仍在", async ({ page }) 
     .toEqual(earned);
 
   await page.reload();
+  await continueCharacter(page);
   await waitForWorld(page);
   expect(await progress()).toEqual(earned);
   await expect(page.getByTestId("save-problem")).toHaveCount(0);

@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { pngLumaVariance } from "./pngStats";
+import { createCharacter } from "./startPage";
 
 /** 画面冒烟（ADR 0009、程序设计 §8 "客户端画面"）：动画状态、粒子预算、截图非空。 */
 
@@ -49,6 +50,7 @@ test("等距画面：待机、施法、击杀后的动画与截图", async ({ pa
   page.on("pageerror", (e) => problems.push(e.message));
 
   await page.goto("/");
+  await createCharacter(page);
   await page.waitForFunction(() => "__yuananSmoke" in window, undefined, { timeout: 10_000 });
   await expect.poll(async () => (await state(page)).tick, { timeout: 10_000 }).toBeGreaterThan(20);
 

@@ -2,7 +2,6 @@ import Phaser from "phaser";
 import type { ContentDb, PresentationDb, RenderMapData } from "../../content";
 import { fromSaveFile, type SaveStore } from "../../save";
 import {
-  createNewGame,
   getMonster,
   step,
   type Command,
@@ -14,7 +13,7 @@ import {
 import { SMOKE_HOOKS } from "../config/flags";
 import { InputController } from "../input/InputController";
 import { depthKey, occluderAlpha, project, unproject } from "../iso/iso";
-import { CLASS_ID, MAP_ID, START_LEVEL } from "../layout";
+import { MAP_ID } from "../layout";
 import { GameLoop } from "../loop/GameLoop";
 import { SaveScheduler } from "../save/SaveScheduler";
 import { buildHudModel, type HudModel } from "../ui/hudModel";
@@ -88,17 +87,8 @@ export class WorldScene extends Phaser.Scene {
 
   private createState(data: WorldInit): void {
     const seed = SMOKE_HOOKS ? 1 : Date.now() >>> 0;
-    if (data.save) {
-      this.state = fromSaveFile(data.save, this.content, { mapId: MAP_ID, seed });
-    } else {
-      this.state = createNewGame(this.content, {
-        mapId: MAP_ID,
-        classId: CLASS_ID,
-        name: this.content.text("ui.player.name"),
-        seed,
-        level: START_LEVEL,
-      });
-    }
+    // 继续的旧存档和刚创建的新角色都走读档路径（CharacterCreate 场景）
+    this.state = fromSaveFile(data.save, this.content, { mapId: MAP_ID, seed });
     if (SMOKE_HOOKS) {
       // 冒烟测试构建：把怪物血量调低，让测试能在几秒内打死它（ADR 0006）
       for (const m of this.state.monsters) {

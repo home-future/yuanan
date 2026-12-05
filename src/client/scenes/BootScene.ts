@@ -4,27 +4,34 @@ import type { SaveFile, SaveStore } from "../../save";
 import { ATLAS_IMAGES, ATLAS_JSON, GROUND_TILES_URL } from "../loadContent";
 import { PALETTE } from "../view/placeholderArt";
 
-export interface WorldInit {
+export interface BootInit {
   content: ContentDb;
   view: PresentationDb;
   /** Tiled 原始地图 JSON（ground 图层交给 Phaser 的 TilemapLayer）。 */
   tiledMap: unknown;
+  /** 读到的存档；没有存档（或损坏后已确认新开）时为 null。 */
   save: SaveFile | null;
+  /** null 表示本次不存档（浏览器存储不可用，或存档来自更新的版本）。 */
   store: SaveStore | null;
+}
+
+/** 进入世界时一定带着角色：继续的旧存档，或刚创建的新角色。 */
+export interface WorldInit extends BootInit {
+  save: SaveFile;
 }
 
 export const GROUND_TEXTURE = "ground-tiles";
 export const TILEMAP_KEY = "map";
 
-/** 加载进度条：加载全部图集、地面图块和地图，完成后进入世界。 */
+/** 加载进度条：加载全部图集、地面图块和地图，完成后进入启动页（CharacterCreate）。 */
 export class BootScene extends Phaser.Scene {
-  private payload!: WorldInit;
+  private payload!: BootInit;
 
   constructor() {
     super("Boot");
   }
 
-  init(data: WorldInit): void {
+  init(data: BootInit): void {
     this.payload = data;
   }
 
@@ -58,7 +65,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.scene.start("World", this.payload);
+    this.scene.start("CharacterCreate", this.payload);
   }
 }
 
