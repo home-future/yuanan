@@ -242,6 +242,9 @@ function icon(kind: string): Image {
     "icon.mist-bolt": [0x335a78, 0x7fa8c9],
     "icon.frost-bolt": [0x1f4f73, 0x4fb3e8],
     "icon.kindle": [0x6a2c14, 0xe0762f],
+    "icon.mist-blink": [0x2a3f5a, 0x9fc3d6],
+    "icon.mana-surge": [0x1c2f6a, 0x4a7fd4],
+    "icon.mist-heart": [0x2f3a52, 0x8fb0d0],
     "icon.tide-claw": [0x2c4a3e, 0x6a8f7a],
     "icon.brine-spit": [0x22414c, 0x4b7d8c],
     "icon.tide-strike": [0x24484a, 0x5c9c98],
@@ -290,6 +293,29 @@ function icon(kind: string): Image {
       return yy < 12 && Math.abs(x) < (12 - yy) * 0.55 * (1 + Math.sin(yy * 0.4) * 0.2) && yy > -14;
     }, 0xffd27a);
     glyph((x, y) => Math.hypot(x, y - 5) < 4.5, 0xfff3c4);
+  } else if (kind === "icon.mist-blink") {
+    // 一团雾与向右的残影
+    for (const [ox, c] of [
+      [-9, 0x9fb8c8],
+      [-3, 0xc6dbe6],
+    ] as const)
+      glyph((x, y) => Math.abs(Math.hypot((x - ox) * 0.8, y) - 8) < 1.4 && x < ox, c);
+    glyph((x, y) => Math.hypot(x - 6, y) < 8, 0xeef7fb);
+  } else if (kind === "icon.mana-surge") {
+    // 上涌的水滴与两道波纹
+    glyph((x, y) => {
+      const yy = y + 2;
+      return Math.hypot(x, yy - 3) < 7 || (yy < 3 && yy > -13 && Math.abs(x) < (yy + 13) * 0.45);
+    }, 0xd6e6ff);
+    glyph((x, y) => Math.abs(y - 13 + Math.abs(x) * 0.1) < 1.3 && Math.abs(x) < 14, 0xb8d0f5);
+  } else if (kind === "icon.mist-heart") {
+    // 心形雾团
+    glyph((x, y) => {
+      const yy = -y * 1.1 + 2;
+      const xx = x / 12;
+      const h = (xx * xx + (yy / 12) ** 2 - 1) ** 3 - xx * xx * (yy / 12) ** 3;
+      return h < 0;
+    }, 0xe2eef8);
   } else if (kind === "icon.tide-claw") {
     glyph((x, y) => {
       const r = Math.hypot(x + 2, y);
@@ -468,6 +494,9 @@ for (const job of SPRITES) {
     "icon.mist-bolt",
     "icon.frost-bolt",
     "icon.kindle",
+    "icon.mist-blink",
+    "icon.mana-surge",
+    "icon.mist-heart",
     "icon.tide-claw",
     "icon.brine-spit",
     "icon.tide-strike",

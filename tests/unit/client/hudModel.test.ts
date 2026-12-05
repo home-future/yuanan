@@ -23,14 +23,23 @@ function mage(level = 4): GameState {
 }
 
 describe("hudModel: 技能栏、公共冷却、施法条", () => {
-  it("1 到 3 号键对应职业技能的顺序，按等级显示是否解锁", () => {
+  it("1 到 5 号键对应职业技能的顺序，按等级显示是否解锁", () => {
     const model = buildHudModel(mage(1), real, 0);
     expect(model.slots.map((s) => [s.keyLabel, s.skillId, s.unlocked])).toEqual([
       ["1", "mist-bolt", true],
       ["2", "frost-bolt", false],
       ["3", "kindle", false],
+      ["4", "mist-blink", false],
+      ["5", "mana-surge", false],
     ]);
-    expect(buildHudModel(mage(4), real, 0).slots.every((s) => s.unlocked)).toBe(true);
+    expect(buildHudModel(mage(4), real, 0).slots.map((s) => s.unlocked)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(buildHudModel(mage(8), real, 0).slots.every((s) => s.unlocked)).toBe(true);
     expect(model.slots[0]?.name).toBe("雾弹");
   });
 
@@ -47,7 +56,13 @@ describe("hudModel: 技能栏、公共冷却、施法条", () => {
     // state.tick = 1；渲染时间 = tick - 1 + alpha
     const start = buildHudModel(state, real, 0);
     expect(start.gcdFraction).toBeCloseTo(1, 5);
-    expect(start.slots.every((s) => s.onGcd && s.sweep > 0.99)).toBe(true);
+    // 不触发公共冷却的技能（雾隐闪现）不转圈
+    const gcdSlots = start.slots.filter((s) => real.getSkill(s.skillId).triggersGcd);
+    expect(gcdSlots.length).toBeGreaterThan(0);
+    expect(gcdSlots.every((s) => s.onGcd && s.sweep > 0.99)).toBe(true);
+    expect(
+      start.slots.filter((s) => !real.getSkill(s.skillId).triggersGcd).every((s) => !s.onGcd),
+    ).toBe(true);
     expect(start.cast?.name).toBe("霜矢");
     expect(start.cast?.fraction).toBeCloseTo(0, 5);
 
