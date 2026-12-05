@@ -117,15 +117,15 @@ export function resolveSkill(
   content: ContentDb,
   caster: Combatant,
   skillId: ContentId,
-  targetId: EntityId,
+  targetId: EntityId | null,
   events: SimEvent[],
 ): void {
   const skill = content.getSkill(skillId);
   const wasCasting = caster.cast !== null;
   caster.cast = null;
 
-  // 1. 再次检查目标仍存活且在射程内；否则施法失败，不扣资源，也不触发 2 秒打断冷却
-  const target = getCombatant(state, targetId);
+  // 1. 再次检查目标仍存活且在射程内；没有目标、目标已死或出了射程都算施法失败，不扣资源，也不触发 2 秒打断冷却
+  const target = targetId === null ? null : getCombatant(state, targetId);
   if (!target || target.dead || !targetReachable(state, content, caster, target, skill)) {
     events.push({ type: "castInterrupted", entityId: caster.id, skillId, reason: "targetLost" });
     return;
@@ -198,7 +198,7 @@ export function castingSystem(
       continue;
     }
     if (state.tick >= cast.endsAt) {
-      resolveSkill(state, content, caster, cast.skillId, cast.targetId ?? -1, events);
+      resolveSkill(state, content, caster, cast.skillId, cast.targetId, events);
     }
   }
 }

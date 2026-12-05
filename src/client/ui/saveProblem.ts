@@ -59,8 +59,10 @@ export function showSaveProblem(content: ContentDb, error: SaveError): Promise<v
     const newButton = document.createElement("button");
     newButton.className = "danger";
     newButton.setAttribute("data-testid", "save-problem-new");
-    newButton.textContent = content.text("ui.save.new");
-    let armed = false;
+    // 过新的存档不会被覆盖，本次只是不存档地玩，不需要二次确认
+    const overwrites = kind === "corrupt";
+    newButton.textContent = content.text(overwrites ? "ui.save.new" : "ui.save.newer.play");
+    let armed = !overwrites;
     newButton.addEventListener("click", () => {
       if (!armed) {
         // 覆盖存档前要二次确认

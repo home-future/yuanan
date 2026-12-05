@@ -17,13 +17,15 @@ async function main(): Promise<void> {
     store = new LocalStorageSaveStore(window.localStorage);
     save = await store.load();
   } catch (error) {
-    if (
-      error instanceof SaveError &&
-      (error.kind === "corrupt" || error.kind === "newer") &&
-      store
-    ) {
+    if (error instanceof SaveError && error.kind === "corrupt" && store) {
+      // 原文已另存为 .corrupt；用户二次确认后新开角色，覆盖主键（程序设计 §5.4）
       await showSaveProblem(content, error);
       await store.clear();
+      save = null;
+    } else if (error instanceof SaveError && error.kind === "newer") {
+      // 来自更新版本：拒绝加载，不覆盖（程序设计 §5.4）。本次不存档，原存档留给新版本读取。
+      await showSaveProblem(content, error);
+      store = null;
       save = null;
     } else {
       // 浏览器存储不可用：照常开始，只是不存档
