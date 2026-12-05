@@ -3,7 +3,7 @@
 依据 [ADR 0007](adr/0007-部署与预览环境.md)：静态文件发布到 Cloudflare Pages，不用 Workers 和函数。
 
 - 每个 PR：`Preview` 工作流构建 `dist/` 并发布到 Pages 预览地址，然后在 PR 里贴出地址（同一条评论会随新提交更新）。
-- `main`：发布到项目的正式地址 `https://yuanan.pages.dev`，作为“当前最新可玩版本”。
+- `main`：发布到项目的正式地址 `https://yuanan-e87.pages.dev`（`yuanan.pages.dev` 已被别人占用，Cloudflare 自动加了后缀），作为“当前最新可玩版本”。
 - 测试只在 `CI` 工作流里跑；`Preview` 不跑测试，也不阻止合并。
 
 ## 一次性配置
