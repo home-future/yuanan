@@ -1,5 +1,6 @@
 import type { ContentDb } from "../../content";
 import type { GameState, SimEvent } from "../types";
+import { clearForcedTarget } from "../threat";
 import { addXp, xpForKill } from "./progression";
 
 /**
@@ -15,7 +16,9 @@ export function deathSystem(state: GameState, content: ContentDb, events: SimEve
     monster.hp = 0;
     monster.cast = null;
     monster.statuses = [];
+    monster.mitigations = [];
     monster.threat = [];
+    clearForcedTarget(monster);
     monster.ai = "idle";
     monster.respawnAt = state.tick + def.respawnTicks;
     events.push({ type: "death", entityId: monster.id });
@@ -29,6 +32,7 @@ export function deathSystem(state: GameState, content: ContentDb, events: SimEve
     player.hp = 0;
     player.cast = null;
     player.statuses = [];
+    player.mitigations = [];
     player.moveDir = null;
     player.respawnAt = state.tick + content.balance.playerRespawnTicks;
     events.push({ type: "death", entityId: player.id });

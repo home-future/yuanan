@@ -1,7 +1,7 @@
 /**
  * 规则层核心类型（程序设计 §2）。
  * GameState 是纯数据：可 JSON.stringify，不含函数、类实例、Map、Set。
- * M1-01 只含雾术师打一只怪需要的字段；背包、装备、任务、嘲讽等在后续工作项按程序设计补入。
+ * M1-01 只含雾术师打一只怪需要的字段，M1-03 补了嘲讽与减伤；背包、装备、任务等在后续工作项按程序设计补入。
  */
 
 /** 非负整数。20 Hz，1 tick = 50 ms。 */
@@ -43,9 +43,19 @@ export interface Combatant {
   /** 技能 id -> 可再次使用的 tick。 */
   cooldowns: Record<ContentId, Tick>;
   statuses: StatusInstance[];
+  /** 生效中的减伤（mitigation 效果）。多个同时生效时取最大的百分比，不叠加。 */
+  mitigations: MitigationInstance[];
   dead: boolean;
   /** 死亡已处理后，等到这个 tick 复活 / 重生；null 表示还没处理死亡（或活着）。 */
   respawnAt: Tick | null;
+}
+
+export interface MitigationInstance {
+  /** 来源技能；同一技能再次生效时刷新持续时间。 */
+  skillId: ContentId;
+  /** 受到的伤害降低这么多百分比（0–100）。 */
+  percent: number;
+  expiresAt: Tick;
 }
 
 export interface PlayerState extends Combatant {
@@ -72,6 +82,9 @@ export interface MonsterState extends Combatant {
   ai: "idle" | "chase" | "fight" | "leash";
   /** 按 value 降序维护。 */
   threat: ThreatEntry[];
+  /** 嘲讽：tick < forcedTargetUntil 且 forcedTargetId 存活时强制攻击它（程序设计 §3.4 的 4.4）。 */
+  forcedTargetId: EntityId | null;
+  forcedTargetUntil: Tick;
 }
 
 export interface GameState {

@@ -1,7 +1,7 @@
 /**
  * 原创模型（基本体组合）与五种动画的姿势。外观按 STYLE.md 的色板；
  * 不参照任何游戏的角色设计：雾术师是披雾蓝长袍、戴尖兜帽、持灯芯法杖的海岸术士，
- * 潮裔爬行者是背上长藤壶的青灰色滩蟹。
+ * 潮卫是穿海青色鳞甲、持圆盾和短刃的海岸守卫，潮裔爬行者是背上长藤壶的青灰色滩蟹。
  */
 import type { AnimName } from "../../../src/content";
 import { ball, limb, type Box, type Model, type Prim, type V3 } from "./render";
@@ -25,6 +25,12 @@ export const COLORS = {
   rockTop: 0x7a8791,
   rockDark: 0x47515a,
   moss: 0x5f7d5a,
+  armor: 0x3f7a7a,
+  armorLight: 0x5c9c98,
+  armorDark: 0x2a4f52,
+  blade: 0xc9d6dc,
+  shield: 0x6b4a32,
+  shieldRim: 0xa88a52,
 } as const;
 
 /** 每种动画的帧数与帧率（写进 content/sprites/<id>.json）。 */
@@ -196,6 +202,84 @@ export function tideCrawler(anim: AnimName, t: number, yaw: number): Model {
     }
   }
   return { prims, yaw, pitch, roll, rollHeight: 0.3, lift };
+}
+
+/** 潮卫，面朝 +x，约 1.8 格高：海青色鳞甲、黄铜镶边、左臂圆盾、右手短刃，身形比雾术师宽。 */
+export function tideWarden(anim: AnimName, t: number, yaw: number): Model {
+  const C = COLORS;
+  let bob = 0.012 * Math.sin(t * TAU);
+  let lean = 0;
+  let pitch = 0;
+  let lift = 0;
+  let footSwing = 0;
+  let bladeHand: V3 = [0.16, -0.36, 0.78];
+  let shieldHand: V3 = [0.26, 0.36, 0.86];
+  let bladeTip: V3 = [0.5, -0.4, 1.02];
+
+  if (anim === "walk") {
+    bob = 0.035 * Math.abs(Math.sin(t * TAU));
+    footSwing = Math.sin(t * TAU);
+    lean = 0.06;
+    bladeHand = [0.14 - 0.08 * footSwing, -0.36, 0.78];
+    bladeTip = [bladeHand[0] + 0.34, -0.4, 1.0];
+  } else if (anim === "cast") {
+    // 攻击：短刃从上往前劈，盾往前顶
+    const s = Math.sin(t * TAU);
+    bladeHand = [0.3 + 0.12 * s, -0.3, 1.0 + 0.12 * s];
+    bladeTip = [bladeHand[0] + 0.3 + 0.12 * s, -0.24, bladeHand[2] + 0.26 - 0.4 * Math.max(0, s)];
+    shieldHand = [0.36, 0.3, 0.9];
+    lean = 0.08 + 0.04 * s;
+  } else if (anim === "hit") {
+    pitch = -0.22 * Math.sin(Math.min(1, t * 1.5) * Math.PI);
+    shieldHand = [0.32, 0.26, 1.0];
+  } else if (anim === "death") {
+    const p = Math.min(1, t * 1.25);
+    pitch = -1.45 * p * p;
+    lift = -0.05 * p;
+    bladeHand = [0.1, -0.42, 0.62];
+    bladeTip = [0.4, -0.5, 0.66];
+  }
+
+  const z = bob;
+  const prims: Prim[] = [
+    // 靴子与腿
+    ball([0.12 + 0.16 * footSwing, -0.13, 0.06], [0.14, 0.08, 0.07], C.armorDark),
+    ball([0.12 - 0.16 * footSwing, 0.13, 0.06], [0.14, 0.08, 0.07], C.armorDark),
+    limb([0.06 + 0.1 * footSwing, -0.13, 0.1], [lean * 0.3, -0.12, z + 0.5], 0.08, C.armorDark),
+    limb([0.06 - 0.1 * footSwing, 0.13, 0.1], [lean * 0.3, 0.12, z + 0.5], 0.08, C.armorDark),
+    // 甲裙、躯干、腰带
+    ball([lean * 0.4, 0, z + 0.52], [0.3, 0.32, 0.16], C.armorDark),
+    ball([lean * 0.6, 0, z + 0.8], [0.29, 0.34, 0.32], C.armor),
+    ball([lean * 0.6 + 0.06, 0, z + 0.86], [0.22, 0.24, 0.2], C.armorLight),
+    ball([lean * 0.6, 0, z + 0.58], [0.3, 0.34, 0.05], C.trim),
+    // 肩甲
+    ball([lean, -0.33, z + 1.1], [0.16, 0.14, 0.11], C.armorLight),
+    ball([lean, 0.33, z + 1.1], [0.16, 0.14, 0.11], C.armorLight),
+    ball([lean, -0.33, z + 1.17], [0.1, 0.09, 0.04], C.trim),
+    ball([lean, 0.33, z + 1.17], [0.1, 0.09, 0.04], C.trim),
+    // 头盔与脸
+    ball([lean + 0.04, 0, z + 1.32], 0.17, C.skin),
+    ball([lean + 0.19, -0.06, z + 1.33], 0.03, C.eye),
+    ball([lean + 0.19, 0.06, z + 1.33], 0.03, C.eye),
+    ball([lean - 0.01, 0, z + 1.41], [0.2, 0.2, 0.13], C.armor),
+    ball([lean - 0.03, 0, z + 1.53], [0.05, 0.05, 0.1], C.trim),
+    // 手臂
+    limb([lean, -0.33, z + 1.04], [bladeHand[0], bladeHand[1], bladeHand[2] + z], 0.08, C.armor),
+    limb([lean, 0.33, z + 1.04], [shieldHand[0], shieldHand[1], shieldHand[2] + z], 0.08, C.armor),
+    ball([bladeHand[0], bladeHand[1], bladeHand[2] + z], 0.065, C.armorDark),
+  ];
+  // 短刃：护手 + 刃
+  const hand: V3 = [bladeHand[0], bladeHand[1], bladeHand[2] + z];
+  const tip: V3 = [bladeTip[0], bladeTip[1], bladeTip[2] + z];
+  prims.push(ball([hand[0] + 0.03, hand[1], hand[2] + 0.06], [0.04, 0.1, 0.03], C.trim));
+  prims.push(limb([hand[0] + 0.04, hand[1], hand[2] + 0.08], tip, 0.035, C.blade));
+  // 圆盾：贴在左臂外侧，盾心是灯塔暖黄
+  const sc: V3 = [shieldHand[0] + 0.06, shieldHand[1] + 0.12, shieldHand[2] + z];
+  prims.push(ball(sc, [0.08, 0.05, 0.3], C.shieldRim));
+  prims.push(ball([sc[0] + 0.02, sc[1] + 0.02, sc[2]], [0.07, 0.04, 0.25], C.shield));
+  prims.push(ball([sc[0] + 0.05, sc[1] + 0.04, sc[2]], 0.06, C.trim, 0.25));
+
+  return { prims, yaw, pitch, lift };
 }
 
 /** 礁石墙：一格的方块加几块碎石。height 单位为格。 */

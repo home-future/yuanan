@@ -192,7 +192,8 @@ export class UiScene extends Phaser.Scene {
     this.t("pName").setText(p.name);
     this.t("pLevel").setText(String(p.level));
     this.bar(92, 34, 154, 12, p.hp / p.maxHp, PALETTE.hpGood);
-    this.bar(92, 50, 154, 9, p.maxMana > 0 ? p.mana / p.maxMana : 0, RES_COLOR.mana);
+    const resColor = p.resourceKind ? RES_COLOR[p.resourceKind] : RES_COLOR.mana;
+    this.bar(92, 50, 154, 9, p.maxMana > 0 ? p.mana / p.maxMana : 0, resColor);
     this.t("pXp").setText(
       p.xpToNext === null
         ? ""

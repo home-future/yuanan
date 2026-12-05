@@ -1,0 +1,26 @@
+{
+  "id": "tide-strike",
+  "nameKey": "skill.tide-strike.name",
+  "iconId": "icon.tide-strike",
+  "castTicks": 0,
+  "cooldownTicks": 0,
+  "triggersGcd": true,
+  "cost": null,
+  "gain": {
+    "kind": "rage",
+    "amount": 8
+  },
+  "range": 1.8,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "physical",
+      "base": 8,
+      "powerCoef": 0.6,
+      "threatMult": 1.5
+    }
+  ]
+}

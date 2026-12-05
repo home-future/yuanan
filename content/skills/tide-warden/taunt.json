@@ -1,0 +1,19 @@
+{
+  "id": "taunt",
+  "nameKey": "skill.taunt.name",
+  "iconId": "icon.taunt",
+  "castTicks": 0,
+  "cooldownTicks": 160,
+  "triggersGcd": true,
+  "cost": null,
+  "range": 8,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "taunt",
+      "holdTicks": 60
+    }
+  ]
+}

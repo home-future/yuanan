@@ -1,0 +1,25 @@
+{
+  "id": "breaking-wave",
+  "nameKey": "skill.breaking-wave.name",
+  "iconId": "icon.breaking-wave",
+  "castTicks": 0,
+  "cooldownTicks": 160,
+  "triggersGcd": true,
+  "cost": {
+    "kind": "rage",
+    "amount": 30
+  },
+  "range": 1.8,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "physical",
+      "base": 18,
+      "powerCoef": 1.4,
+      "threatMult": 1.5
+    }
+  ]
+}

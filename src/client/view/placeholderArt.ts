@@ -31,6 +31,12 @@ export const ICON_COLORS: Readonly<Record<string, number>> = {
   "icon.kindle": 0xe0762f,
   "icon.tide-claw": 0x6a8f7a,
   "icon.brine-spit": 0x4b7d8c,
+  "icon.tide-strike": 0x5c9c98,
+  "icon.shield-bash": 0xa88a52,
+  "icon.taunt": 0xc4473a,
+  "icon.breaking-wave": 0x4f9fd0,
+  "icon.hold-fast": 0x8fa3ae,
+  "icon.surging-resolve": 0xe0763a,
 };
 
 export const FALLBACK_ICON_COLOR = 0x888888;

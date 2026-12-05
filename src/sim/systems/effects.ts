@@ -1,14 +1,24 @@
 import type { ContentDb, Effect, SkillDef } from "../../content";
 import { getCombatant, isPlayer, statsOf } from "../combatants";
-import { addThreat } from "../threat";
-import type { Combatant, ContentId, EntityId, GameState, MonsterState, SimEvent } from "../types";
+import { addThreat, raiseThreatAboveTop } from "../threat";
+import type {
+  Combatant,
+  ContentId,
+  EntityId,
+  GameState,
+  MonsterState,
+  PlayerState,
+  SimEvent,
+} from "../types";
+import { gainResource } from "./resources";
 
 type School = "physical" | "frost" | "fire";
 
 /**
  * 一次伤害（程序设计 §3.4 的 4.2 第 4 步）：
  * raw = base + powerCoef * 攻击者 power；按防御方的 armor（物理）或 resist（法术）减伤，
- * 取整，最低 1；扣血；怪物受伤则加仇恨、不在战斗就进入 fight；hp 到 0 标记 dead，死亡由 deaths 统一处理。
+ * 再按防御方生效中的减伤（mitigation）降低，取整，最低 1；扣血；怪物受伤则加仇恨、不在战斗就进入 fight；
+ * 玩家受伤则触发受击获得资源与受击被动；hp 到 0 标记 dead，死亡由 deaths 统一处理。
  */
 export function dealDamage(
   state: GameState,
@@ -35,7 +45,8 @@ export function dealDamage(
   const value = physical ? defense.armor : defense.resist;
   const k = physical ? content.balance.armorK : content.balance.resistK;
   const reduction = value / (value + k);
-  const amount = Math.max(1, Math.round(raw * (1 - reduction)));
+  const mitigation = mitigationPercent(state, target) / 100;
+  const amount = Math.max(1, Math.round(raw * (1 - reduction) * (1 - mitigation)));
 
   target.hp = Math.max(0, target.hp - amount);
   events.push({
@@ -52,6 +63,37 @@ export function dealDamage(
     if (monster.ai === "idle") monster.ai = "fight";
   }
   if (target.hp <= 0) target.dead = true;
+  else if (isPlayer(state, target)) onDamageTaken(state, content, target, events);
+}
+
+/** 生效中的减伤百分比：取最大的一个，不叠加。到期的由 status 系统移除，这里也按 tick 过滤。 */
+export function mitigationPercent(state: GameState, c: Combatant): number {
+  let best = 0;
+  for (const m of c.mitigations) {
+    if (state.tick < m.expiresAt && m.percent > best) best = m.percent;
+  }
+  return Math.min(100, best);
+}
+
+/** 玩家受到一次伤害后：职业的受击资源（潮卫的怒意），以及已解锁的受击被动。 */
+function onDamageTaken(
+  state: GameState,
+  content: ContentDb,
+  player: PlayerState,
+  events: SimEvent[],
+): void {
+  const cls = content.getClass(player.classId);
+  const onHit = cls.resource.gainOnDamageTaken ?? 0;
+  if (onHit > 0) gainResource(player, cls.resource.kind, onHit);
+
+  const passive = cls.passive;
+  if (!passive || player.level < passive.unlockLevel) return;
+  const skill = content.getSkill(passive.skillId);
+  if (skill.passive?.trigger !== "damageTaken") return;
+  if (state.tick < (player.cooldowns[skill.id] ?? 0)) return;
+  if (skill.cooldownTicks > 0) player.cooldowns[skill.id] = state.tick + skill.cooldownTicks;
+  // content:check 保证被动只有 gainResource / mitigation，不会再造成伤害
+  applyEffects(state, content, player, player, skill, events);
 }
 
 /** 按顺序解释技能的效果清单（程序设计 §3.4 的 4.2 第 4 步）。 */
@@ -117,6 +159,35 @@ function applyEffect(
         const monster = target as MonsterState;
         addThreat(monster, caster.id, 0);
         if (monster.ai === "idle") monster.ai = "fight";
+      }
+      break;
+    }
+
+    case "taunt": {
+      if (target.dead || isPlayer(state, target)) break;
+      const monster = target as MonsterState;
+      if (monster.ai === "leash") break; // 回归中的怪不吃嘲讽
+      monster.forcedTargetId = caster.id;
+      monster.forcedTargetUntil = state.tick + effect.holdTicks;
+      raiseThreatAboveTop(monster, caster.id);
+      if (monster.ai === "idle") monster.ai = "fight";
+      break;
+    }
+
+    case "gainResource":
+      gainResource(caster, effect.resource, effect.amount);
+      break;
+
+    case "mitigation": {
+      if (caster.dead) break;
+      const expiresAt = state.tick + effect.durationTicks;
+      // 同一技能再次生效：刷新持续时间与百分比
+      const existing = caster.mitigations.find((m) => m.skillId === skill.id);
+      if (existing) {
+        existing.expiresAt = expiresAt;
+        existing.percent = effect.percent;
+      } else {
+        caster.mitigations.push({ skillId: skill.id, percent: effect.percent, expiresAt });
       }
       break;
     }

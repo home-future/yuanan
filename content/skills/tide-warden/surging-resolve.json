@@ -1,0 +1,23 @@
+{
+  "id": "surging-resolve",
+  "nameKey": "skill.surging-resolve.name",
+  "iconId": "icon.surging-resolve",
+  "castTicks": 0,
+  "cooldownTicks": 20,
+  "triggersGcd": false,
+  "cost": null,
+  "range": 0,
+  "target": "self",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 0,
+  "passive": {
+    "trigger": "damageTaken"
+  },
+  "effects": [
+    {
+      "kind": "gainResource",
+      "resource": "rage",
+      "amount": 3
+    }
+  ]
+}

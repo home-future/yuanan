@@ -210,3 +210,98 @@ describe("内容校验: 坏数据必须报错", () => {
     expect(() => buildContentDb(raw)).toThrow(/内容校验失败/);
   });
 });
+
+describe("内容校验: 被动、自身技能与资源（M1-03）", () => {
+  const passiveSkill = {
+    id: "calm",
+    nameKey: "skill.bolt.name",
+    iconId: "icon.test",
+    castTicks: 0,
+    cooldownTicks: 0,
+    triggersGcd: false,
+    cost: null,
+    range: 0,
+    target: "self",
+    movableWhileCasting: false,
+    interruptLockoutTicks: 0,
+    passive: { trigger: "damageTaken" },
+    effects: [{ kind: "gainResource", resource: "mana", amount: 1 }],
+  };
+
+  it("带 passive 的职业与被动技能通过", () => {
+    const raw = structuredClone(fixtureRaw());
+    raw.skills["calm"] = structuredClone(passiveSkill);
+    (raw.classes["caster"] as Obj)["passive"] = { skillId: "calm", unlockLevel: 2 };
+    expect(validateContent(raw).errors).toEqual([]);
+  });
+
+  it("被动引用了没有 passive 字段的技能", () => {
+    const errors = errorsOf((raw) => {
+      (raw.classes["caster"] as Obj)["passive"] = { skillId: "zap", unlockLevel: 2 };
+    });
+    expect(errors.some((e) => e.includes('被动 "zap" 不是被动技能'))).toBe(true);
+  });
+
+  it("被动技能不能放进 skills", () => {
+    const errors = errorsOf((raw) => {
+      raw.skills["calm"] = structuredClone(passiveSkill);
+      ((raw.classes["caster"] as Obj)["skills"] as unknown[]).push({
+        skillId: "calm",
+        unlockLevel: 4,
+      });
+    });
+    expect(errors.some((e) => e.includes('被动技能 "calm" 不能放进 skills'))).toBe(true);
+  });
+
+  it("被动技能只能有 gainResource / mitigation 效果，且必须对自身", () => {
+    const errors = errorsOf((raw) => {
+      raw.skills["calm"] = {
+        ...structuredClone(passiveSkill),
+        target: "enemy",
+        range: 1,
+        effects: [{ kind: "damage", school: "physical", base: 1, powerCoef: 0 }],
+      };
+    });
+    expect(errors.some((e) => e.includes('被动技能的 target 必须是 "self"'))).toBe(true);
+    expect(errors.some((e) => e.includes("被动技能只能有 gainResource 或 mitigation"))).toBe(true);
+  });
+
+  it("对敌技能 range 必须大于 0；嘲讽只能用在对敌技能上", () => {
+    const errors = errorsOf((raw) => {
+      (raw.skills["zap"] as Obj)["range"] = 0;
+      raw.skills["calm"] = {
+        ...structuredClone(passiveSkill),
+        passive: undefined,
+        effects: [{ kind: "taunt", holdTicks: 60 }],
+      };
+      delete (raw.skills["calm"] as Obj)["passive"];
+    });
+    expect(errors.some((e) => e.includes("zap.json: 对敌技能的 range 必须大于 0"))).toBe(true);
+    expect(errors.some((e) => e.includes("嘲讽效果只能用在"))).toBe(true);
+  });
+
+  it("技能获得的资源要和职业资源一致", () => {
+    const errors = errorsOf((raw) => {
+      (raw.skills["bolt"] as Obj)["gain"] = { kind: "rage", amount: 5 };
+    });
+    expect(errors.some((e) => e.includes('技能 "bolt" 获得 rage，职业资源是 mana'))).toBe(true);
+  });
+
+  it("怪物不能使用被动技能", () => {
+    const errors = errorsOf((raw) => {
+      raw.skills["calm"] = structuredClone(passiveSkill);
+      ((raw.monsters["dummy"] as Obj)["skills"] as unknown[]).push({ skillId: "calm", weight: 1 });
+    });
+    expect(errors.some((e) => e.includes('技能 "calm" 是被动技能，怪物不能使用'))).toBe(true);
+  });
+
+  it("真实内容里的潮卫：1 个基础攻击 + 4 个主动（2、4、6、8 级）+ 1 个被动", () => {
+    const db = buildContentDb(loadContentFromFs(new URL("../../../content/", import.meta.url)));
+    const cls = db.getClass("tide-warden");
+    expect(cls.skills.filter((s) => s.unlockLevel === 1)).toHaveLength(1);
+    expect(cls.skills.filter((s) => s.unlockLevel > 1).map((s) => s.unlockLevel)).toEqual([
+      2, 4, 6, 8,
+    ]);
+    expect(cls.passive && db.getSkill(cls.passive.skillId).passive).toBeTruthy();
+  });
+});

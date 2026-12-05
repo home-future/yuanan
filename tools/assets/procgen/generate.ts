@@ -14,7 +14,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ANIM_NAMES, MIRRORED_DIRS, DIR8, type AnimName, type Dir8 } from "../../../src/content";
 import { createImage, encodePng, packAtlas, type Image } from "./image";
-import { ANIM_SPECS, COLORS, mistMage, rockWall, tideCrawler } from "./models";
+import { ANIM_SPECS, COLORS, mistMage, rockWall, tideCrawler, tideWarden } from "./models";
 import { outline, render, type Model } from "./render";
 
 const root = new URL("../../../", import.meta.url);
@@ -49,6 +49,13 @@ const SPRITES: SpriteJob[] = [
     shadow: { rx: 18, ry: 8 },
     hitArea: { w: 40, h: 76 },
     portrait: { zoom: 2.6, focusZ: 1.32 },
+  },
+  {
+    id: "tide-warden",
+    model: tideWarden,
+    shadow: { rx: 20, ry: 9 },
+    hitArea: { w: 46, h: 76 },
+    portrait: { zoom: 2.6, focusZ: 1.34 },
   },
   {
     id: "tide-crawler",
@@ -182,6 +189,12 @@ function icon(kind: string): Image {
     "icon.kindle": [0x6a2c14, 0xe0762f],
     "icon.tide-claw": [0x2c4a3e, 0x6a8f7a],
     "icon.brine-spit": [0x22414c, 0x4b7d8c],
+    "icon.tide-strike": [0x24484a, 0x5c9c98],
+    "icon.shield-bash": [0x4a3422, 0xa88a52],
+    "icon.taunt": [0x5a1e1a, 0xc4473a],
+    "icon.breaking-wave": [0x163a5a, 0x4f9fd0],
+    "icon.hold-fast": [0x2a3a44, 0x8fa3ae],
+    "icon.surging-resolve": [0x4a1a16, 0xe0763a],
   };
   const [dark, light] = bg[kind] ?? [0x333333, 0x888888];
   for (let y = 0; y < 48; y++)
@@ -221,6 +234,37 @@ function icon(kind: string): Image {
       const r = Math.hypot(x + 2, y);
       return r < 14 && r > 8 && !(x > 4 && Math.abs(y) < 4);
     }, 0xe6efe9);
+  } else if (kind === "icon.tide-strike") {
+    // 斜劈的短刃
+    glyph((x, y) => Math.abs(x + y) < 3 && x > -14 && x < 12, 0xeef4f6);
+    glyph((x, y) => Math.abs(x - y - 14) < 3 && x > -12 && x < -4, 0xf2c14e);
+  } else if (kind === "icon.shield-bash") {
+    glyph((x, y) => Math.hypot(x, y) < 14 && Math.hypot(x, y) > 10, 0xf2c14e);
+    glyph((x, y) => Math.hypot(x, y) < 4.5, 0xfff3c4);
+  } else if (kind === "icon.taunt") {
+    // 感叹号
+    glyph(
+      (x, y) => (Math.abs(x) < 3.5 && y > -15 && y < 5) || Math.hypot(x, y - 11) < 3.5,
+      0xfff0e0,
+    );
+  } else if (kind === "icon.breaking-wave") {
+    glyph((x, y) => {
+      const crest = Math.sin((x + 16) * 0.22) * 5 - 2;
+      return y > crest && y < crest + 6 && Math.abs(x) < 16;
+    }, 0xe8f6ff);
+    glyph((x, y) => y > 8 && y < 12 && Math.abs(x) < 15, 0xbfe6f5);
+  } else if (kind === "icon.hold-fast") {
+    // 盾形
+    glyph((x, y) => y > -13 && Math.abs(x) < 12 - Math.max(0, y) * 0.75 && y < 15, 0xd9e3e8);
+    glyph((x, y) => Math.abs(x) < 2 && y > -10 && y < 10, 0x2a3a44);
+  } else if (kind === "icon.surging-resolve") {
+    // 向上的三道焰
+    for (const ox of [-8, 0, 8]) {
+      glyph((x, y) => {
+        const yy = y - 6;
+        return yy < 8 && yy > -14 && Math.abs(x - ox) < (8 - yy) * 0.18;
+      }, 0xffd27a);
+    }
   } else {
     glyph(
       (x, y) => Math.hypot(x, y + 2) < 9 || (y < -2 && Math.abs(x) < (y + 16) * 0.55 && y > -16),
@@ -331,6 +375,12 @@ for (const job of SPRITES) {
     "icon.kindle",
     "icon.tide-claw",
     "icon.brine-spit",
+    "icon.tide-strike",
+    "icon.shield-bash",
+    "icon.taunt",
+    "icon.breaking-wave",
+    "icon.hold-fast",
+    "icon.surging-resolve",
   ]) {
     frames.push({ name: id, img: icon(id) });
   }
