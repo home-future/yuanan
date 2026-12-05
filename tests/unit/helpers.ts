@@ -2,7 +2,16 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildContentDb, type ContentDb, type RawContent } from "../../src/content";
-import { createNewGame, step, type Command, type GameState, type SimEvent } from "../../src/sim";
+import {
+  createNewGame,
+  playerStats,
+  step,
+  type Command,
+  type GameState,
+  type PlayerState,
+  type SimEvent,
+  type Vec2,
+} from "../../src/sim";
 
 const fixtureRoot = new URL("../fixtures/content/", import.meta.url);
 
@@ -85,4 +94,42 @@ export function monsterOf(state: GameState) {
   const monster = state.monsters[0];
   if (!monster) throw new Error("没有怪物");
   return monster;
+}
+
+/**
+ * 构造"第二个战斗者"（程序设计 §3.4 的 4.4、§8）：与玩家同阵营、不受指令控制的盟友，放进 state.allies。
+ * 职业、等级默认与玩家相同，所以同样的技能参数打出的伤害相同。
+ */
+export function addAlly(
+  state: GameState,
+  content: ContentDb,
+  options: { pos: Vec2; classId?: string; level?: number },
+): PlayerState {
+  const classId = options.classId ?? state.player.classId;
+  const level = options.level ?? state.player.level;
+  const cls = content.getClass(classId);
+  const stats = playerStats(content, classId, level);
+  const ally: PlayerState = {
+    id: state.nextEntityId++,
+    pos: { x: options.pos.x, y: options.pos.y },
+    facing: { x: 0, y: 1 },
+    hp: stats.maxHp,
+    maxHp: stats.maxHp,
+    resource: { kind: cls.resource.kind, value: cls.resource.startValue, max: cls.resource.max },
+    cast: null,
+    gcdUntil: 0,
+    cooldowns: {},
+    statuses: [],
+    mitigations: [],
+    dead: false,
+    respawnAt: null,
+    classId,
+    name: "盟友",
+    level,
+    xp: 0,
+    targetId: null,
+    moveDir: null,
+  };
+  state.allies = [...(state.allies ?? []), ally];
+  return ally;
 }

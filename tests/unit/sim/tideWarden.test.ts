@@ -10,7 +10,8 @@ import {
 import { checkUseSkill } from "../../../src/sim/systems/casting";
 import { dealDamage } from "../../../src/sim/systems/effects";
 import { loadContentFromFs } from "../../../tools/content/loadFs";
-import { run } from "../helpers";
+import { addThreat, topThreat } from "../../../src/sim/threat";
+import { addAlly, run } from "../helpers";
 
 /**
  * 潮卫（M1-03）：怒意、坚守、嘲讽，用真实内容数据验证。
@@ -247,35 +248,52 @@ describe("潮卫: 嘲讽", () => {
     expect(hold).toBe(60);
   });
 
-  it("嘲讽使目标怪在 60 tick 内强制攻击潮卫，到期后按仇恨表选目标", () => {
+  it("嘲讽使目标怪在 60 tick 内强制攻击潮卫，到期后按仇恨表选目标（第二个战斗者）", () => {
     const state = newWarden(4);
     besideMonster(state);
     const m = monster(state);
+    // 第二个战斗者：怪物另一侧的雾术师盟友，仇恨远高于潮卫
+    const ally = addAlly(state, content, {
+      pos: { x: m.pos.x + 1.2, y: m.pos.y },
+      classId: "mist-mage",
+    });
+    m.ai = "fight";
+    addThreat(m, state.player.id, 10);
+    addThreat(m, ally.id, 1000);
+    expect(currentTargetId(state, m)).toBe(ally.id);
+
     const t0 = state.tick;
     step(state, [{ type: "useSkill", skillId: "taunt" }], content);
     expect(m.forcedTargetId).toBe(state.player.id);
     expect(m.forcedTargetUntil).toBe(t0 + hold);
-    expect(m.ai).not.toBe("idle");
-    expect(m.threat[0]?.sourceId).toBe(state.player.id);
+    expect(m.threat[0]).toEqual({ sourceId: state.player.id, value: 1001 });
 
-    // 构造一个仇恨远高于潮卫的"第二个来源"（M1 只有一个玩家，id 99 不存在于场上）
-    m.threat.unshift({ sourceId: 99, value: 1_000_000 });
-
-    let damageToWarden = 0;
+    const hits = { warden: 0, ally: 0 };
+    const count = (events: ReturnType<typeof step>) => {
+      for (const e of events) {
+        if (e.type !== "damage" || e.sourceId !== m.id) continue;
+        if (e.targetId === state.player.id) hits.warden++;
+        if (e.targetId === ally.id) hits.ally++;
+      }
+    };
     while (state.tick < t0 + hold) {
       expect(currentTargetId(state, m)).toBe(state.player.id);
-      for (const e of step(state, [], content)) {
-        if (e.type === "damage" && e.sourceId === m.id && e.targetId === state.player.id) {
-          damageToWarden += e.amount;
-        }
-      }
+      // 嘲讽期间盟友的仇恨再次反超，也不改变目标
+      if (state.tick === t0 + 30) addThreat(m, ally.id, 5000);
+      count(step(state, [], content));
       expect(m.ai).not.toBe("leash");
     }
-    expect(damageToWarden).toBeGreaterThan(0);
+    expect(hits.warden).toBeGreaterThan(0);
+    expect(hits.ally).toBe(0);
 
-    // 到期：目标回到仇恨最高者
+    // 到期：目标回到仇恨最高者（盟友），怪物改打盟友
     expect(state.tick).toBe(t0 + hold);
-    expect(currentTargetId(state, m)).toBe(99);
+    expect(topThreat(m)).toBe(ally.id);
+    expect(currentTargetId(state, m)).toBe(ally.id);
+    hits.warden = 0;
+    count(run(state, content, 60));
+    expect(hits.ally).toBeGreaterThan(0);
+    expect(hits.warden).toBe(0);
   });
 
   it("嘲讽把潮卫的仇恨抬到当前最高值以上", () => {
@@ -300,6 +318,75 @@ describe("潮卫: 嘲讽", () => {
     step(state, [{ type: "useSkill", skillId: "taunt" }], content);
     run(state, content, 20);
     expect(m.pos).not.toEqual(start);
+  });
+});
+
+describe("潮卫: 技能的 threatMult", () => {
+  /** 潮卫带伤害、threatMult 大于 1 的技能（从内容读，至少要有一个）。 */
+  const threatSkills = Object.values(content.skills).flatMap((skill) => {
+    const unlocked = content.getClass(CLASS).skills.some((s) => s.skillId === skill.id);
+    return unlocked
+      ? skill.effects.flatMap((e) =>
+          e.kind === "damage" && (e.threatMult ?? 1) > 1 ? [{ skill, effect: e }] : [],
+        )
+      : [];
+  });
+
+  it("潮卫有 threatMult 大于 1 的伤害技能", () => {
+    expect(threatSkills.length).toBeGreaterThan(0);
+  });
+
+  for (const { skill, effect } of threatSkills) {
+    it(`${skill.id}（threatMult ${effect.threatMult}）：同等伤害下，仇恨高于无倍率的伤害`, () => {
+      const state = newWarden(4);
+      const m = monster(state);
+      // 同职业同等级的盟友：属性相同，同样的参数打出同样的伤害
+      const ally = addAlly(state, content, { pos: { x: m.pos.x + 1.2, y: m.pos.y } });
+      const hit = (sourceId: number, threatMult: number | undefined): number => {
+        const events: Parameters<typeof dealDamage>[3] = [];
+        dealDamage(
+          state,
+          content,
+          {
+            sourceId,
+            target: m,
+            school: effect.school,
+            base: effect.base,
+            powerCoef: effect.powerCoef,
+            threatMult,
+            skillId: skill.id,
+          },
+          events,
+        );
+        const e = events.find((x) => x.type === "damage");
+        return e?.type === "damage" ? e.amount : 0;
+      };
+      const wardenDamage = hit(state.player.id, effect.threatMult);
+      const allyDamage = hit(ally.id, undefined);
+      expect(wardenDamage).toBeGreaterThan(0);
+      expect(wardenDamage).toBe(allyDamage);
+
+      const threatOf = (id: number) => m.threat.find((t) => t.sourceId === id)?.value ?? 0;
+      expect(threatOf(state.player.id)).toBeCloseTo(wardenDamage * (effect.threatMult ?? 1));
+      expect(threatOf(ally.id)).toBe(allyDamage);
+      expect(threatOf(state.player.id)).toBeGreaterThan(threatOf(ally.id));
+      expect(currentTargetId(state, m)).toBe(state.player.id);
+    });
+  }
+
+  it("实际使用潮击：怪物的仇恨增加 伤害 × threatMult", () => {
+    const state = newWarden(4);
+    besideMonster(state);
+    const m = monster(state);
+    const mult = threatSkills.find((t) => t.skill.id === "tide-strike")?.effect.threatMult ?? 1;
+    expect(mult).toBeGreaterThan(1);
+    const events = step(state, [{ type: "useSkill", skillId: "tide-strike" }], content);
+    const dmg = events.find(
+      (e) => e.type === "damage" && e.sourceId === state.player.id && e.targetId === m.id,
+    );
+    const amount = dmg?.type === "damage" ? dmg.amount : 0;
+    expect(amount).toBeGreaterThan(0);
+    expect(m.threat).toEqual([{ sourceId: state.player.id, value: amount * mult }]);
   });
 });
 
