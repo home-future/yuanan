@@ -35,6 +35,7 @@ export function loadContentFromFs(root: URL): RawContent {
     classes: readKind(new URL("classes/", root)),
     skills: readKind(new URL("skills/", root)),
     statuses: readKind(new URL("statuses/", root)),
+    traps: readKind(new URL("traps/", root)),
     balance: readKind(new URL("balance/", root)),
     strings: readKind(new URL("strings/", root)),
   };

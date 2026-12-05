@@ -5,8 +5,10 @@ export {
   skillSchema,
   statusSchema,
   effectSchema,
+  trapSchema,
   type SkillDef,
   type StatusDef,
+  type TrapDef,
   type Effect,
 } from "./skill";
 export { balanceSchema, type Balance } from "./balance";

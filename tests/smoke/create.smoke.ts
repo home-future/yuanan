@@ -49,8 +49,8 @@ test("从启动页选职业、输入名字，进入世界并出现角色", async
   // 没有存档时没有\"继续\"；世界还没开始
   await expect(page.getByTestId("create-continue")).toHaveCount(0);
   expect(await page.evaluate(() => "__yuananSmoke" in window)).toBe(false);
-  // 职业列表来自内容数据：当前内容有雾术师和潮卫
-  await expect(page.locator("[data-testid^=create-class-]")).toHaveCount(2);
+  // 职业列表来自内容数据：当前内容有雾术师、潮卫和潮猎
+  await expect(page.locator("[data-testid^=create-class-]")).toHaveCount(3);
   const png = await page.screenshot({ path: info.outputPath("0-character-create.png") });
   await info.attach("0-character-create", { body: png, contentType: "image/png" });
 

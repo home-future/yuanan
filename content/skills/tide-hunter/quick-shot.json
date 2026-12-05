@@ -1,0 +1,21 @@
+{
+  "id": "quick-shot",
+  "nameKey": "skill.quick-shot.name",
+  "iconId": "icon.quick-shot",
+  "castTicks": 0,
+  "cooldownTicks": 0,
+  "triggersGcd": true,
+  "cost": null,
+  "range": 8,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "physical",
+      "base": 6,
+      "powerCoef": 0.5
+    }
+  ]
+}

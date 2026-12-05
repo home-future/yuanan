@@ -43,3 +43,10 @@ export function playerStats(content: ContentDb, classId: string, level: number):
 export function isHostile(state: GameState, a: Combatant, b: Combatant): boolean {
   return isPlayer(state, a) !== isPlayer(state, b);
 }
+
+/** 是否处于定身状态（生效中的 root 状态）：不能移动，仍可在原地出手。 */
+export function isRooted(state: GameState, content: ContentDb, c: Combatant): boolean {
+  return c.statuses.some(
+    (s) => state.tick < s.expiresAt && content.getStatus(s.defId).kind === "root",
+  );
+}

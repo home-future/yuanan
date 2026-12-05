@@ -1,0 +1,23 @@
+{
+  "id": "tidal-breath",
+  "nameKey": "skill.tidal-breath.name",
+  "iconId": "icon.tidal-breath",
+  "castTicks": 0,
+  "cooldownTicks": 60,
+  "triggersGcd": false,
+  "cost": null,
+  "range": 0,
+  "target": "self",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 0,
+  "passive": {
+    "trigger": "damageTaken"
+  },
+  "effects": [
+    {
+      "kind": "gainResource",
+      "resource": "focus",
+      "amount": 8
+    }
+  ]
+}

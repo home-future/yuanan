@@ -13,6 +13,7 @@ export type {
   ContentId,
   EntityId,
   GameState,
+  GroundObject,
   MitigationInstance,
   MonsterState,
   PlayerState,
@@ -22,5 +23,6 @@ export type {
   StatusInstance,
   ThreatEntry,
   Tick,
+  TrapObject,
   Vec2,
 } from "./types";

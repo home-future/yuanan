@@ -1,0 +1,11 @@
+{
+  "id": "tripwire-trap",
+  "impact": {
+    "particles": "sand-hit",
+    "flash": true
+  },
+  "groundMark": {
+    "frame": "fx/tripwire",
+    "durationMs": 30000
+  }
+}

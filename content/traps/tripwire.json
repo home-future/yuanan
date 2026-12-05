@@ -1,0 +1,20 @@
+{
+  "id": "tripwire",
+  "nameKey": "trap.tripwire.name",
+  "triggerRadius": 1.5,
+  "durationTicks": 600,
+  "maxActive": 1,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "physical",
+      "base": 8,
+      "powerCoef": 0.6
+    },
+    {
+      "kind": "applyStatus",
+      "statusId": "snared",
+      "durationTicks": 60
+    }
+  ]
+}

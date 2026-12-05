@@ -34,7 +34,7 @@ if (assetResult.errors.length > 0) {
 
 console.log(
   `内容校验通过：${Object.keys(db.maps).length} 张地图，${Object.keys(db.classes).length} 个职业，` +
-    `${Object.keys(db.skills).length} 个技能，${Object.keys(db.statuses).length} 个状态，` +
+    `${Object.keys(db.skills).length} 个技能，${Object.keys(db.statuses).length} 个状态，${Object.keys(db.traps).length} 个陷阱，` +
     `${Object.keys(db.monsters).length} 种怪物，${Object.keys(db.strings).length} 条文字；` +
     `${Object.keys(view.db.sprites).length} 个精灵，${Object.keys(view.db.vfx).length} 份技能特效，` +
     `${Object.keys(view.db.particles).length} 个粒子预设。`,

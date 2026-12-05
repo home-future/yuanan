@@ -1,9 +1,9 @@
 import type { ContentDb, MapData } from "../../content";
 import { MONSTER_HALF_SIZE, PLAYER_HALF_SIZE, TICKS_PER_SECOND } from "../constants";
 import { distance, tileSolid } from "../geometry";
-import { getCombatant } from "../combatants";
+import { getCombatant, isRooted } from "../combatants";
 import { currentTargetId } from "../threat";
-import type { EntityId, GameState, MonsterState, Vec2 } from "../types";
+import type { Combatant, EntityId, GameState, MonsterState, Vec2 } from "../types";
 
 function boxHitsWall(map: MapData, x: number, y: number, half: number): boolean {
   const x0 = Math.floor(x - half);
@@ -57,7 +57,7 @@ function moveMonster(
   map: MapData,
   monster: MonsterState,
 ): void {
-  if (monster.dead || monster.cast) return;
+  if (monster.dead || monster.cast || isRooted(state, content, monster)) return;
   const def = content.getMonster(monster.defId);
   const goal = monsterGoal(state, monster, def.attackRange);
   if (!goal) return;
@@ -82,7 +82,7 @@ function moveMonster(
 function movePlayer(state: GameState, content: ContentDb, map: MapData): void {
   const player = state.player;
   const dir = player.moveDir;
-  if (!dir || player.dead) return;
+  if (!dir || player.dead || isRooted(state, content, player)) return;
 
   const perTick = content.balance.playerSpeedTilesPerSecond / TICKS_PER_SECOND;
   const next: Vec2 = { x: player.pos.x, y: player.pos.y };
@@ -114,4 +114,40 @@ export function moveSystem(state: GameState, content: ContentDb): EntityId[] {
   check(state.player.id, state.player.pos);
   for (const m of state.monsters) check(m.id, m.pos);
   return moved;
+}
+
+/** 瞬移时每次前进的步长（格）。小于碰撞盒半宽，保证不会跨过一整格墙。 */
+const BLINK_STEP = 0.05;
+
+/**
+ * 瞬移（blink 效果）：沿 dir 一小步一小步前进，最多 distance 格，下一步会撞上碰撞格（或挡路的战斗者）
+ * 就停在原地，所以不会穿过碰撞格。返回实际移动的距离。
+ */
+export function blink(
+  state: GameState,
+  content: ContentDb,
+  caster: Combatant,
+  dir: Vec2,
+  maxDistance: number,
+): number {
+  const length = Math.hypot(dir.x, dir.y);
+  if (length === 0 || caster.dead) return 0;
+  const ux = dir.x / length;
+  const uy = dir.y / length;
+  const map = content.getMap(state.mapId);
+  const blocked = (x: number, y: number): boolean =>
+    caster === state.player
+      ? playerBlocked(state, map, x, y)
+      : monsterBlocked(state, map, x, y, true);
+  const steps = Math.ceil(maxDistance / BLINK_STEP - 1e-9);
+  const start = caster.pos;
+  let pos: Vec2 = { x: start.x, y: start.y };
+  for (let i = 1; i <= steps; i++) {
+    const d = Math.min(maxDistance, BLINK_STEP * i);
+    const next = { x: start.x + ux * d, y: start.y + uy * d };
+    if (blocked(next.x, next.y)) break;
+    pos = next;
+  }
+  caster.pos = pos;
+  return distance(start, pos);
 }

@@ -1,0 +1,12 @@
+{
+  "id": "multi-shot",
+  "projectile": {
+    "frame": "fx/arrow",
+    "flightMs": 180,
+    "arcPx": 14
+  },
+  "impact": {
+    "particles": "sand-hit",
+    "flash": true
+  }
+}

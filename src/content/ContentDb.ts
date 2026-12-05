@@ -1,4 +1,12 @@
-import type { Balance, ClassDef, MapData, MonsterDef, SkillDef, StatusDef } from "./schema";
+import type {
+  Balance,
+  ClassDef,
+  MapData,
+  MonsterDef,
+  SkillDef,
+  StatusDef,
+  TrapDef,
+} from "./schema";
 
 /** 校验后的内存内容库，只读，按 id 查询。 */
 export interface ContentDb {
@@ -7,6 +15,7 @@ export interface ContentDb {
   readonly classes: Readonly<Record<string, ClassDef>>;
   readonly skills: Readonly<Record<string, SkillDef>>;
   readonly statuses: Readonly<Record<string, StatusDef>>;
+  readonly traps: Readonly<Record<string, TrapDef>>;
   readonly balance: Balance;
   readonly strings: Readonly<Record<string, string>>;
   getMap(id: string): MapData;
@@ -14,6 +23,7 @@ export interface ContentDb {
   getClass(id: string): ClassDef;
   getSkill(id: string): SkillDef;
   getStatus(id: string): StatusDef;
+  getTrap(id: string): TrapDef;
   /** 取界面文字；键不存在时返回键本身，不抛错（界面不该因为缺字白屏）。 */
   text(key: string): string;
 }
@@ -24,6 +34,7 @@ export interface ContentTables {
   classes: Record<string, ClassDef>;
   skills: Record<string, SkillDef>;
   statuses: Record<string, StatusDef>;
+  traps: Record<string, TrapDef>;
   balance: Balance;
   strings: Record<string, string>;
 }
@@ -42,6 +53,7 @@ export function createContentDb(tables: ContentTables): ContentDb {
     getClass: (id) => lookup(tables.classes, "职业", id),
     getSkill: (id) => lookup(tables.skills, "技能", id),
     getStatus: (id) => lookup(tables.statuses, "状态", id),
+    getTrap: (id) => lookup(tables.traps, "陷阱", id),
     text: (key) => tables.strings[key] ?? key,
   };
 }

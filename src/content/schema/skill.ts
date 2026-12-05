@@ -30,6 +30,17 @@ export const effectSchema = z.discriminatedUnion("kind", [
     percent: z.number().positive().max(100),
     durationTicks: z.number().int().positive(),
   }),
+  /**
+   * 施法者瞬移 distance 格，遇到碰撞格（或挡路的战斗者）就停在它前面，不穿过。
+   * direction："facing" 沿当前朝向；"awayFromTarget" 背离选中的目标（后跃），没有目标时沿朝向的反方向。
+   */
+  z.strictObject({
+    kind: z.literal("blink"),
+    distance: z.number().positive(),
+    direction: z.enum(["facing", "awayFromTarget"]),
+  }),
+  /** 在施法者脚下放一个陷阱（content/traps/<trapId>.json）。 */
+  z.strictObject({ kind: z.literal("placeTrap"), trapId: contentId }),
 ]);
 export type Effect = z.infer<typeof effectSchema>;
 
@@ -60,14 +71,48 @@ export const skillSchema = z.strictObject({
 });
 export type SkillDef = z.infer<typeof skillSchema>;
 
-export const statusSchema = z.strictObject({
+export const statusSchema = z.discriminatedUnion("kind", [
+  /** 持续伤害：每 tickTicks 造成一次伤害。 */
+  z.strictObject({
+    id: contentId,
+    nameKey: stringKey,
+    kind: z.literal("dot"),
+    school: damageSchool,
+    tickTicks: z.number().int().positive(),
+    base: z.number().nonnegative(),
+    powerCoef: z.number().nonnegative(),
+  }),
+  /** 定身：生效期间不能移动（仍可在原地攻击）。 */
+  z.strictObject({ id: contentId, nameKey: stringKey, kind: z.literal("root") }),
+]);
+export type StatusDef = z.infer<typeof statusSchema>;
+
+/** 陷阱对触发者结算的效果：只允许伤害和上状态。 */
+const trapEffectSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("damage"),
+    school: damageSchool,
+    base: z.number().nonnegative(),
+    powerCoef: z.number().nonnegative(),
+    threatMult: z.number().positive().optional(),
+  }),
+  z.strictObject({
+    kind: z.literal("applyStatus"),
+    statusId: contentId,
+    durationTicks: z.number().int().positive(),
+  }),
+]);
+
+/**
+ * 陷阱（placeTrap 效果放下的地面物体）。敌人进入 triggerRadius 格内时对它结算 effects，只触发一次；
+ * 到 durationTicks 还没被触发就消失。同一施法者同时最多 maxActive 个，放新的会顶掉最早的。
+ */
+export const trapSchema = z.strictObject({
   id: contentId,
   nameKey: stringKey,
-  /** 持续伤害：每 tickTicks 造成一次伤害。 */
-  kind: z.literal("dot"),
-  school: damageSchool,
-  tickTicks: z.number().int().positive(),
-  base: z.number().nonnegative(),
-  powerCoef: z.number().nonnegative(),
+  triggerRadius: z.number().positive(),
+  durationTicks: z.number().int().positive(),
+  maxActive: z.number().int().positive(),
+  effects: z.array(trapEffectSchema).min(1),
 });
-export type StatusDef = z.infer<typeof statusSchema>;
+export type TrapDef = z.infer<typeof trapSchema>;
