@@ -1,0 +1,14 @@
+{
+  "id": "mana-surge",
+  "nameKey": "skill.mana-surge.name",
+  "iconId": "icon.mana-surge",
+  "castTicks": 0,
+  "cooldownTicks": 1200,
+  "triggersGcd": true,
+  "cost": null,
+  "range": 0,
+  "target": "self",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [{ "kind": "gainResource", "resource": "mana", "amount": 40 }]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "mist-heart",
+  "nameKey": "skill.mist-heart.name",
+  "iconId": "icon.mist-heart",
+  "castTicks": 0,
+  "cooldownTicks": 40,
+  "triggersGcd": false,
+  "cost": null,
+  "range": 0,
+  "target": "self",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 0,
+  "passive": { "trigger": "damageTaken" },
+  "effects": [{ "kind": "gainResource", "resource": "mana", "amount": 4 }]
+}

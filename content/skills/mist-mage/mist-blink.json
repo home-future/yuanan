@@ -1,0 +1,14 @@
+{
+  "id": "mist-blink",
+  "nameKey": "skill.mist-blink.name",
+  "iconId": "icon.mist-blink",
+  "castTicks": 0,
+  "cooldownTicks": 300,
+  "triggersGcd": false,
+  "cost": { "kind": "mana", "amount": 10 },
+  "range": 0,
+  "target": "self",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [{ "kind": "blink", "distance": 6, "direction": "facing" }]
+}

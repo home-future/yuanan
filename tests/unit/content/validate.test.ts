@@ -28,7 +28,7 @@ describe("内容校验: 通过", () => {
     if (result.ok) {
       const map = result.db.getMap("landing-beach");
       expect(map.monsterSpawns.length).toBeGreaterThan(0);
-      expect(result.db.getClass("mist-mage").skills).toHaveLength(3);
+      expect(result.db.getClass("mist-mage").skills).toHaveLength(5);
     }
   });
 

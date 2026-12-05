@@ -1,13 +1,49 @@
 {
   "id": "mist-mage",
   "nameKey": "class.mist-mage.name",
-  "resource": { "kind": "mana", "max": 100, "startValue": 100, "regenPerTick": 0.15 },
-  "baseStats": { "maxHp": 60, "power": 10, "armor": 0, "resist": 0 },
-  "perLevel": { "maxHp": 10, "power": 2, "armor": 1, "resist": 1 },
+  "resource": {
+    "kind": "mana",
+    "max": 100,
+    "startValue": 100,
+    "regenPerTick": 0.15
+  },
+  "baseStats": {
+    "maxHp": 60,
+    "power": 10,
+    "armor": 0,
+    "resist": 0
+  },
+  "perLevel": {
+    "maxHp": 10,
+    "power": 2,
+    "armor": 1,
+    "resist": 1
+  },
   "skills": [
-    { "skillId": "mist-bolt", "unlockLevel": 1 },
-    { "skillId": "frost-bolt", "unlockLevel": 2 },
-    { "skillId": "kindle", "unlockLevel": 4 }
+    {
+      "skillId": "mist-bolt",
+      "unlockLevel": 1
+    },
+    {
+      "skillId": "frost-bolt",
+      "unlockLevel": 2
+    },
+    {
+      "skillId": "kindle",
+      "unlockLevel": 4
+    },
+    {
+      "skillId": "mist-blink",
+      "unlockLevel": 6
+    },
+    {
+      "skillId": "mana-surge",
+      "unlockLevel": 8
+    }
   ],
+  "passive": {
+    "skillId": "mist-heart",
+    "unlockLevel": 1
+  },
   "spriteId": "mist-mage"
 }
