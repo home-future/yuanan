@@ -1,6 +1,6 @@
 # 远岸 · 程序设计（M1）
 
-> 状态：待 tech lead 审批。依据 [GDD](gdd.md) 和 [ADR 0001–0008](adr/README.md)。
+> 状态：待 tech lead 审批。依据 [GDD](gdd.md) 和 [ADR 0001–0009](adr/README.md)。画面为 2.5D 等距（ADR 0009）。
 > 范围只含 M1。M2、M3 只保留接口缝。ADR 已定的技术选型本文不重复论证，只引用。
 > 本文的类型只写签名，不写实现。数值（伤害公式的系数、怪物属性等）属于内容数据，不在本文里定。
 
@@ -29,10 +29,10 @@ src/
       spawn.ts              刷新与重生
     stats.ts                属性与装备聚合、伤害与减伤公式
   content/
-    schema/                 每类内容一个 Zod Schema（classes、skills、monsters、quests、npcs、items、loot、maps、strings）
+    schema/                 每类内容一个 Zod Schema（classes、skills、monsters、quests、npcs、items、loot、maps、strings、sprites、vfx）
     ContentDb.ts            校验后的内存内容库（只读）与按 id 查询
     validate.ts             Schema 校验 + 引用完整性检查
-    tiled.ts                Tiled JSON 转换成 MapData
+    tiled.ts                Tiled JSON（isometric）转换成 MapData（给规则层）和 RenderMapData（给客户端）
     index.ts                导出类型
   save/
     SaveStore.ts            存储接口
@@ -45,17 +45,18 @@ src/
     main.ts                 创建 Phaser.Game，注册场景
     scenes/                 Boot（加载进度条）、CharacterCreate、World、UiOverlay
     loop/                   GameLoop：固定步长累加器与插值
-    view/                   状态到画面的同步（精灵、血条、施法条、飘字）
-    input/                  键鼠到 Command 的映射、键位配置
-    ui/                     技能栏、头像血条、任务追踪、背包、致谢
+    iso/                    等距投影与反投影、深度键、屏幕方向与规则层方向互转、8 方向选择、动画状态选择（纯函数，不引用 Phaser）
+    view/                   状态到画面的同步（地图与道具、精灵与动画、阴影、选中光圈、弹道与粒子、飘字、受击闪白、遮挡淡出）
+    input/                  键鼠到 Command 的映射（WASD 按屏幕方向换算）、点选、键位配置
+    ui/                     头像框、目标框、动作条、施法条、小地图占位、任务追踪、背包、致谢
     audio/
     config/                 构建开关（测试开关只在测试构建出现）
-content/                    数据文件，结构见 ADR 0004
-assets/                     素材、LICENSES.csv、STYLE.md（ADR 0008）
+content/                    数据文件，结构见 ADR 0004；精灵与特效见 ADR 0009
+assets/                     素材、LICENSES.csv、STYLE.md（ADR 0008、0009）
 tools/
   sim/                      无界面数值模拟（run.ts、bots/、params.json、report.ts）
   check-assets/
-  assets/                   调色板映射、图集打包
+  assets/                   render/（Blender 5.2 LTS 渲染脚本与相机参数）、调色板映射、图集打包（free-tex-packer-core）
 tests/
   unit/                     镜像 src/ 的目录
   smoke/                    Playwright
@@ -84,6 +85,7 @@ tests/
 5. `tools/` 依赖 `sim`、`content`、`save`，不依赖 `client`。
 6. 文件系统读取（`fs`）只出现在 `tools/` 和测试里；浏览器侧用 Vite 的 JSON 导入。`content/` 目录下的 JSON 由一个薄的 `loadContentFromFs()`（放在 `tools/`）和 `loadContentFromBundle()`（放在 `client/`）分别装入同一个 `ContentDb`。
 7. 以上用 ESLint `no-restricted-imports` 按目录写成规则（ADR 0002 已定），违反则 CI 失败。
+8. `client/iso/` 不引用 `phaser`、`window`、`document`，只依赖 `sim` 与 `content` 的类型，以便在 Node 里单元测试。
 
 ## 2. 核心类型与接口
 
@@ -227,6 +229,7 @@ type ClassDef = {
   perLevel: StatBlock;                // 每级成长
   skills: { skillId: ContentId; unlockLevel: number }[];   // 含 1 级基础攻击
   passive: { skillId: ContentId; unlockLevel: number };
+  spriteId: ContentId;                // 只给客户端，规则层不读（ADR 0009）
 };
 
 type StatBlock = { maxHp: number; power: number; armor: number; /* 其余字段见 Schema */ };
@@ -265,6 +268,7 @@ type MonsterDef = {
   skills: { skillId: ContentId; weight: number; minRange?: number }[];
   lootTableId: ContentId; xpReward: number;
   respawnTicks: number;               // boss 为 null：不重生
+  spriteId: ContentId;                // 只给客户端，规则层不读；NPC 定义同样有此字段
 };
 
 type QuestDef = {
@@ -287,7 +291,76 @@ type MapData = {
 };
 ```
 
-### 2.6 存档接口
+### 2.6 表现层数据类型（ADR 0009）
+
+这些类型只给客户端用。`sim` 不 import 它们；规则层的行为不因它们改变。
+
+```ts
+type Dir8 = "e" | "se" | "s" | "sw" | "w" | "nw" | "n" | "ne";   // 屏幕方向，n = 屏幕正上
+type AnimName = "idle" | "walk" | "cast" | "hit" | "death";
+
+type SpriteDef = {                    // content/sprites/<id>.json
+  id: ContentId;
+  atlas: string;                      // 图集 key，对应 assets/game/atlas/<atlas>.json
+  mirrored: boolean;                  // true：只有 s、se、e、ne、n 五个方向的帧，其余水平翻转
+  anchor: { x: number; y: number };   // 脚底点在帧内的归一化位置
+  scale: number;
+  shadow: { rx: number; ry: number }; // 椭圆阴影半径，像素
+  hitArea: { w: number; h: number };  // 点选区域，像素，底边中点在脚底点
+  anims: Partial<Record<AnimName, { frames: number; frameRate: number; loop: boolean }>>;
+                                      // 职业与怪物五种都必须有；NPC 至少 idle、walk（由 content:check 检查）
+  portraitFrame?: string;             // 头像框用的帧名
+};
+// 帧名约定：`<spriteId>/<anim>/<dir>/<nn>`，nn 从 00 开始，两位数
+
+type ParticlePreset = {               // content/vfx/particles/<id>.json，Phaser 粒子配置的受限子集
+  id: ContentId;
+  frame: string;
+  lifespanMs: [number, number];
+  speed: [number, number];
+  scale: { start: number; end: number };
+  alpha: { start: number; end: number };
+  tint?: number[];
+  quantity: number;
+  blend: "normal" | "add";
+  maxAlive: number;
+};
+
+type VfxDef = {                       // content/vfx/skills/<skillId>.json，每个技能一份，可以只有 id
+  id: ContentId;                      // 等于技能 id
+  castLoop?: ContentId;               // 施法条进行中在施法者身上播放的粒子预设
+  projectile?: { frame: string; flightMs: number; arcPx: number; trail?: ContentId };   // flightMs ≤ 300
+  impact?: { particles: ContentId; flash: boolean };
+  groundMark?: { frame: string; durationMs: number };   // 地面技能（如绊索陷阱）
+};
+
+type RenderMapData = {                // tiled.ts 从同一份 Tiled 文件产出，只给客户端
+  tileW: 64; tileH: 32;
+  groundLayers: string[];             // 交给 Phaser TilemapLayer 绘制的图层名
+  props: { cell: Vec2; frame: string; layer: "walls" | "props" }[];   // 有高度的格子，逐个转成 Image
+  decals: { cell: Vec2; frame: string }[];
+};
+```
+
+### 2.7 等距工具函数（`client/iso/`）
+
+```ts
+declare function project(p: Vec2): { sx: number; sy: number };        // sx = (x − y)·32，sy = (x + y)·16
+declare function unproject(s: { sx: number; sy: number }): Vec2;
+declare function screenDirToSim(d: { dx: number; dy: number }): Vec2 | null;   // WASD 用；返回单位向量
+declare function toDir8(facing: Vec2): Dir8;                         // 先投影到屏幕再按 45° 分区
+declare function frameDir(sprite: SpriteDef, dir: Dir8): { dir: Dir8; flipX: boolean };
+declare function depthKey(kind: "entity" | "prop", pos: Vec2, id: number): number;
+                                      // entity：x + y；prop（格子 i, j）：i + j + 1；同值按 kind 再按 id 稳定排序
+
+interface EntityAnimInput {
+  dead: boolean; casting: boolean; moved: boolean;
+  lastHitAtMs: number | null; nowMs: number;
+}
+declare function selectAnim(prev: AnimName, input: EntityAnimInput): AnimName;   // 优先级：death > hit > cast > walk > idle
+```
+
+### 2.8 存档接口
 
 ```ts
 interface SaveStore {
@@ -403,6 +476,7 @@ declare function migrate(raw: unknown): SaveFile;   // 按序执行迁移并校�
 - 每个文件只含一个条目，文件内的 `id` 必须等于文件名（不含扩展名）。
 - 每个文件顶层有 `"$schema": "../../schema/<kind>.json"` 之类的可选字段不要求；`pnpm content:schemas` 可由 Zod 导出 JSON Schema，供编辑器提示。M1 不强制。
 - 数值常量集中放 `content/balance/global.json`（公共冷却 tick、打断冷却、经验曲线、减伤公式系数、死亡规则、休息阈值），不散落在代码里。公共冷却的 20 tick 在这里，不在代码里。
+- 表现层数据（ADR 0009）：`content/sprites/<id>.json`（`SpriteDef`）、`content/vfx/skills/<skillId>.json`（`VfxDef`，每个技能一份）、`content/vfx/particles/<id>.json`（`ParticlePreset`）。字段见 §2.6。它们和规则数据一样用 Zod 校验，但 `sim` 不读取。
 
 示例（技能，仅示意字段，数值不代表平衡结果）：
 
@@ -436,7 +510,10 @@ declare function migrate(raw: unknown): SaveFile;   // 按序执行迁移并校�
    - 任务 → NPC、怪物、物品、前置任务；NPC → 任务、商品；
    - 地图刷新点 → 怪物；NPC 位置 → NPC；采集点 → 物品；
    - 所有 `*Key` → `strings/zh-CN.json`；
-   - 所有 `iconId` / 精灵 id → 图集清单（`assets/game/atlas.json`）。
+   - 所有 `iconId` / 精灵 id → 图集清单（`assets/game/atlas.json`）；
+   - 职业、怪物、NPC 的 `spriteId` → `content/sprites/`；每个 `SpriteDef` 要求的动画（职业与怪物五种，NPC 至少 `idle`、`walk`）在每个所需方向（`mirrored` 时 5 个，否则 8 个）上都有 `frames` 张帧，帧名在图集里存在；
+   - 每个技能都有 `content/vfx/skills/<skillId>.json`；其中的粒子预设 id 和帧名都存在；`projectile.flightMs ≤ 300`；
+   - 地图 `walls` 图层的每个非空格在 `collision` 图层上都是不可走格（`props` 图层不满足时只给警告）。
 4. **GDD 数量约束**（作为"内容完整度"检查，M1 完成时才开启，开发中以 warning 输出）：3 个职业；每职业 4 个主动加 1 个被动，解锁等级 2、4、6、8；6 种怪（3 普通、2 精英、1 首领）；12 个任务、3 条任务线、四种类型都出现；8 个 NPC；装备 5 个部位、3 个品质。
 5. **可达性检查**：每个任务的前置链无环；每个任务的交付 NPC 存在于地图；每个击杀目标在地图上有刷新点；每个收集物品有掉落源或采集点。
 6. **数值合理性检查**（警告级）：技能冷却、施法时间为 tick 整数；怪物等级在 1–10；经验曲线单调。
@@ -445,11 +522,13 @@ declare function migrate(raw: unknown): SaveFile;   // 按序执行迁移并校�
 
 ### 4.3 地图
 
-`content/maps/lighthouse-bay.json` 是 Tiled 导出文件。`tiled.ts` 转换为 `MapData`：
+`content/maps/lighthouse-bay.json` 是 Tiled 导出文件，地图方向 `isometric`，图块 64×32（ADR 0009）。`tiled.ts` 转换为两份数据：给规则层的 `MapData`（结构不变）和给客户端的 `RenderMapData`（§2.6）。
 
-- 图层 `ground`、`decor`：只给客户端用。
-- 图层 `collision`：瓦片属性 `solid=true` 的格为不可走。
-- 对象层 `spawns`、`npcs`、`zones`、`gather`：对象的自定义属性里写 id（如 `monsterId`）。
+- 图层 `ground`：平地图块（沙、礁石、木栈道、水面），客户端用 Phaser TilemapLayer 绘制。
+- 图层 `decals`：贴在地面上的平面装饰（裂纹、水渍、路标影子），画在地面之上、阴影之下。
+- 图层 `walls`、`props`：有高度的图块（墙、礁石柱、箱子、灯柱），图块图像可以高于 32 像素。客户端不把它们当 TilemapLayer 画，而是每格转成一个 Image，与角色一起按深度排序。多格的道具在 Tiled 里拆成 1×1 的格子画。
+- 图层 `collision`：瓦片属性 `solid=true` 的格为不可走，是规则层碰撞的唯一来源；游戏里不显示。
+- 对象层 `spawns`、`npcs`、`zones`、`gather`：对象的自定义属性里写 id（如 `monsterId`）。Tiled 在 isometric 地图里把对象坐标存成"每格 tileheight × tileheight 像素"的未投影坐标，`tiled.ts` 除以 `tileheight`（32）得到格坐标；单元测试用一个已知位置的对象核对这条换算。
 - 转换时做一遍校验：对象必须落在可走格上；出生点和每个 NPC 之间可通行（对格子做一次洪水填充）。
 
 ## 5. 存档格式与版本迁移
@@ -497,11 +576,91 @@ declare function migrate(raw: unknown): SaveFile;   // 按序执行迁移并校�
 
 ## 6. 渲染层与规则层的衔接
 
-- `view/` 为每个 `EntityId` 维护一个 Phaser 精灵（按 id 做 diff：新增创建，消失销毁）。精灵位置每帧由插值得出。精灵上不保存任何游戏状态。
+画面是 2.5D 等距（ADR 0009）。规则层不变：位置、碰撞、射程仍以格为单位在 `sim` 里计算；渲染层只把格坐标投影到屏幕，并从 `GameState` 与 `SimEvent` 推导出动画和特效。
+
+### 6.1 通用规则
+
+- `view/` 为每个 `EntityId` 维护一个 Phaser 精灵（按 id 做 diff：新增创建，消失销毁）。精灵位置每帧由插值得出的格坐标经 `project()` 算出。精灵上不保存任何游戏状态。
 - 血条、施法条、冷却转圈、飘字全部从 `GameState` 和 `SimEvent` 画出。
-- UI 的技能栏读取 `cooldowns` 与 `gcdUntil` 计算剩余比例。
-- 输入层把键位映射到 Command；技能栏 1–6 号键对应当前已解锁技能的栏位顺序，栏位配置存在客户端的本地设置里（不属于存档 `schemaVersion` 1；M1 先用默认顺序，不做自定义）。
 - 测试构建开关（固定种子、降低怪物血量）通过 `config/` 在构建时注入，正式构建通过 Vite 的 `define` 把它们替换为 `false` 并由 tree-shaking 去除。冒烟测试检查正式产物里不含测试开关字符串。
+- 测试构建额外暴露 `window.__yuananTest.renderSnapshot()`，返回 `{ entities: { id, spriteId, anim, dir, depth }[]; liveParticles: number; missingFrames: string[] }`，供冒烟测试断言。正式构建同样去除。
+
+### 6.2 投影、相机与绘制顺序
+
+- 投影：`sx = (x − y) · 32`，`sy = (x + y) · 16`（§2.7）。相机跟随玩家，开启 `roundPixels` 避免图块接缝闪烁。
+- 绘制顺序（从下到上）：
+  1. `ground` TilemapLayer；
+  2. `decals`；
+  3. 阴影（每个实体一个椭圆，大小取 `SpriteDef.shadow`）与选中光圈；
+  4. 深度排序组：`walls`、`props` 的 Image 与所有实体精灵，深度取 `depthKey()`；
+  5. 弹道、粒子、飘字；
+  6. UiOverlay 场景（不随相机移动）。
+- 深度键：实体取脚底点 `x + y`；墙和道具（格 `i, j`）取 `i + j + 1`；相同时道具在实体之前，再按 id 稳定排序。这条规则在"实体半径小于半格、道具都是 1×1"时成立，所以 Tiled 里多格道具必须拆格（§4.3）。
+- 遮挡淡出：玩家脚底点在某个墙或道具之后（深度更小）且两者的屏幕矩形相交时，把该墙或道具的透明度降到 0.5，离开后恢复。
+
+### 6.3 朝向与动画
+
+- 朝向：读 `Combatant.facing`，经 `toDir8()` 换成屏幕 8 方向；`facing` 为零向量时保持上一帧方向。施法中如果 `facing` 没有指向目标，渲染层按 `CastState.targetId` 的位置自行朝向目标，这只影响画面，不写回状态。
+- `mirrored` 的精灵用 `frameDir()` 把 sw、w、nw 映射到 se、e、ne 并 `flipX`。
+- 动画由 `selectAnim()` 决定，优先级 `death > hit > cast > walk > idle`：
+  - `death`：实体 `dead`；播完停在最后一帧，2 秒后淡出；重生时创建新精灵。
+  - `hit`：收到以它为目标的 `damage` 事件（弹道到达后，见 6.4），播一次；不打断 `cast` 和 `death`。
+  - `cast`：实体有 `CastState` 时循环；瞬发技能在 `castComplete` 时播一次。
+  - `walk`：插值位置本帧移动超过 0.01 格。
+  - 其余为 `idle`。
+- 怪物的普攻与玩家技能走同一条路径（`castStart` / `castComplete` / `damage`），不另设攻击动画；需要时在 M1-08 里给怪物的 `cast` 换成攻击动作的帧。
+
+### 6.4 战斗表现
+
+- 弹道：`damage` 事件的 `skillId` 对应的 `VfxDef` 有 `projectile` 时，从施法者胸口位置飞向目标，用时 `flightMs`（≤ 300 ms），可带抛物线 `arcPx` 和拖尾粒子。规则层已经在结算 tick 扣了血；渲染层为每个实体维护一个"显示血量"，弹道到达时才把伤害数字、闪白、血条下降和 `hit` 动画一起放出。没有弹道的技能立即放出。死亡动画也等最后一发弹道到达后再开始。
+- 命中：`impact.particles` 在目标身上发射一次；`impact.flash` 为 true 时 `setTintFill(0xffffff)` 约 80 ms 后 `clearTint()`。
+- 施法：施法条进行中在施法者身上播放 `castLoop` 粒子；`castInterrupted` 时立刻停止。
+- 浮动伤害数字：在目标头顶生成，800 ms 内上浮约 40 像素并淡出；颜色按伤害类型（物理白、冰霜浅蓝、火焰橙），玩家受到的伤害为红，治疗为绿；同一目标同时最多 6 个，超出时合并成一个数字。
+- 选中光圈：`targetId` 对应的实体脚下画椭圆光圈，敌对红、中立黄、友好绿，带缓慢呼吸缩放。
+- 粒子预算：同屏存活粒子总数上限 400，每个预设另有 `maxAlive`；超出时不再发射新粒子。
+
+### 6.5 输入
+
+- WASD 按屏幕方向移动：先得到屏幕方向（W 为正上），再用 `screenDirToSim()` 换成规则层的单位向量，提交 `move`。W 对应规则层 `(−1, −1)/√2`，D 对应 `(1, −1)/√2`。规则层的 `move` 指令格式不变。
+- 鼠标点选：每个实体精灵按 `SpriteDef.hitArea` 设置可交互区域，多个重叠时取深度最大的（最靠前的）。点地面时用 `unproject()` 得到格坐标，供地面目标技能使用。
+- Tab 切换目标由规则层的 `cycleTarget` 处理，不变。
+- 技能栏 1–6 号键对应当前已解锁技能的栏位顺序，栏位配置存在客户端的本地设置里（不属于存档 `schemaVersion` 1；M1 先用默认顺序，不做自定义）。
+
+### 6.6 界面布局（UiOverlay 场景）
+
+界面接近经典 MMO 的布局，界面框的美术按 ADR 0009 的来源规则选取，不仿任何具体游戏的界面图形。
+
+| 位置 | 组件 | 数据来源 |
+|---|---|---|
+| 左上 | 头像框：头像（`portraitFrame`）、名字、等级、血条、资源条（怒意红、法力蓝、专注黄） | `player` |
+| 头像框右侧 | 目标框：头像、名字、等级、血条（显示血量）、目标的施法条；无目标时隐藏 | `targetId` 对应的实体 |
+| 底部中间 | 动作条 6 格：技能图标（`iconId`）、快捷键文字、冷却转圈（取 `max(gcdUntil, cooldowns[skillId])` 的剩余比例）、资源不足或距离不够时变暗、`commandRejected` 时闪烁 | `cooldowns`、`gcdUntil`、`commandRejected` |
+| 动作条上方 | 玩家施法条：技能名、进度；被打断时变红并显示原因 | `cast`、`castInterrupted` |
+| 右上 | 小地图：M1 只画空框和区域名，不画内容 | `mapId` |
+| 右侧、小地图下方 | 任务追踪 | `quests` |
+
+M1-01 已有的公共冷却转圈、施法条、被打断提示和头像血条迁移到上表的组件里，逻辑不变。
+
+### 6.7 素材管线
+
+规则沿用 ADR 0008（台账、白名单、`assets/source/` 与 `assets/game/`），来源和渲染方式按 ADR 0009。
+
+```
+assets/source/<pack>/...            原件（3D 模型、2D 图块、界面框、粒子贴图），台账登记
+tools/assets/render/
+  camera.json                       正交相机：俯角 30°、水平 45°，像素比例对应 64×32 图块
+  render_sprite.py                  Blender 5.2 LTS 无界面脚本：模型 × 动画 × 方向 → 帧 PNG
+  render_tiles.py                   场景套件 → 地面与有高度图块 PNG
+  jobs/<spriteId>.json              每个精灵的渲染任务：原件路径、动画名映射、帧数、是否翻转、帧尺寸
+tools/assets/palette.ts             调色板映射（STYLE.md 的色板）
+tools/assets/pack.ts                free-tex-packer-core → assets/game/atlas/<atlas>.{png,json}，并更新 atlas.json 清单
+assets/game/                        打包后的图集，台账登记（modified=yes，notes 写原件与 jobs 文件）
+```
+
+- 命令：`pnpm assets:render <spriteId>`（调用本机 Blender，路径由环境变量 `BLENDER_BIN` 给出）、`pnpm assets:pack`、`pnpm assets:check`（即 `tools/check-assets`）。CI 只跑 `assets:check` 和 `content:check`，不渲染。
+- `jobs/*.json` 里的"动画名映射"把模型自带的动作名（如 `Attack`、`HitReact`）映射到我们的五种动画；模型缺某个动作时，映射到替代动作并在 `notes` 写明。
+- `STYLE.md` 写明：色板、描边宽度、灯光方向、图块 64×32、人形角色约 72 像素高、帧格 128×128（打包时裁边）、每个精灵一页 2048×2048 以内、M1 图集总下载量 12 MB 以内。
+- 程序生成的占位图形（M1-01 的格子和圆点）在 M1-29 替换后删除，台账同步删除对应行。
 
 ## 7. 数值模拟（`tools/sim`）
 
@@ -575,8 +734,13 @@ GDD §10 的验收 2（"打得爽"）、3（视觉反馈）、6（锈锚战体�
 | `save` | 往返（`fromSaveFile(toSaveFile(s))` 与原状态在存档字段上相等）；每个迁移函数用旧样本测试；高版本拒绝；损坏文件被保留；内容 id 缺失的容错；导出再导入等价 | 单元 |
 | `SaveStore` | `LocalStorageSaveStore` 用内存版 `Storage` 替身：临时键、备份键、配额满时不覆盖旧档 | 单元 |
 | `tools/sim` | 3.1 的各项断言；机器人对同一种子结果可复现 | 模拟（CI 独立步骤） |
-| `check-assets` | 台账缺行、多行、白名单外授权会失败 | 单元 |
+| `check-assets` | 台账缺行、多行、白名单外授权会失败；图集总大小超过预算时给警告 | 单元 |
+| `client/iso` | `unproject(project(p)) ≈ p`；WASD 四个键和斜向组合换算出的规则层方向；`toDir8` 在 8 个分区边界上的取值；`frameDir` 的翻转映射；`depthKey` 的典型位置关系（实体在墙前、墙后、左右相邻，同值时的稳定顺序） | 单元 |
+| `client/iso` 动画 | `selectAnim` 的优先级：死亡不被受击打断、受击不打断施法、停止移动回到待机 | 单元 |
+| `content`（表现层） | 缺精灵、缺某方向某动画的帧、技能缺 `VfxDef`、粒子预设悬空、`flightMs > 300`、墙格没有碰撞格，各有一个必须报错的 fixture | 单元 |
+| `tiled`（等距） | 已知位置的对象换算成正确的格坐标；`walls`、`props` 图层转成 `RenderMapData.props` | 单元 |
 | 客户端 | 页面无控制台错误；创建角色；击杀第一只怪；刷新后存档仍在；正式产物不含测试开关 | Playwright 冒烟 |
+| 客户端画面 | 待机、施法中、击杀后三个时刻各截一张图，作为 CI 产物保存供人看（不做基准对比）；截图画面非空（像素方差超过阈值）；`renderSnapshot()` 显示施法时玩家动画为 `cast`、击杀后怪物动画为 `death`，`missingFrames` 为空 | Playwright 冒烟 |
 
 约定：
 
@@ -616,6 +780,14 @@ GDD §10 的验收 2（"打得爽"）、3（视觉反馈）、6（锈锚战体�
 4. 刷新页面后等级和经验仍在；人为改坏存档后得到明确提示，不白屏。
 5. 制作人试玩后给出手感反馈：基本的"公共冷却—施法—移动"节奏是否成立。这条不通过就先调这条，再铺内容。
 
+### 9.4 2.5D 等距改造（M1-29）
+
+制作人试玩 M1-01 后认为画面太简单，要求 2.5D（ADR 0009）。M1-29 在 M1-01 的同一个战斗切片上完成改造，再铺其他内容：
+
+- 范围：切片地图改成 isometric Tiled 地图（加墙和障碍）；`client/iso/` 全部函数；§6.2–6.6 的绘制顺序、深度排序、遮挡淡出、朝向与五种动画、弹道与命中粒子、伤害数字、闪白、选中光圈、阴影、新界面布局；雾术师和切片怪物的精灵（经 §6.7 管线渲染）；三个技能的 `VfxDef`；`sprites`、`vfx` 的 Schema 与 `content:check`；§8 新增的测试行。
+- 不改：`src/sim/` 的任何文件；存档格式；`tools/sim`。
+- 完成后，M1-07（地图）、M1-08（怪物）、M1-13（背包界面）、M1-14（NPC）、M1-21（动作条）、M1-26（美术统一）都按 2.5D 的格式和管线做。
+
 ## 10. 最没把握的设计决定
 
 1. **规则层要不要包含位置和碰撞，以及怎么表示。**
@@ -633,6 +805,15 @@ GDD §10 的验收 2（"打得爽"）、3（视觉反馈）、6（锈锚战体�
 
 5. **数值模拟的机器人能不能代表"合理打法"，以及 GDD 数值目标的容差。**
    机器人用优先级列表，不会走位、不会躲技能，所得击杀时间会偏悲观或偏乐观，视职业而定（潮猎的走位射击收益在机器人里为零）。如果三职业"≤ 20% 差距"只在机器人下成立而试玩时差距很大，这个断言就在误导。缓解：把这条断言当作"数据健康度检查"，验收仍以试玩为准；给机器人增加一个"理想走位"版本和一个"粗心"版本，分别给出区间。是否需要这个区间，还没有把握。
+
+6. **深度排序用"x + y 加 1×1 拆格"的简单规则是否够用。**
+   这条规则在实体半径小于半格、道具都是 1×1 时正确，代价是 Tiled 里大道具（船、灯塔底座）要拆格画，拆错会出现角色"穿进"道具的画面。如果灯塔湾需要大量跨格的大物件，要改成按包围盒做拓扑排序，改动局限在 `client/iso/depthKey` 和 `view/` 的排序组。遮挡淡出（0.5 透明度）也可能不如描边轮廓好看，要看试玩。
+
+7. **弹道飞行期间血条晚于规则层至多 300 ms。**
+   为了不改规则层，弹道只是表现，规则层在结算 tick 已扣血。渲染层用"显示血量"把数字、闪白、血条一起推迟到弹道到达。风险是怪物在弹道飞行中已被判定死亡、或玩家在这 300 ms 内看到的血量与实际不同。如果试玩觉得别扭，有两条路：缩短 `flightMs`，或在规则层加"弹道飞行时间"让伤害晚几个 tick 结算；后者会改变数值模拟的击杀时间，需要单独的 ADR。
+
+8. **Blender 离线渲染管线的成本和风格效果。**
+   离线渲染要锁定 Blender 版本、维护渲染脚本，并依赖开发机渲染；CC0 模型不一定都有施法动作，替代动作或动画重定向的工作量现在估不准。精灵帧多，图集显存估计 100 MB 以上，首次加载更长。M1-29 只做雾术师和一只怪，完成后应先核对实际图集大小和渲染耗时，再决定其余角色是否全部走 8 方向。
 
 ## 11. GDD 未规定、设计里做了假设的事项
 
@@ -656,3 +837,4 @@ GDD §10 的验收 2（"打得爽"）、3（视觉反馈）、6（锈锚战体�
 3. 内容 Schema 与 `content:check`（职业、技能、怪物、地图）。
 4. 垂直切片的其余部分（第 9 节）。
 5. 制作人试玩，决定是否进入铺内容阶段。通过后按职业、任务、物品、首领的顺序拆 issue，每个 issue 对应 GDD 的一条。
+6. 2.5D 等距改造（M1-29，§9.4）。它排在其他铺内容的工作项之前；地图、怪物、NPC、界面和美术统一相关的工作项等它完成后按 2.5D 做。
