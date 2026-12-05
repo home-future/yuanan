@@ -6,3 +6,5 @@ JSON 不能写注释，字段含义看 Schema。
 
 - `maps/`：地图。骨架阶段用字符行（`#` 不可走，`.` 可走），正式地图按 ADR 0004 改用 Tiled 导出。
 - `monsters/`：怪物。骨架里只有一只训练木桩。
+- `sprites/`：精灵定义（ADR 0009），由 `pnpm assets:render` 与图集一起生成。
+- `vfx/skills/`：每个技能一份特效定义；`vfx/particles/`：粒子预设。

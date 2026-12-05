@@ -1,0 +1,322 @@
+import Phaser from "phaser";
+import type { ContentDb, PresentationDb } from "../../content";
+import { FALLBACK_ICON_COLOR, ICON_COLORS, PALETTE } from "../view/placeholderArt";
+import type { HudModel } from "./hudModel";
+
+/** WorldScene 每帧交给界面的数据。 */
+export interface UiFrame {
+  hud: HudModel;
+  /** 目标框显示的血量（弹道到达后才下降）。 */
+  targetShownHp: number | null;
+  playerSpriteId: string;
+  targetSpriteId: string | null;
+  prompt: string | null;
+  playerDead: boolean;
+  /** 被打断：原因文字，显示到这个时刻（ms）。 */
+  interrupted: { text: string; untilMs: number } | null;
+  /** 技能 id -> 被拒闪烁到这个时刻（ms）。 */
+  rejectFlash: Record<string, number>;
+  nowMs: number;
+  zoneName: string;
+}
+
+const SLOT = 52;
+const SLOT_GAP = 6;
+const SLOTS = 6;
+const RES_COLOR = { mana: PALETTE.mana, rage: 0xc4473a, focus: 0xf2c14e } as const;
+
+/** 界面层（程序设计 §6.6），不随相机移动。全部从 UiFrame 画出，自己不保存游戏状态。 */
+export class UiScene extends Phaser.Scene {
+  private g!: Phaser.GameObjects.Graphics;
+  private source: (() => UiFrame | null) | null = null;
+  private content!: ContentDb;
+  private view!: PresentationDb;
+  private texts: Record<string, Phaser.GameObjects.Text> = {};
+  private playerPortrait!: Phaser.GameObjects.Image;
+  private targetPortrait!: Phaser.GameObjects.Image;
+  private icons: Phaser.GameObjects.Image[] = [];
+  private slotKeys: Phaser.GameObjects.Text[] = [];
+  private slotCd: Phaser.GameObjects.Text[] = [];
+
+  constructor() {
+    super("UiOverlay");
+  }
+
+  init(data: { content: ContentDb; view: PresentationDb; source: () => UiFrame | null }): void {
+    this.content = data.content;
+    this.view = data.view;
+    this.source = data.source;
+  }
+
+  create(): void {
+    this.g = this.add.graphics();
+    const base = { fontFamily: "sans-serif", fontSize: "13px", color: PALETTE.text };
+    const text = (
+      key: string,
+      x: number,
+      y: number,
+      style: Partial<Phaser.Types.GameObjects.Text.TextStyle> = {},
+    ): Phaser.GameObjects.Text => {
+      const t = this.add.text(x, y, "", { ...base, ...style }).setDepth(2);
+      this.texts[key] = t;
+      return t;
+    };
+    const { width, height } = this.scale;
+    text("pName", 92, 14, { fontStyle: "bold" });
+    text("pLevel", 72, 70, { fontSize: "11px", fontStyle: "bold", color: "#1b2630" }).setOrigin(
+      0.5,
+    );
+    text("pXp", 92, 64, { fontSize: "11px", color: "#b9a3dd" });
+    text("tName", 382, 14, { fontStyle: "bold" });
+    text("tLevel", 362, 70, { fontSize: "11px", fontStyle: "bold", color: "#1b2630" }).setOrigin(
+      0.5,
+    );
+    text("tCast", 382, 64, { fontSize: "11px", color: PALETTE.textGood });
+    text("cast", width / 2, height - 108, {}).setOrigin(0.5, 1);
+    text("prompt", width / 2, height - 150, {
+      fontSize: "17px",
+      fontStyle: "bold",
+      color: PALETTE.textWarn,
+      stroke: "#10181d",
+      strokeThickness: 3,
+    }).setOrigin(0.5, 1);
+    text("dead", width / 2, height / 2, {
+      fontSize: "28px",
+      fontStyle: "bold",
+      stroke: "#10181d",
+      strokeThickness: 4,
+    }).setOrigin(0.5);
+    text("zone", width - 92, 166, { fontSize: "13px", color: "#f4e7c5" }).setOrigin(0.5, 0);
+    text("mini", width - 92, 82, { fontSize: "11px", color: "#6f8796" }).setOrigin(0.5);
+    text("hint", 12, height - 60, {
+      fontSize: "12px",
+      color: "#9fb3bf",
+      wordWrap: { width: 300 },
+    }).setText(this.content.text("ui.hint.controls"));
+
+    const portrait = (x: number): Phaser.GameObjects.Image =>
+      this.add.image(x, 44, "__DEFAULT").setDepth(1).setVisible(false);
+    this.playerPortrait = portrait(44);
+    this.targetPortrait = portrait(334);
+
+    const barX = (width - (SLOTS * SLOT + (SLOTS - 1) * SLOT_GAP)) / 2;
+    for (let i = 0; i < SLOTS; i++) {
+      const x = barX + i * (SLOT + SLOT_GAP);
+      const y = height - 74;
+      this.icons.push(
+        this.add
+          .image(x + SLOT / 2, y + SLOT / 2, "__DEFAULT")
+          .setDepth(1)
+          .setVisible(false),
+      );
+      this.slotKeys.push(
+        this.add
+          .text(x + 4, y + 2, String(i + 1), {
+            ...base,
+            fontSize: "12px",
+            fontStyle: "bold",
+            stroke: "#10181d",
+            strokeThickness: 3,
+          })
+          .setDepth(3),
+      );
+      this.slotCd.push(
+        this.add
+          .text(x + SLOT / 2, y + SLOT / 2, "", {
+            ...base,
+            fontSize: "18px",
+            fontStyle: "bold",
+            stroke: "#10181d",
+            strokeThickness: 3,
+          })
+          .setOrigin(0.5)
+          .setDepth(3),
+      );
+    }
+  }
+
+  override update(): void {
+    const frame = this.source?.();
+    if (!frame) return;
+    const g = this.g;
+    g.clear();
+    this.drawPlayer(frame);
+    this.drawTarget(frame);
+    this.drawActionBar(frame);
+    this.drawCastBar(frame);
+    this.drawMinimap(frame);
+    this.t("prompt").setText(frame.prompt ?? "");
+    this.t("dead").setText(frame.playerDead ? this.content.text("ui.dead") : "");
+  }
+
+  private t(key: string): Phaser.GameObjects.Text {
+    const t = this.texts[key];
+    if (!t) throw new Error(`界面文字 ${key} 不存在`);
+    return t;
+  }
+
+  private bar(x: number, y: number, w: number, h: number, f: number, color: number): void {
+    this.g.fillStyle(0x05090c, 0.85).fillRect(x - 1, y - 1, w + 2, h + 2);
+    this.g.fillStyle(color, 1).fillRect(x, y, w * Math.min(1, Math.max(0, f)), h);
+    this.g
+      .fillStyle(0xffffff, 0.12)
+      .fillRect(x, y, w * Math.min(1, Math.max(0, f)), Math.ceil(h / 3));
+  }
+
+  private frameBox(x: number, w: number): void {
+    // 圆形头像座 + 右侧名牌，雾蓝描边、灯塔暖黄的等级徽记
+    this.g.fillStyle(PALETTE.panel, 0.88).fillRoundedRect(x + 30, 8, w, 70, 8);
+    this.g.lineStyle(2, 0x6f8796, 1).strokeRoundedRect(x + 30, 8, w, 70, 8);
+    this.g.fillStyle(0x0c1216, 1).fillCircle(x + 36, 44, 34);
+    this.g.lineStyle(3, 0x9fc3d6, 1).strokeCircle(x + 36, 44, 34);
+    this.g.fillStyle(PALETTE.lamp, 1).fillCircle(x + 64, 70, 11);
+    this.g.lineStyle(2, 0x1b2630, 1).strokeCircle(x + 64, 70, 11);
+  }
+
+  private setPortrait(img: Phaser.GameObjects.Image, spriteId: string | null): void {
+    const sprite = spriteId ? this.view.sprites[spriteId] : undefined;
+    const frame = sprite?.portraitFrame;
+    if (!sprite || !frame) {
+      img.setVisible(false);
+      return;
+    }
+    if (img.texture.key !== sprite.atlas || img.frame.name !== frame)
+      img.setTexture(sprite.atlas, frame);
+    img.setVisible(true);
+  }
+
+  private drawPlayer(f: UiFrame): void {
+    const p = f.hud.player;
+    this.frameBox(8, 250);
+    this.setPortrait(this.playerPortrait, f.playerSpriteId);
+    this.t("pName").setText(p.name);
+    this.t("pLevel").setText(String(p.level));
+    this.bar(92, 34, 154, 12, p.hp / p.maxHp, PALETTE.hpGood);
+    this.bar(92, 50, 154, 9, p.maxMana > 0 ? p.mana / p.maxMana : 0, RES_COLOR.mana);
+    this.t("pXp").setText(
+      p.xpToNext === null
+        ? ""
+        : this.content
+            .text("ui.xp")
+            .replace("{xp}", String(p.xp))
+            .replace("{need}", String(p.xpToNext)),
+    );
+  }
+
+  private drawTarget(f: UiFrame): void {
+    const t = f.hud.target;
+    const visible = t !== null;
+    for (const k of ["tName", "tLevel", "tCast"]) this.t(k).setVisible(visible);
+    if (!t) {
+      this.targetPortrait.setVisible(false);
+      return;
+    }
+    this.frameBox(298, 230);
+    this.g.lineStyle(3, 0xc4473a, 1).strokeCircle(334, 44, 34);
+    this.setPortrait(this.targetPortrait, f.targetSpriteId);
+    this.t("tName").setText(t.name);
+    this.t("tLevel").setText(String(t.level));
+    this.bar(382, 34, 134, 12, (f.targetShownHp ?? t.hp) / t.maxHp, PALETTE.hpEnemy);
+    if (t.cast) {
+      this.bar(382, 52, 134, 7, t.cast.fraction, PALETTE.castBar);
+      this.t("tCast").setText(t.cast.name);
+    } else {
+      this.t("tCast").setText("");
+    }
+  }
+
+  private drawActionBar(f: UiFrame): void {
+    const { width, height } = this.scale;
+    const total = SLOTS * SLOT + (SLOTS - 1) * SLOT_GAP;
+    const barX = (width - total) / 2;
+    const y = height - 74;
+    this.g
+      .fillStyle(PALETTE.panel, 0.9)
+      .fillRoundedRect(barX - 10, y - 8, total + 20, SLOT + 16, 10);
+    this.g.lineStyle(2, 0x6f8796, 1).strokeRoundedRect(barX - 10, y - 8, total + 20, SLOT + 16, 10);
+    for (let i = 0; i < SLOTS; i++) {
+      const x = barX + i * (SLOT + SLOT_GAP);
+      const slot = f.hud.slots[i];
+      const icon = this.icons[i];
+      const cd = this.slotCd[i];
+      this.g.fillStyle(0x0c1216, 1).fillRoundedRect(x, y, SLOT, SLOT, 6);
+      if (!slot || !icon || !cd) {
+        icon?.setVisible(false);
+        cd?.setText("");
+        this.slotKeys[i]?.setAlpha(0.4);
+        this.g.lineStyle(1, PALETTE.panelEdge, 1).strokeRoundedRect(x, y, SLOT, SLOT, 6);
+        continue;
+      }
+      this.slotKeys[i]?.setAlpha(1);
+      const atlas = this.view.frameAtlas[slot.iconId];
+      if (atlas) {
+        if (icon.frame.name !== slot.iconId)
+          icon.setTexture(atlas, slot.iconId).setDisplaySize(SLOT - 4, SLOT - 4);
+        icon.setVisible(true);
+      } else {
+        icon.setVisible(false);
+        this.g
+          .fillStyle(ICON_COLORS[slot.iconId] ?? FALLBACK_ICON_COLOR, 1)
+          .fillRoundedRect(x + 2, y + 2, SLOT - 4, SLOT - 4, 6);
+      }
+      const dim = !slot.unlocked || !slot.usable;
+      icon.setAlpha(dim ? 0.45 : 1);
+      if (slot.sweep > 0) {
+        const cx = x + SLOT / 2;
+        const cy = y + SLOT / 2;
+        const start = -Math.PI / 2 + Math.PI * 2 * (1 - slot.sweep);
+        this.g
+          .fillStyle(0x000000, 0.62)
+          .slice(cx, cy, SLOT / 2 - 1, start, Math.PI * 1.5, false)
+          .fillPath();
+      }
+      const flashing = (f.rejectFlash[slot.skillId] ?? 0) > f.nowMs;
+      const edge = flashing ? 0xff5a4a : slot.onGcd ? PALETTE.lamp : 0x6f8796;
+      this.g.lineStyle(flashing ? 3 : 2, edge, 1).strokeRoundedRect(x, y, SLOT, SLOT, 6);
+      cd.setText(
+        slot.cooldownSeconds !== null
+          ? slot.cooldownSeconds.toFixed(1)
+          : slot.unlocked
+            ? ""
+            : String(slot.unlockLevel),
+      );
+    }
+  }
+
+  private drawCastBar(f: UiFrame): void {
+    const { width, height } = this.scale;
+    const w = 260;
+    const x = (width - w) / 2;
+    const y = height - 104;
+    const interrupted = f.interrupted && f.interrupted.untilMs > f.nowMs ? f.interrupted : null;
+    if (!f.hud.cast && !interrupted) {
+      this.t("cast").setText("");
+      return;
+    }
+    this.g.fillStyle(PALETTE.panel, 0.9).fillRoundedRect(x - 4, y - 4, w + 8, 22, 5);
+    this.g.lineStyle(1, 0x6f8796, 1).strokeRoundedRect(x - 4, y - 4, w + 8, 22, 5);
+    if (interrupted) {
+      this.bar(x, y, w, 14, 1, PALETTE.castInterrupt);
+      this.t("cast")
+        .setText(interrupted.text)
+        .setPosition(width / 2, y - 6);
+    } else if (f.hud.cast) {
+      this.bar(x, y, w, 14, f.hud.cast.fraction, PALETTE.castBar);
+      this.t("cast")
+        .setText(f.hud.cast.name)
+        .setPosition(width / 2, y - 6);
+    }
+  }
+
+  private drawMinimap(f: UiFrame): void {
+    const { width } = this.scale;
+    const cx = width - 92;
+    // M1 只画空框和区域名（程序设计 §6.6）
+    this.g.fillStyle(0x0c1216, 0.75).fillCircle(cx, 82, 72);
+    this.g.lineStyle(3, 0x9fc3d6, 1).strokeCircle(cx, 82, 72);
+    this.g.lineStyle(1, 0x3a4a54, 1).strokeCircle(cx, 82, 64);
+    this.g.fillStyle(PALETTE.panel, 0.9).fillRoundedRect(cx - 70, 160, 140, 24, 6);
+    this.t("zone").setText(f.zoneName);
+    this.t("mini").setText(this.content.text("ui.minimap.pending"));
+  }
+}

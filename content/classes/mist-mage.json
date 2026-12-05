@@ -8,5 +8,6 @@
     { "skillId": "mist-bolt", "unlockLevel": 1 },
     { "skillId": "frost-bolt", "unlockLevel": 2 },
     { "skillId": "kindle", "unlockLevel": 4 }
-  ]
+  ],
+  "spriteId": "mist-mage"
 }

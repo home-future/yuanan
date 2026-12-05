@@ -1,49 +1,76 @@
 import Phaser from "phaser";
-import type { ContentDb } from "../../content";
+import type { ContentDb, PresentationDb, RenderMapData } from "../../content";
 import { fromSaveFile, type SaveStore } from "../../save";
 import {
   createNewGame,
   getMonster,
   step,
   type Command,
+  type Combatant,
   type GameState,
   type SimEvent,
   type Vec2,
 } from "../../sim";
 import { SMOKE_HOOKS } from "../config/flags";
 import { InputController } from "../input/InputController";
-import { CLASS_ID, HUD_HEIGHT, MAP_ID, START_LEVEL, TILE } from "../layout";
+import { depthKey, occluderAlpha, project, unproject } from "../iso/iso";
+import { CLASS_ID, MAP_ID, START_LEVEL } from "../layout";
 import { GameLoop } from "../loop/GameLoop";
 import { SaveScheduler } from "../save/SaveScheduler";
 import { buildHudModel, type HudModel } from "../ui/hudModel";
-import { Hud } from "../ui/Hud";
-import { floatText } from "../view/floatText";
-import { MonsterView } from "../view/MonsterView";
-import { PALETTE } from "../view/placeholderArt";
-import type { WorldInit } from "./BootScene";
+import type { UiFrame } from "../ui/UiScene";
+import { EntityView, registerSpriteAnims } from "../view/EntityView";
+import { Vfx } from "../view/Vfx";
+import { GROUND_TEXTURE, TILEMAP_KEY, type WorldInit } from "./BootScene";
 
-/** 提示文字显示多久（毫秒）。 */
 const PROMPT_MS = 1600;
-/** 点选怪物时，点击点离怪物中心多少格以内算点中。 */
-const CLICK_RADIUS_TILES = 0.7;
+const INTERRUPT_MS = 900;
+const REJECT_FLASH_MS = 300;
+
+/** 绘制顺序（程序设计 §6.2）：地面 → 贴花 → 阴影与光圈 → 深度排序组（0–1000）→ 弹道、粒子、飘字。 */
+const DEPTH = { ground: -3000, decals: -2900, shadows: -2800 } as const;
+
+const SCHOOL_COLOR: Record<string, string> = {
+  physical: "#ffffff",
+  frost: "#a8e4ff",
+  fire: "#ffa04a",
+};
+
+interface PropView {
+  img: Phaser.GameObjects.Image;
+  depth: number;
+  rect: { x: number; y: number; w: number; h: number };
+}
+
+export interface RenderSnapshot {
+  entities: { id: number; spriteId: string; anim: string; dir: string; depth: number }[];
+  liveParticles: number;
+  missingFrames: string[];
+}
 
 export class WorldScene extends Phaser.Scene {
   private readonly loop = new GameLoop();
   private state!: GameState;
   private content!: ContentDb;
+  private view!: PresentationDb;
+  private render!: RenderMapData;
   private store: SaveStore | null = null;
   private pending: Command[] = [];
   private input_!: InputController;
-  private hud!: Hud;
   private scheduler: SaveScheduler | null = null;
   private overlay!: Phaser.GameObjects.Graphics;
-  private playerView!: Phaser.GameObjects.Container;
-  private readonly monsterViews = new Map<number, MonsterView>();
+  private shadows!: Phaser.GameObjects.Graphics;
+  private vfx!: Vfx;
+  private readonly entities = new Map<number, EntityView>();
   private readonly prevPos = new Map<number, Vec2>();
+  private props: PropView[] = [];
+  private missingFrames: string[] = [];
   private skillIds: string[] = [];
   private prompt: { text: string; until: number } | null = null;
+  private interrupted: UiFrame["interrupted"] = null;
+  private rejectFlash: Record<string, number> = {};
   private lastHud: HudModel | null = null;
-  private cleanupVisibility: (() => void) | null = null;
+  private cleanup: (() => void)[] = [];
 
   constructor() {
     super("World");
@@ -51,7 +78,11 @@ export class WorldScene extends Phaser.Scene {
 
   init(data: WorldInit): void {
     this.content = data.content;
+    this.view = data.view;
     this.store = data.store;
+    const render = data.view.renderMaps[MAP_ID];
+    if (!render) throw new Error(`地图 ${MAP_ID} 没有等距表现数据`);
+    this.render = render;
     this.createState(data);
   }
 
@@ -78,16 +109,34 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create(): void {
-    const map = this.content.getMap(MAP_ID);
     this.skillIds = this.content.getClass(this.state.player.classId).skills.map((s) => s.skillId);
-
+    for (const sprite of Object.values(this.view.sprites)) {
+      this.missingFrames.push(...registerSpriteAnims(this, sprite));
+    }
     this.drawMap();
-    this.overlay = this.add.graphics().setDepth(5);
-    this.playerView = this.createPlayerView();
-    this.hud = new Hud(this, this.content, this.skillIds.length, map);
+    this.shadows = this.add.graphics().setDepth(DEPTH.shadows);
+    this.overlay = this.add.graphics().setDepth(9500);
+    this.vfx = new Vfx(this, this.view);
     this.input_ = new InputController(this, this.skillIds.length);
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => this.onPointerDown(pointer));
     this.snapshotPositions();
+    this.syncViews(1, 0);
+
+    const map = this.content.getMap(MAP_ID);
+    const cam = this.cameras.main;
+    cam.setRoundPixels(true);
+    const left = -map.height * 32;
+    const right = map.width * 32;
+    const bottom = (map.width + map.height) * 16;
+    cam.setBounds(left - 200, -260, right - left + 400, bottom + 420);
+    const player = this.entities.get(this.state.player.id);
+    if (player) cam.startFollow(player.sprite, true, 0.12, 0.12);
+
+    this.scene.launch("UiOverlay", {
+      content: this.content,
+      view: this.view,
+      source: (): UiFrame | null => this.uiFrame(),
+    });
 
     if (this.store) {
       this.scheduler = new SaveScheduler(
@@ -101,21 +150,22 @@ export class WorldScene extends Phaser.Scene {
       const onPageHide = (): void => void this.scheduler?.flush();
       document.addEventListener("visibilitychange", onVisibility);
       window.addEventListener("pagehide", onPageHide);
-      this.cleanupVisibility = () => {
+      this.cleanup.push(() => {
         document.removeEventListener("visibilitychange", onVisibility);
         window.removeEventListener("pagehide", onPageHide);
-      };
+      });
     }
 
     if (SMOKE_HOOKS) {
-      // 只存在于冒烟测试构建：让测试读到规则层状态和界面数据。
+      // 只存在于冒烟测试构建：让测试读到规则层状态、界面数据和画面快照。
       (window as unknown as Record<string, unknown>)["__yuananSmoke"] = {
         getState: (): GameState => JSON.parse(JSON.stringify(this.state)) as GameState,
-        getHud: () => ({
-          hud: this.lastHud,
-          prompt: this.currentPrompt(),
-        }),
-        world: { tile: TILE, width: map.width * TILE, height: map.height * TILE + HUD_HEIGHT },
+        getHud: () => ({ hud: this.lastHud, prompt: this.currentPrompt() }),
+        renderSnapshot: (): RenderSnapshot => this.renderSnapshot(),
+        fps: (): number => this.game.loop.actualFps,
+      };
+      (window as unknown as Record<string, unknown>)["__yuananTest"] = {
+        renderSnapshot: (): RenderSnapshot => this.renderSnapshot(),
       };
     }
   }
@@ -134,40 +184,68 @@ export class WorldScene extends Phaser.Scene {
     }
     void this.scheduler?.flush();
 
+    this.vfx.update(time);
     this.syncViews(this.loop.alpha, time);
   }
 
   shutdown(): void {
-    this.cleanupVisibility?.();
+    for (const fn of this.cleanup) fn();
   }
 
-  // ---- 事件 -> 提示与飘字 ----
+  // ---- 地图 ----
+
+  private drawMap(): void {
+    const tilemap = this.make.tilemap({ key: TILEMAP_KEY });
+    const tileset = tilemap.addTilesetImage("shore-ground", GROUND_TEXTURE);
+    for (const name of this.render.groundLayers) {
+      if (!tileset) break;
+      // Phaser 的等距图层把格 (0, 0) 的包围盒左上角放在原点；project() 以格 (0, 0) 的上角为原点
+      const layer = tilemap.createLayer(name, tileset, -32, 0);
+      layer?.setDepth(DEPTH.ground).setSkipCull(true);
+    }
+    const imageAt = (cell: Vec2, frame: string): Phaser.GameObjects.Image | null => {
+      const atlas = this.view.frameAtlas[frame];
+      if (!atlas) {
+        this.missingFrames.push(frame);
+        return null;
+      }
+      const s = project({ x: cell.x + 0.5, y: cell.y + 0.5 });
+      return this.add.image(s.sx, s.sy, atlas, frame);
+    };
+    for (const decal of this.render.decals) {
+      imageAt(decal.cell, decal.frame)?.setOrigin(0.5, 0.5).setDepth(DEPTH.decals);
+    }
+    this.render.props.forEach((prop, i) => {
+      const img = imageAt(prop.cell, prop.frame);
+      if (!img) return;
+      // 图块帧格 64×128，格中心在 (32, 112)
+      img.setOrigin(0.5, 112 / 128);
+      const depth = depthKey("prop", prop.cell, i);
+      img.setDepth(depth);
+      const b = img.getBounds();
+      this.props.push({ img, depth, rect: { x: b.x, y: b.y, w: b.width, h: b.height } });
+    });
+  }
+
+  // ---- 事件 -> 表现 ----
 
   private handleEvents(events: readonly SimEvent[], time: number): void {
     const player = this.state.player;
     for (const event of events) {
       switch (event.type) {
-        case "damage": {
-          const targetPos = this.positionOf(event.targetId);
-          if (!targetPos) break;
-          const onPlayer = event.targetId === player.id;
-          floatText(
-            this,
-            targetPos.x * TILE,
-            targetPos.y * TILE - 30,
-            `${onPlayer ? "-" : ""}${event.amount}`,
-            onPlayer ? PALETTE.textWarn : PALETTE.textGood,
-            onPlayer ? 18 : 20,
-          );
+        case "damage":
+          this.onDamage(event, time);
           break;
-        }
         case "castInterrupted":
           if (event.entityId === player.id) {
-            this.setPrompt(this.content.text(`ui.interrupted.${event.reason}`), time);
+            const text = this.content.text(`ui.interrupted.${event.reason}`);
+            this.setPrompt(text, time);
+            this.interrupted = { text, untilMs: time + INTERRUPT_MS };
           }
           break;
         case "commandRejected":
           this.setPrompt(this.content.text(`ui.reject.${event.reason}`), time);
+          if (event.skillId) this.rejectFlash[event.skillId] = time + REJECT_FLASH_MS;
           break;
         case "levelUp":
           this.setPrompt(
@@ -179,6 +257,39 @@ export class WorldScene extends Phaser.Scene {
           break;
       }
     }
+  }
+
+  private onDamage(event: Extract<SimEvent, { type: "damage" }>, time: number): void {
+    const target = this.entities.get(event.targetId);
+    const source = this.entities.get(event.sourceId);
+    if (!target) return;
+    const vfx = event.skillId ? this.view.vfx[event.skillId] : undefined;
+    const skill = event.skillId ? this.content.skills[event.skillId] : undefined;
+    const school = skill?.effects.find((e) => e.kind === "damage");
+    const onPlayer = event.targetId === this.state.player.id;
+    const color = onPlayer
+      ? "#ff5a4a"
+      : (SCHOOL_COLOR[school?.kind === "damage" ? school.school : "physical"] ?? "#ffffff");
+    target.pendingDamage += event.amount;
+    target.pendingHits += 1;
+    const arrive = (): void => {
+      target.pendingDamage -= event.amount;
+      target.pendingHits -= 1;
+      const now = this.time.now;
+      if (vfx?.impact?.flash ?? true) target.flash(now);
+      else target.lastHitAtMs = now;
+      const chest = target.chest();
+      this.vfx.burst(vfx?.impact?.particles, chest.x, chest.y);
+      const head = target.head();
+      this.vfx.floatNumber(target.id, head.x, head.y, event.amount, color, onPlayer ? "-" : "");
+    };
+    // 持续伤害（状态效果）没有施法者的弹道：就地放出
+    const fromStatus = skill === undefined || source === undefined;
+    if (fromStatus || !vfx?.projectile) {
+      arrive();
+      return;
+    }
+    this.vfx.launch(vfx, source.chest(), () => target.chest(), time, arrive);
   }
 
   private setPrompt(text: string, time: number): void {
@@ -194,49 +305,31 @@ export class WorldScene extends Phaser.Scene {
     this.setPrompt(this.content.text("ui.save.failed"), this.time.now);
   }
 
-  private positionOf(id: number): Vec2 | null {
-    if (id === this.state.player.id) return this.state.player.pos;
-    return getMonster(this.state, id)?.pos ?? null;
-  }
-
-  // ---- 输入 ----
+  // ---- 输入：点选实体（取深度最大的），点地面得到格坐标 ----
 
   private onPointerDown(pointer: Phaser.Input.Pointer): void {
-    const wx = pointer.x / TILE;
-    const wy = pointer.y / TILE;
-    let best: { id: number; dist: number } | null = null;
+    let best: EntityView | null = null;
     for (const m of this.state.monsters) {
       if (m.dead) continue;
-      const dist = Math.hypot(m.pos.x - wx, m.pos.y - wy);
-      if (dist <= CLICK_RADIUS_TILES && (!best || dist < best.dist)) best = { id: m.id, dist };
+      const v = this.entities.get(m.id);
+      if (!v) continue;
+      const r = v.rect();
+      const inside =
+        pointer.worldX >= r.x &&
+        pointer.worldX <= r.x + r.w &&
+        pointer.worldY >= r.y &&
+        pointer.worldY <= r.y + r.h;
+      if (inside && (!best || v.depth > best.depth)) best = v;
     }
-    if (best) this.pending.push({ type: "selectTarget", targetId: best.id });
+    if (best) {
+      this.pending.push({ type: "selectTarget", targetId: best.id });
+      return;
+    }
+    // 地面格坐标留给地面目标技能（M1 切片没有）
+    void unproject({ sx: pointer.worldX, sy: pointer.worldY });
   }
 
-  // ---- 画面 ----
-
-  private drawMap(): void {
-    const map = this.content.getMap(MAP_ID);
-    map.tiles.forEach((row, ty) => {
-      [...row].forEach((cell, tx) => {
-        const key =
-          cell === "#" ? "tile-reef" : (tx + ty) % 2 === 0 ? "tile-sand-a" : "tile-sand-b";
-        this.add
-          .image(tx * TILE, ty * TILE, key)
-          .setOrigin(0, 0)
-          .setDepth(0);
-      });
-    });
-  }
-
-  private createPlayerView(): Phaser.GameObjects.Container {
-    const body = this.add.circle(0, 0, 14, 0x2f6f9f).setStrokeStyle(3, PALETTE.lamp);
-    const hat = this.add
-      .triangle(0, -14, -12, 8, 12, 8, 0, -12, 0x9fc3d6)
-      .setStrokeStyle(2, 0x2f4f66);
-    const nose = this.add.circle(0, 8, 4, PALETTE.lamp);
-    return this.add.container(0, 0, [body, nose, hat]).setDepth(5);
-  }
+  // ---- 状态 -> 画面 ----
 
   private snapshotPositions(): void {
     this.prevPos.set(this.state.player.id, { ...this.state.player.pos });
@@ -248,42 +341,156 @@ export class WorldScene extends Phaser.Scene {
     return { x: from.x + (current.x - from.x) * alpha, y: from.y + (current.y - from.y) * alpha };
   }
 
+  private combatants(): { c: Combatant; spriteId: string; name: string | null }[] {
+    const out: { c: Combatant; spriteId: string; name: string | null }[] = [
+      {
+        c: this.state.player,
+        spriteId: this.content.getClass(this.state.player.classId).spriteId,
+        name: null,
+      },
+    ];
+    for (const m of this.state.monsters) {
+      const def = this.content.getMonster(m.defId);
+      out.push({
+        c: m,
+        spriteId: def.spriteId,
+        name: `${this.content.text(def.nameKey)}  ${def.level}`,
+      });
+    }
+    return out;
+  }
+
   private syncViews(alpha: number, time: number): void {
     const state = this.state;
-    const now = Math.max(0, state.tick - 1 + alpha);
-
-    const p = this.interpolated(state.player.id, state.player.pos, alpha);
-    this.playerView.setPosition(p.x * TILE, p.y * TILE).setVisible(!state.player.dead);
-
+    const tickNow = Math.max(0, state.tick - 1 + alpha);
+    this.shadows.clear();
     this.overlay.clear();
-    for (const monster of state.monsters) {
-      let view = this.monsterViews.get(monster.id);
-      if (!view) {
-        view = new MonsterView(this, monster.id);
-        this.monsterViews.set(monster.id, view);
-      }
-      view.update(
-        this.overlay,
-        monster,
-        this.content,
-        this.interpolated(monster.id, monster.pos, alpha),
-        state.player.targetId === monster.id,
-        now,
-      );
-    }
-    // 消失的怪物销毁视图（M1-01 地图上的怪物不会消失，保留 id 差异同步的写法）
-    for (const [id, view] of this.monsterViews) {
-      if (!state.monsters.some((m) => m.id === id)) {
+    const alive = new Set<number>();
+
+    for (const { c, spriteId, name } of this.combatants()) {
+      alive.add(c.id);
+      let view = this.entities.get(c.id);
+      // 重生（死亡后复活）时创建新精灵
+      if (view && view.isDeadShown && !c.dead) {
         view.destroy();
-        this.monsterViews.delete(id);
+        this.entities.delete(c.id);
+        view = undefined;
+      }
+      if (!view) {
+        const def = this.view.sprites[spriteId];
+        if (!def) continue;
+        view = new EntityView(this, c.id, def, name);
+        this.entities.set(c.id, view);
+      }
+      const pos = this.interpolated(c.id, c.pos, alpha);
+      let facing = c.facing;
+      if (c.cast?.targetId !== undefined && c.cast.targetId !== null) {
+        const target = this.positionOf(c.cast.targetId);
+        if (target) facing = { x: target.x - c.pos.x, y: target.y - c.pos.y };
+      }
+      view.update({ pos, facing, casting: c.cast !== null, dead: c.dead, nowMs: time });
+
+      // 阴影与选中光圈
+      if (!view.isDeadShown) {
+        const { rx, ry } = view.def.shadow;
+        this.shadows
+          .fillStyle(0x0b1418, 0.35)
+          .fillEllipse(view.screenX, view.screenY, rx * 2, ry * 2);
+      }
+      if (state.player.targetId === c.id && !c.dead) {
+        const breathe = 1 + 0.06 * Math.sin(time / 260);
+        const { rx, ry } = view.def.shadow;
+        this.shadows
+          .lineStyle(3, 0xe0463a, 0.95)
+          .strokeEllipse(view.screenX, view.screenY, rx * 2.5 * breathe, ry * 2.5 * breathe);
+        this.shadows
+          .lineStyle(1, 0xffb0a0, 0.8)
+          .strokeEllipse(view.screenX, view.screenY, rx * 2.2 * breathe, ry * 2.2 * breathe);
+      }
+      if (c.id !== state.player.id) {
+        const shown = Math.min(c.maxHp, c.hp + view.pendingDamage);
+        const cast = c.cast
+          ? Math.min(
+              1,
+              Math.max(
+                0,
+                (tickNow - c.cast.startedAt) / Math.max(1, c.cast.endsAt - c.cast.startedAt),
+              ),
+            )
+          : null;
+        view.drawBars(this.overlay, shown, c.maxHp, cast);
+      }
+    }
+    for (const [id, view] of this.entities) {
+      if (!alive.has(id)) {
+        view.destroy();
+        this.entities.delete(id);
+      }
+    }
+
+    // 施法时在施法者身上播放 castLoop 粒子（每 100 ms 一次）
+    for (const { c } of this.combatants()) {
+      if (!c.cast) continue;
+      const vfx = this.view.vfx[c.cast.skillId];
+      const v = this.entities.get(c.id);
+      if (
+        vfx?.castLoop &&
+        v &&
+        Math.floor(time / 100) !== Math.floor((time - this.game.loop.delta) / 100)
+      ) {
+        const chest = v.chest();
+        this.vfx.burst(vfx.castLoop, chest.x + 10, chest.y - 10, 0.5);
+      }
+    }
+
+    // 遮挡淡出：玩家在墙或道具之后且屏幕矩形相交
+    const player = this.entities.get(state.player.id);
+    if (player) {
+      const rect = player.rect();
+      for (const prop of this.props) {
+        prop.img.setAlpha(occluderAlpha(player.depth, rect, prop.depth, prop.rect));
       }
     }
 
     this.lastHud = buildHudModel(state, this.content, alpha);
-    this.hud.update(
-      this.lastHud,
-      this.prompt && time < this.prompt.until ? this.prompt.text : null,
-      state.player.dead,
-    );
+  }
+
+  private positionOf(id: number): Vec2 | null {
+    if (id === this.state.player.id) return this.state.player.pos;
+    return getMonster(this.state, id)?.pos ?? null;
+  }
+
+  private uiFrame(): UiFrame | null {
+    if (!this.lastHud) return null;
+    const targetId = this.state.player.targetId;
+    const target = targetId === null ? undefined : getMonster(this.state, targetId);
+    const targetView = targetId === null ? undefined : this.entities.get(targetId);
+    return {
+      hud: this.lastHud,
+      targetShownHp:
+        target && targetView ? Math.min(target.maxHp, target.hp + targetView.pendingDamage) : null,
+      playerSpriteId: this.content.getClass(this.state.player.classId).spriteId,
+      targetSpriteId: target ? this.content.getMonster(target.defId).spriteId : null,
+      prompt: this.currentPrompt(),
+      playerDead: this.state.player.dead,
+      interrupted: this.interrupted,
+      rejectFlash: this.rejectFlash,
+      nowMs: this.time.now,
+      zoneName: this.content.text(`zone.${MAP_ID}.name`),
+    };
+  }
+
+  private renderSnapshot(): RenderSnapshot {
+    return {
+      entities: [...this.entities.values()].map((v) => ({
+        id: v.id,
+        spriteId: v.def.id,
+        anim: v.anim,
+        dir: v.dir,
+        depth: v.depth,
+      })),
+      liveParticles: this.vfx.liveParticles(),
+      missingFrames: [...this.missingFrames],
+    };
   }
 }

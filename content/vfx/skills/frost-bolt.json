@@ -1,0 +1,14 @@
+{
+  "id": "frost-bolt",
+  "castLoop": "mist-swirl",
+  "projectile": {
+    "frame": "fx/frost-shard",
+    "flightMs": 220,
+    "arcPx": 0,
+    "trail": "frost-trail"
+  },
+  "impact": {
+    "particles": "frost-burst",
+    "flash": true
+  }
+}

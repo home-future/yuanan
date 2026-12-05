@@ -1,0 +1,11 @@
+path,source_url,author,license,license_url,retrieved_on,modified,notes
+assets/game/atlas.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"图集清单（tools/assets/procgen/generate.ts 生成）"
+assets/game/atlas/fx.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"fx.png 的帧表"
+assets/game/atlas/fx.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"粒子贴图、弹道与技能图标；tools/assets/procgen/generate.ts 程序生成"
+assets/game/atlas/mist-mage.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"mist-mage.png 的帧表"
+assets/game/atlas/mist-mage.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"mist-mage 的 5 方向 × 5 种动画与头像；tools/assets/procgen/models.ts 渲染"
+assets/game/atlas/shore.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"shore.png 的帧表"
+assets/game/atlas/shore.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"礁石墙与贴地装饰；tools/assets/procgen/models.ts 与 generate.ts 渲染"
+assets/game/atlas/tide-crawler.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"tide-crawler.png 的帧表"
+assets/game/atlas/tide-crawler.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"tide-crawler 的 5 方向 × 5 种动画与头像；tools/assets/procgen/models.ts 渲染"
+assets/game/tiles/shore-ground.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"地面图块集（干沙、沙、湿沙、礁石滩）；generate.ts 程序生成"

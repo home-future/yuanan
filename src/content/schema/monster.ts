@@ -27,6 +27,8 @@ export const monsterSchema = z.strictObject({
   xpReward: z.number().int().nonnegative(),
   /** 死后多少 tick 重生。 */
   respawnTicks: z.number().int().positive(),
+  /** 只给客户端，规则层不读（ADR 0009）。 */
+  spriteId: contentId,
 });
 
 export type MonsterDef = z.infer<typeof monsterSchema>;

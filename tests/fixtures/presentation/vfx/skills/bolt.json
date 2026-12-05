@@ -1,0 +1,14 @@
+{
+  "id": "bolt",
+  "castLoop": "spark",
+  "projectile": {
+    "frame": "fx/bolt",
+    "flightMs": 200,
+    "arcPx": 0,
+    "trail": "spark"
+  },
+  "impact": {
+    "particles": "spark",
+    "flash": true
+  }
+}

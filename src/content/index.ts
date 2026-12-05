@@ -6,7 +6,21 @@ export {
   type RawContent,
   type ValidationResult,
 } from "./validate";
-export { convertTiledMap, type TiledConversion } from "./tiled";
+export {
+  convertTiledMap,
+  convertTiledRender,
+  type RenderConversion,
+  type RenderMapData,
+  type TiledConversion,
+} from "./tiled";
+export {
+  frameName,
+  renderedDirs,
+  validatePresentation,
+  type PresentationDb,
+  type PresentationResult,
+  type RawPresentation,
+} from "./presentation";
 export type {
   Balance,
   ClassDef,
@@ -16,4 +30,12 @@ export type {
   SkillDef,
   StatBlock,
   StatusDef,
+  AnimName,
+  AtlasJson,
+  AtlasManifest,
+  Dir8,
+  ParticlePreset,
+  SpriteDef,
+  VfxDef,
 } from "./schema";
+export { ANIM_NAMES, DIR8, MAX_FLIGHT_MS, MIRRORED_DIRS } from "./schema";

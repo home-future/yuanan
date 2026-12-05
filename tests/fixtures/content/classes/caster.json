@@ -8,5 +8,6 @@
     { "skillId": "bolt", "unlockLevel": 1 },
     { "skillId": "zap", "unlockLevel": 2 },
     { "skillId": "ignite", "unlockLevel": 3 }
-  ]
+  ],
+  "spriteId": "caster"
 }

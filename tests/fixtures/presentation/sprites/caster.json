@@ -1,0 +1,46 @@
+{
+  "id": "caster",
+  "atlas": "chars",
+  "mirrored": true,
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9
+  },
+  "scale": 1,
+  "shadow": {
+    "rx": 10,
+    "ry": 5
+  },
+  "hitArea": {
+    "w": 20,
+    "h": 40
+  },
+  "anims": {
+    "idle": {
+      "frames": 1,
+      "frameRate": 8,
+      "loop": true
+    },
+    "walk": {
+      "frames": 1,
+      "frameRate": 8,
+      "loop": true
+    },
+    "cast": {
+      "frames": 1,
+      "frameRate": 8,
+      "loop": true
+    },
+    "hit": {
+      "frames": 1,
+      "frameRate": 8,
+      "loop": false
+    },
+    "death": {
+      "frames": 1,
+      "frameRate": 8,
+      "loop": false
+    }
+  },
+  "portraitFrame": "caster/portrait"
+}

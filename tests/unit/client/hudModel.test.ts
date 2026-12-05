@@ -78,7 +78,13 @@ describe("hudModel: 技能栏、公共冷却、施法条", () => {
   it("目标框：显示选中的活怪，目标死亡后消失", () => {
     const state = mage();
     const model = buildHudModel(state, real, 0);
-    expect(model.target).toEqual({ name: "潮裔爬行者", level: 4, hp: 160, maxHp: 160 });
+    expect(model.target).toMatchObject({
+      name: "潮裔爬行者",
+      level: 4,
+      hp: 160,
+      maxHp: 160,
+      cast: null,
+    });
     state.monsters[0]!.dead = true;
     expect(buildHudModel(state, real, 0).target).toBeNull();
   });

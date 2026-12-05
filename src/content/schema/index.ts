@@ -11,3 +11,21 @@ export {
 } from "./skill";
 export { balanceSchema, type Balance } from "./balance";
 export { contentId, stringKey, vec2, type StatBlock } from "./common";
+export {
+  ANIM_NAMES,
+  DIR8,
+  MAX_FLIGHT_MS,
+  MIRRORED_DIRS,
+  atlasManifestSchema,
+  atlasSchema,
+  particlePresetSchema,
+  spriteSchema,
+  vfxSchema,
+  type AnimName,
+  type AtlasJson,
+  type AtlasManifest,
+  type Dir8,
+  type ParticlePreset,
+  type SpriteDef,
+  type VfxDef,
+} from "./presentation";

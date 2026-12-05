@@ -23,5 +23,7 @@ export const classSchema = z.strictObject({
       }),
     )
     .min(1),
+  /** 只给客户端，规则层不读（ADR 0009）。 */
+  spriteId: contentId,
 });
 export type ClassDef = z.infer<typeof classSchema>;

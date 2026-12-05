@@ -1,0 +1,14 @@
+{
+  "id": "kindle",
+  "castLoop": "kindle-glow",
+  "projectile": {
+    "frame": "fx/fire-seed",
+    "flightMs": 280,
+    "arcPx": 28,
+    "trail": "ember-trail"
+  },
+  "impact": {
+    "particles": "ember-burst",
+    "flash": true
+  }
+}

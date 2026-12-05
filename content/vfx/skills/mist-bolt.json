@@ -1,0 +1,13 @@
+{
+  "id": "mist-bolt",
+  "castLoop": "mist-swirl",
+  "projectile": {
+    "frame": "fx/mist-orb",
+    "flightMs": 260,
+    "arcPx": 10
+  },
+  "impact": {
+    "particles": "mist-burst",
+    "flash": true
+  }
+}

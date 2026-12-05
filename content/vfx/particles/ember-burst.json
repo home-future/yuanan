@@ -1,0 +1,18 @@
+{
+  "id": "ember-burst",
+  "frame": "fx/ember",
+  "lifespanMs": [350, 700],
+  "speed": [30, 90],
+  "scale": {
+    "start": 1,
+    "end": 0.2
+  },
+  "alpha": {
+    "start": 1,
+    "end": 0
+  },
+  "tint": [16757575, 16738859],
+  "quantity": 16,
+  "blend": "add",
+  "maxAlive": 60
+}

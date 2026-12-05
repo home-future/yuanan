@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { RawContent } from "../../src/content";
+import type { RawContent, RawPresentation } from "../../src/content";
 
 /** 读一个类别目录下的全部 JSON（含子目录，例如 skills/<职业>/），键是文件名（不含扩展名）。 */
 function readKind(dir: URL): Record<string, unknown> {
@@ -37,5 +37,16 @@ export function loadContentFromFs(root: URL): RawContent {
     statuses: readKind(new URL("statuses/", root)),
     balance: readKind(new URL("balance/", root)),
     strings: readKind(new URL("strings/", root)),
+  };
+}
+
+/** 读表现层内容（ADR 0009）：content/sprites、content/vfx、assets/game/atlas 下的图集 JSON、Tiled 原始地图。 */
+export function loadPresentationFromFs(contentRoot: URL, assetsRoot: URL): RawPresentation {
+  return {
+    sprites: readKind(new URL("sprites/", contentRoot)),
+    vfx: readKind(new URL("vfx/skills/", contentRoot)),
+    particles: readKind(new URL("vfx/particles/", contentRoot)),
+    atlases: readKind(new URL("game/atlas/", assetsRoot)),
+    maps: readKind(new URL("maps/", contentRoot)),
   };
 }
