@@ -11,9 +11,13 @@ function errorsOf(mutate: (raw: RawContent) => void): string[] {
   return result.errors;
 }
 
+type Obj = Record<string, unknown>;
+
 describe("内容校验: 通过", () => {
   it("最小内容集通过", () => {
-    expect(validateContent(fixtureRaw()).ok).toBe(true);
+    const result = validateContent(fixtureRaw());
+    expect(result.errors).toEqual([]);
+    expect(result.ok).toBe(true);
   });
 
   it("真实内容通过（与 pnpm content:check 同一份检查）", () => {
@@ -21,24 +25,36 @@ describe("内容校验: 通过", () => {
     const result = validateContent(raw);
     expect(result.errors).toEqual([]);
     expect(result.ok).toBe(true);
-    if (result.ok)
-      expect(result.db.getMap("training-yard").monsterSpawns.length).toBeGreaterThan(0);
+    if (result.ok) {
+      const map = result.db.getMap("landing-beach");
+      expect(map.monsterSpawns.length).toBeGreaterThan(0);
+      expect(result.db.getClass("mist-mage").skills).toHaveLength(3);
+    }
+  });
+
+  it("text() 取文字，键不存在时返回键本身而不是抛错", () => {
+    const result = validateContent(fixtureRaw());
+    if (!result.ok) throw new Error("应通过");
+    expect(result.db.text("skill.bolt.name")).toBe("弹");
+    expect(result.db.text("ui.nope")).toBe("ui.nope");
   });
 });
 
 describe("内容校验: 坏数据必须报错", () => {
   it("缺字段", () => {
     const errors = errorsOf((raw) => {
-      delete (raw.monsters["dummy"] as Record<string, unknown>)["maxHp"];
+      delete (raw.monsters["dummy"] as Obj)["xpReward"];
     });
-    expect(errors.some((e) => e.includes("monsters/dummy.json") && e.includes("maxHp"))).toBe(true);
+    expect(errors.some((e) => e.includes("monsters/dummy.json") && e.includes("xpReward"))).toBe(
+      true,
+    );
   });
 
   it("未知字段", () => {
     const errors = errorsOf((raw) => {
-      (raw.monsters["dummy"] as Record<string, unknown>)["script"] = "alert(1)";
+      (raw.skills["bolt"] as Obj)["script"] = "alert(1)";
     });
-    expect(errors.some((e) => e.includes("script"))).toBe(true);
+    expect(errors.some((e) => e.includes("skills/bolt.json") && e.includes("script"))).toBe(true);
   });
 
   it("文件名与 id 不一致", () => {
@@ -48,38 +64,144 @@ describe("内容校验: 坏数据必须报错", () => {
     expect(errors.some((e) => e.includes("文件名与 id 不一致"))).toBe(true);
   });
 
-  it("悬空引用：刷新点引用不存在的怪物", () => {
+  it("悬空引用：地图刷新点引用不存在的怪物", () => {
     const errors = errorsOf((raw) => {
-      const map = raw.maps["tiny"] as { monsterSpawns: { monsterId: string }[] };
-      map.monsterSpawns[0]!.monsterId = "no-such-monster";
+      const layers = (raw.maps["arena"] as { layers: { objects?: Obj[] }[] }).layers;
+      layers[1]!.objects![1]!["properties"] = [
+        { name: "monsterId", type: "string", value: "no-such-monster" },
+      ];
     });
     expect(errors.some((e) => e.includes("no-such-monster"))).toBe(true);
   });
 
+  it("悬空引用：职业引用不存在的技能", () => {
+    const errors = errorsOf((raw) => {
+      (raw.classes["caster"] as { skills: Obj[] }).skills.push({
+        skillId: "no-skill",
+        unlockLevel: 5,
+      });
+    });
+    expect(errors.some((e) => e.includes("classes/caster.json") && e.includes("no-skill"))).toBe(
+      true,
+    );
+  });
+
+  it("悬空引用：怪物引用不存在的技能", () => {
+    const errors = errorsOf((raw) => {
+      (raw.monsters["dummy"] as { skills: Obj[] }).skills = [{ skillId: "no-skill", weight: 1 }];
+    });
+    expect(errors.some((e) => e.includes("monsters/dummy.json") && e.includes("no-skill"))).toBe(
+      true,
+    );
+  });
+
+  it("悬空引用：技能引用不存在的状态", () => {
+    const errors = errorsOf((raw) => {
+      (raw.skills["ignite"] as { effects: Obj[] }).effects = [
+        { kind: "applyStatus", statusId: "no-status", durationTicks: 10 },
+      ];
+    });
+    expect(errors.some((e) => e.includes("skills/ignite.json") && e.includes("no-status"))).toBe(
+      true,
+    );
+  });
+
+  it("悬空引用：文字键不在 strings/zh-CN.json 里", () => {
+    const errors = errorsOf((raw) => {
+      (raw.skills["bolt"] as Obj)["nameKey"] = "skill.missing.name";
+    });
+    expect(errors.some((e) => e.includes("skill.missing.name"))).toBe(true);
+  });
+
+  it("没有 1 级基础攻击的职业", () => {
+    const errors = errorsOf((raw) => {
+      const skills = (raw.classes["caster"] as { skills: { unlockLevel: number }[] }).skills;
+      skills[0]!.unlockLevel = 2;
+    });
+    expect(errors.some((e) => e.includes("1 级"))).toBe(true);
+  });
+
+  it("技能消耗的资源与职业资源不符", () => {
+    const errors = errorsOf((raw) => {
+      (raw.skills["bolt"] as { cost: { kind: string } }).cost.kind = "rage";
+    });
+    expect(errors.some((e) => e.includes("消耗 rage"))).toBe(true);
+  });
+
+  it("怪物技能带资源消耗", () => {
+    const errors = errorsOf((raw) => {
+      (raw.skills["bite"] as Obj)["cost"] = { kind: "mana", amount: 1 };
+    });
+    expect(errors.some((e) => e.includes("怪物没有资源"))).toBe(true);
+  });
+
+  it("xpToNext 长度必须是 maxLevel - 1", () => {
+    const errors = errorsOf((raw) => {
+      (raw.balance["global"] as { xpToNext: number[] }).xpToNext.pop();
+    });
+    expect(errors.some((e) => e.includes("xpToNext"))).toBe(true);
+  });
+
+  it("缺 balance/global.json 或 strings/zh-CN.json", () => {
+    expect(
+      errorsOf((raw) => void delete raw.balance["global"]).some((e) =>
+        e.includes("balance/global.json"),
+      ),
+    ).toBe(true);
+    expect(
+      errorsOf((raw) => void delete raw.strings["zh-CN"]).some((e) => e.includes("zh-CN")),
+    ).toBe(true);
+  });
+
   it("重复的 spawnId", () => {
     const errors = errorsOf((raw) => {
-      const map = raw.maps["tiny"] as { monsterSpawns: unknown[] };
-      map.monsterSpawns.push(structuredClone(map.monsterSpawns[0]));
+      const objects = (raw.maps["arena"] as { layers: { objects?: Obj[] }[] }).layers[1]!.objects!;
+      objects.push(structuredClone(objects[1]!));
     });
     expect(errors.some((e) => e.includes("重复的 spawnId"))).toBe(true);
   });
 
-  it("地图行数、行长度与 width/height 不符", () => {
-    const errors = errorsOf((raw) => {
-      (raw.maps["tiny"] as { tiles: string[] }).tiles = ["#####", "#..#"];
-    });
-    expect(errors.some((e) => e.includes("height"))).toBe(true);
-    expect(errors.some((e) => e.includes("width"))).toBe(true);
-  });
-
   it("出生点落在墙上", () => {
     const errors = errorsOf((raw) => {
-      (raw.maps["tiny"] as { playerSpawn: { x: number; y: number } }).playerSpawn = {
-        x: 0.5,
-        y: 0.5,
-      };
+      const objects = (raw.maps["arena"] as { layers: { objects?: Obj[] }[] }).layers[1]!.objects!;
+      objects[0]!["x"] = 0.5 * 32;
+      objects[0]!["y"] = 0.5 * 32;
     });
     expect(errors.some((e) => e.includes("playerSpawn"))).toBe(true);
+  });
+
+  it("刷新点落在墙上，或被墙围住走不到", () => {
+    const onWall = errorsOf((raw) => {
+      const objects = (raw.maps["arena"] as { layers: { objects?: Obj[] }[] }).layers[1]!.objects!;
+      objects[1]!["x"] = 6.5 * 32;
+      objects[1]!["y"] = 4.5 * 32;
+    });
+    expect(onWall.some((e) => e.includes("落在不可走格上"))).toBe(true);
+
+    const sealed = errorsOf((raw) => {
+      // 在 (10.5, 4.5) 周围围一圈墙，刷新点放进去
+      const map = raw.maps["arena"] as {
+        width: number;
+        layers: { data?: number[]; objects?: Obj[] }[];
+      };
+      const data = map.layers[0]!.data!;
+      for (const [x, y] of [
+        [9, 3],
+        [10, 3],
+        [11, 3],
+        [9, 4],
+        [11, 4],
+        [9, 5],
+        [10, 5],
+        [11, 5],
+      ] as const) {
+        data[y * map.width + x] = 2;
+      }
+      const spawn = map.layers[1]!.objects![1]!;
+      spawn["x"] = 10.5 * 32;
+      spawn["y"] = 4.5 * 32;
+    });
+    expect(sealed.some((e) => e.includes("走不到"))).toBe(true);
   });
 
   it("buildContentDb 失败时抛出并列出问题", () => {

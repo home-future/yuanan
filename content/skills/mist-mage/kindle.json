@@ -1,0 +1,17 @@
+{
+  "id": "kindle",
+  "nameKey": "skill.kindle.name",
+  "iconId": "icon.kindle",
+  "castTicks": 15,
+  "cooldownTicks": 0,
+  "triggersGcd": true,
+  "cost": { "kind": "mana", "amount": 15 },
+  "range": 8,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    { "kind": "damage", "school": "fire", "base": 4, "powerCoef": 0.3 },
+    { "kind": "applyStatus", "statusId": "kindled", "durationTicks": 100 }
+  ]
+}

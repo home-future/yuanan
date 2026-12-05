@@ -1,20 +1,29 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { basename } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RawContent } from "../../src/content";
 
+/** 读一个类别目录下的全部 JSON（含子目录，例如 skills/<职业>/），键是文件名（不含扩展名）。 */
 function readKind(dir: URL): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  const path = fileURLToPath(dir);
-  let names: string[];
-  try {
-    names = readdirSync(path);
-  } catch {
-    return out;
-  }
-  for (const name of names.filter((n) => n.endsWith(".json")).sort()) {
-    out[basename(name, ".json")] = JSON.parse(readFileSync(new URL(name, dir), "utf8"));
-  }
+  const walk = (path: string): void => {
+    let names: string[];
+    try {
+      names = readdirSync(path).sort();
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      const full = join(path, name);
+      if (statSync(full).isDirectory()) walk(full);
+      else if (name.endsWith(".json")) {
+        const key = basename(name, ".json");
+        if (key in out) throw new Error(`重复的文件名：${full}（同类内容的文件名不能重复）`);
+        out[key] = JSON.parse(readFileSync(full, "utf8"));
+      }
+    }
+  };
+  walk(fileURLToPath(dir));
   return out;
 }
 
@@ -23,5 +32,10 @@ export function loadContentFromFs(root: URL): RawContent {
   return {
     maps: readKind(new URL("maps/", root)),
     monsters: readKind(new URL("monsters/", root)),
+    classes: readKind(new URL("classes/", root)),
+    skills: readKind(new URL("skills/", root)),
+    statuses: readKind(new URL("statuses/", root)),
+    balance: readKind(new URL("balance/", root)),
+    strings: readKind(new URL("strings/", root)),
   };
 }

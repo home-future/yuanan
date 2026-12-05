@@ -1,0 +1,114 @@
+import type { ContentDb } from "../../content";
+import { getMonster, TICKS_PER_SECOND, type GameState } from "../../sim";
+
+/** 技能栏上的一格。键位 1–3 对应职业技能表的顺序（程序设计 §6，M1 不做自定义）。 */
+export interface SlotModel {
+  index: number;
+  keyLabel: string;
+  skillId: string;
+  name: string;
+  iconId: string;
+  unlocked: boolean;
+  unlockLevel: number;
+  /** 冷却转圈：还剩多少比例（0 = 可用，1 = 刚开始）。取公共冷却和自身冷却里更长的那个。 */
+  sweep: number;
+  /** 自身冷却还剩几秒；只有公共冷却或没有冷却时为 null。 */
+  cooldownSeconds: number | null;
+  onGcd: boolean;
+}
+
+export interface HudModel {
+  player: {
+    name: string;
+    level: number;
+    hp: number;
+    maxHp: number;
+    mana: number;
+    maxMana: number;
+    xp: number;
+    xpToNext: number | null;
+  };
+  target: { name: string; level: number; hp: number; maxHp: number } | null;
+  /** 玩家的施法条；没在施法时为 null。 */
+  cast: { name: string; fraction: number } | null;
+  slots: SlotModel[];
+  /** 公共冷却的剩余比例，0 到 1。 */
+  gcdFraction: number;
+}
+
+const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
+
+/**
+ * 由 GameState 算出界面要画的数据。纯函数，不碰 Phaser，可单测。
+ * alpha 是当前帧在两个 tick 之间的位置，用来让转圈和施法条平滑推进。
+ */
+export function buildHudModel(state: GameState, content: ContentDb, alpha: number): HudModel {
+  const player = state.player;
+  const now = Math.max(0, state.tick - 1 + alpha);
+  const gcdTicks = content.balance.gcdTicks;
+  const gcdRemaining = Math.max(0, player.gcdUntil - now);
+  const cls = content.getClass(player.classId);
+
+  const slots: SlotModel[] = cls.skills.map((entry, index) => {
+    const skill = content.getSkill(entry.skillId);
+    const cdRemaining = Math.max(0, (player.cooldowns[entry.skillId] ?? 0) - now);
+    const gcdApplies = skill.triggersGcd && gcdRemaining > 0;
+    const useCooldown = cdRemaining > 0 && (!gcdApplies || cdRemaining > gcdRemaining);
+    let sweep = 0;
+    if (useCooldown) {
+      sweep = clamp01(cdRemaining / Math.max(skill.cooldownTicks, skill.interruptLockoutTicks, 1));
+    } else if (gcdApplies) {
+      sweep = clamp01(gcdRemaining / gcdTicks);
+    }
+    return {
+      index,
+      keyLabel: String(index + 1),
+      skillId: entry.skillId,
+      name: content.text(skill.nameKey),
+      iconId: skill.iconId,
+      unlocked: player.level >= entry.unlockLevel,
+      unlockLevel: entry.unlockLevel,
+      sweep,
+      cooldownSeconds: cdRemaining > 0 ? cdRemaining / TICKS_PER_SECOND : null,
+      onGcd: gcdApplies,
+    };
+  });
+
+  let cast: HudModel["cast"] = null;
+  if (player.cast) {
+    const { startedAt, endsAt, skillId } = player.cast;
+    cast = {
+      name: content.text(content.getSkill(skillId).nameKey),
+      fraction: clamp01((now - startedAt) / Math.max(1, endsAt - startedAt)),
+    };
+  }
+
+  const targetMonster = player.targetId === null ? undefined : getMonster(state, player.targetId);
+  const target =
+    targetMonster && !targetMonster.dead
+      ? {
+          name: content.text(content.getMonster(targetMonster.defId).nameKey),
+          level: content.getMonster(targetMonster.defId).level,
+          hp: targetMonster.hp,
+          maxHp: targetMonster.maxHp,
+        }
+      : null;
+
+  const need = content.balance.xpToNext[player.level - 1];
+  return {
+    player: {
+      name: player.name,
+      level: player.level,
+      hp: player.hp,
+      maxHp: player.maxHp,
+      mana: player.resource?.value ?? 0,
+      maxMana: player.resource?.max ?? 0,
+      xp: player.xp,
+      xpToNext: player.level >= content.balance.maxLevel ? null : (need ?? null),
+    },
+    target,
+    cast,
+    slots,
+    gcdFraction: clamp01(gcdRemaining / gcdTicks),
+  };
+}

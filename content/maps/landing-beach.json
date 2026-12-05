@@ -1,0 +1,108 @@
+{
+  "compressionlevel": -1,
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.11.2",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "width": 20,
+  "height": 12,
+  "tilewidth": 48,
+  "tileheight": 48,
+  "nextlayerid": 3,
+  "nextobjectid": 3,
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "name": "shore",
+      "tilewidth": 48,
+      "tileheight": 48,
+      "tilecount": 2,
+      "columns": 0,
+      "tiles": [
+        {
+          "id": 0,
+          "type": "floor"
+        },
+        {
+          "id": 1,
+          "type": "wall",
+          "properties": [
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": 1,
+      "name": "collision",
+      "type": "tilelayer",
+      "width": 20,
+      "height": 12,
+      "x": 0,
+      "y": 0,
+      "opacity": 1,
+      "visible": true,
+      "data": [
+        2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1,
+        1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1,
+        1, 2, 2, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 2, 2, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
+        1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1,
+        1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+        1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2
+      ]
+    },
+    {
+      "id": 2,
+      "name": "spawns",
+      "type": "objectgroup",
+      "draworder": "topdown",
+      "opacity": 1,
+      "visible": true,
+      "x": 0,
+      "y": 0,
+      "objects": [
+        {
+          "id": 1,
+          "name": "player-start",
+          "type": "player",
+          "point": true,
+          "x": 216,
+          "y": 312,
+          "rotation": 0,
+          "visible": true,
+          "width": 0,
+          "height": 0
+        },
+        {
+          "id": 2,
+          "name": "beach-crawler-1",
+          "type": "monster",
+          "point": true,
+          "x": 552,
+          "y": 264,
+          "rotation": 0,
+          "visible": true,
+          "width": 0,
+          "height": 0,
+          "properties": [
+            {
+              "name": "monsterId",
+              "type": "string",
+              "value": "tide-crawler"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

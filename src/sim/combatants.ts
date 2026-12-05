@@ -1,0 +1,45 @@
+import type { ContentDb, StatBlock } from "../content";
+import { PLAYER_ID } from "./constants";
+import type { Combatant, GameState, MonsterState, PlayerState } from "./types";
+
+export function isPlayer(state: GameState, c: Combatant): c is PlayerState {
+  return c.id === PLAYER_ID && c === state.player;
+}
+
+/** 按 id 取战斗者。系统通过它取实体，不直接写 state.player（程序设计 §2.2）。 */
+export function getCombatant(state: GameState, id: number): Combatant | undefined {
+  if (id === state.player.id) return state.player;
+  return state.monsters.find((m) => m.id === id);
+}
+
+export function getMonster(state: GameState, id: number): MonsterState | undefined {
+  return state.monsters.find((m) => m.id === id);
+}
+
+/** 全部战斗者，玩家在前，怪物按 id 升序。 */
+export function allCombatants(state: GameState): Combatant[] {
+  return [state.player, ...state.monsters];
+}
+
+/** 玩家：职业基础值 + 每级成长；怪物：定义里的属性。 */
+export function statsOf(state: GameState, content: ContentDb, c: Combatant): StatBlock {
+  if (isPlayer(state, c)) return playerStats(content, c.classId, c.level);
+  const monster = c as MonsterState;
+  return content.getMonster(monster.defId).stats;
+}
+
+export function playerStats(content: ContentDb, classId: string, level: number): StatBlock {
+  const cls = content.getClass(classId);
+  const n = level - 1;
+  return {
+    maxHp: cls.baseStats.maxHp + cls.perLevel.maxHp * n,
+    power: cls.baseStats.power + cls.perLevel.power * n,
+    armor: cls.baseStats.armor + cls.perLevel.armor * n,
+    resist: cls.baseStats.resist + cls.perLevel.resist * n,
+  };
+}
+
+/** 敌对：玩家与怪物互相敌对。 */
+export function isHostile(state: GameState, a: Combatant, b: Combatant): boolean {
+  return isPlayer(state, a) !== isPlayer(state, b);
+}

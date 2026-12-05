@@ -1,21 +1,27 @@
+import type { ContentDb } from "../../content";
+import { distance } from "../geometry";
+import { getMonster } from "../combatants";
 import type { Command, GameState, SimEvent } from "../types";
+import { beginSkill, cancelCast, checkUseSkill } from "./casting";
 
 function isFiniteNumber(n: unknown): n is number {
   return typeof n === "number" && Number.isFinite(n);
 }
 
-/** 校验并应用玩家指令。校验失败产生 commandRejected，不改状态。 */
+/** 校验并应用玩家指令，按到达顺序处理。校验失败产生 commandRejected，不改状态。 */
 export function commandsSystem(
   state: GameState,
+  content: ContentDb,
   commands: readonly Command[],
   events: SimEvent[],
 ): void {
+  const player = state.player;
   for (const command of commands) {
     switch (command.type) {
       case "move": {
         const dir = command.dir;
         if (dir === null) {
-          state.player.moveDir = null;
+          player.moveDir = null;
           break;
         }
         if (!isFiniteNumber(dir.x) || !isFiniteNumber(dir.y)) {
@@ -24,13 +30,54 @@ export function commandsSystem(
         }
         const length = Math.hypot(dir.x, dir.y);
         if (length === 0) {
-          state.player.moveDir = null;
+          player.moveDir = null;
         } else {
           // 方向统一成单位向量，防止斜向走得更快。
-          state.player.moveDir = { x: dir.x / length, y: dir.y / length };
+          player.moveDir = { x: dir.x / length, y: dir.y / length };
         }
         break;
       }
+
+      case "useSkill": {
+        const targetId = command.targetId ?? player.targetId;
+        const reason = checkUseSkill(state, content, player, command.skillId, targetId);
+        if (reason !== null) {
+          events.push({ type: "commandRejected", reason, skillId: command.skillId });
+          break;
+        }
+        beginSkill(state, content, player, command.skillId, targetId as number, events);
+        break;
+      }
+
+      case "selectTarget": {
+        if (command.targetId === null) {
+          player.targetId = null;
+          break;
+        }
+        const monster = getMonster(state, command.targetId);
+        if (!monster || monster.dead) {
+          events.push({ type: "commandRejected", reason: "noTarget" });
+          break;
+        }
+        player.targetId = monster.id;
+        break;
+      }
+
+      case "cycleTarget": {
+        // Tab：从近到远依次切换活着的敌人；距离相同按 id
+        const candidates = state.monsters
+          .filter((m) => !m.dead)
+          .sort((a, b) => distance(player.pos, a.pos) - distance(player.pos, b.pos) || a.id - b.id);
+        if (candidates.length === 0) break;
+        const index = candidates.findIndex((m) => m.id === player.targetId);
+        player.targetId =
+          (candidates[(index + 1) % candidates.length] ?? candidates[0])?.id ?? null;
+        break;
+      }
+
+      case "cancelCast":
+        cancelCast(player, events);
+        break;
     }
   }
 }

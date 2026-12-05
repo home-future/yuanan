@@ -1,0 +1,14 @@
+{
+  "id": "zap",
+  "nameKey": "skill.zap.name",
+  "iconId": "icon.test",
+  "castTicks": 0,
+  "cooldownTicks": 60,
+  "triggersGcd": false,
+  "cost": { "kind": "mana", "amount": 5 },
+  "range": 6,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [{ "kind": "damage", "school": "physical", "base": 5, "powerCoef": 0 }]
+}

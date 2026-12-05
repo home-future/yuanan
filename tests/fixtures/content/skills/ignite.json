@@ -1,0 +1,14 @@
+{
+  "id": "ignite",
+  "nameKey": "skill.ignite.name",
+  "iconId": "icon.test",
+  "castTicks": 0,
+  "cooldownTicks": 0,
+  "triggersGcd": true,
+  "cost": null,
+  "range": 6,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [{ "kind": "applyStatus", "statusId": "burn", "durationTicks": 100 }]
+}

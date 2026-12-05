@@ -1,0 +1,9 @@
+{
+  "id": "burn",
+  "nameKey": "status.burn.name",
+  "kind": "dot",
+  "school": "fire",
+  "tickTicks": 20,
+  "base": 4,
+  "powerCoef": 0
+}

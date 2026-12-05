@@ -1,24 +1,49 @@
+import { z } from "zod";
 import { createContentDb, type ContentDb } from "./ContentDb";
-import { mapSchema, monsterSchema, type MapData, type MonsterDef } from "./schema";
+import {
+  balanceSchema,
+  classSchema,
+  mapSchema,
+  monsterSchema,
+  skillSchema,
+  statusSchema,
+  type Balance,
+  type ClassDef,
+  type MapData,
+  type MonsterDef,
+  type SkillDef,
+  type StatusDef,
+} from "./schema";
+import { convertTiledMap } from "./tiled";
 
-/** 未校验的内容：外层键是内容类别，内层键是文件名（不含扩展名）。 */
+/**
+ * 未校验的内容：外层键是内容类别，内层键是文件名（不含扩展名）。
+ * maps 里放 Tiled 导出的 JSON，balance 只有 "global"，strings 只有 "zh-CN"。
+ */
 export interface RawContent {
   maps: Record<string, unknown>;
   monsters: Record<string, unknown>;
+  classes: Record<string, unknown>;
+  skills: Record<string, unknown>;
+  statuses: Record<string, unknown>;
+  balance: Record<string, unknown>;
+  strings: Record<string, unknown>;
 }
 
 export type ValidationResult =
   { ok: true; db: ContentDb; errors: [] } | { ok: false; db: null; errors: string[] };
 
-function parseKind<T>(
+interface Parser<T> {
+  safeParse(
+    v: unknown,
+  ):
+    | { success: true; data: T }
+    | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } };
+}
+
+function parseKind<T extends { id: string }>(
   kind: string,
-  schema: {
-    safeParse(
-      v: unknown,
-    ):
-      | { success: true; data: T }
-      | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } };
-  },
+  schema: Parser<T>,
   raw: Record<string, unknown>,
   errors: string[],
 ): Record<string, T> {
@@ -32,24 +57,69 @@ function parseKind<T>(
       }
       continue;
     }
-    const id = (result.data as { id: string }).id;
-    if (id !== file) {
-      errors.push(`${kind}/${file}.json: 文件名与 id 不一致（id 是 "${id}"）`);
+    if (result.data.id !== file) {
+      errors.push(`${kind}/${file}.json: 文件名与 id 不一致（id 是 "${result.data.id}"）`);
       continue;
     }
-    out[id] = result.data;
+    out[result.data.id] = result.data;
   }
   return out;
 }
 
-/** Schema 校验、文件名与 id 一致、引用完整性。重复 id 由调用方按文件名键保证唯一，这里再检查跨文件重复。 */
-export function validateContent(raw: RawContent): ValidationResult {
-  const errors: string[] = [];
-  const maps = parseKind<MapData>("maps", mapSchema, raw.maps, errors);
-  const monsters = parseKind<MonsterDef>("monsters", monsterSchema, raw.monsters, errors);
+function parseMaps(raw: Record<string, unknown>, errors: string[]): Record<string, MapData> {
+  const converted: Record<string, unknown> = {};
+  for (const [file, value] of Object.entries(raw)) {
+    const result = convertTiledMap(file, value);
+    if (!result.ok) {
+      for (const e of result.errors) errors.push(`maps/${file}.json: ${e}`);
+      continue;
+    }
+    converted[file] = result.map;
+  }
+  return parseKind<MapData>("maps", mapSchema, converted, errors);
+}
 
+function isSolid(map: MapData, x: number, y: number): boolean {
+  const cell = map.tiles[Math.floor(y)]?.[Math.floor(x)];
+  return cell !== "."; // 越界也算不可走
+}
+
+/** 从出生点出发，四邻域洪水填充能走到哪些格。 */
+function reachableTiles(map: MapData): Set<string> {
+  const seen = new Set<string>();
+  const start = [Math.floor(map.playerSpawn.x), Math.floor(map.playerSpawn.y)] as const;
+  const queue: (readonly [number, number])[] = [start];
+  seen.add(`${start[0]},${start[1]}`);
+  while (queue.length > 0) {
+    const [x, y] = queue.shift() as readonly [number, number];
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const nx = x + dx;
+      const ny = y + dy;
+      const key = `${nx},${ny}`;
+      if (seen.has(key) || isSolid(map, nx, ny)) continue;
+      seen.add(key);
+      queue.push([nx, ny]);
+    }
+  }
+  return seen;
+}
+
+function checkMaps(
+  maps: Record<string, MapData>,
+  monsters: Record<string, MonsterDef>,
+  errors: string[],
+): void {
   for (const map of Object.values(maps)) {
     const spawnIds = new Set<string>();
+    if (isSolid(map, map.playerSpawn.x, map.playerSpawn.y)) {
+      errors.push(`maps/${map.id}.json: playerSpawn 落在不可走格上`);
+    }
+    const reachable = reachableTiles(map);
     for (const spawn of map.monsterSpawns) {
       if (spawnIds.has(spawn.spawnId)) {
         errors.push(`maps/${map.id}.json: 重复的 spawnId "${spawn.spawnId}"`);
@@ -62,21 +132,116 @@ export function validateContent(raw: RawContent): ValidationResult {
       }
       if (isSolid(map, spawn.pos.x, spawn.pos.y)) {
         errors.push(`maps/${map.id}.json: 刷新点 "${spawn.spawnId}" 落在不可走格上`);
+      } else if (!reachable.has(`${Math.floor(spawn.pos.x)},${Math.floor(spawn.pos.y)}`)) {
+        errors.push(`maps/${map.id}.json: 刷新点 "${spawn.spawnId}" 从玩家出生点走不到`);
       }
     }
-    if (isSolid(map, map.playerSpawn.x, map.playerSpawn.y)) {
-      errors.push(`maps/${map.id}.json: playerSpawn 落在不可走格上`);
-    }
   }
-
-  if (errors.length > 0) return { ok: false, db: null, errors };
-  return { ok: true, db: createContentDb(maps, monsters), errors: [] };
 }
 
-function isSolid(map: MapData, x: number, y: number): boolean {
-  const row = map.tiles[Math.floor(y)];
-  const cell = row?.[Math.floor(x)];
-  return cell !== "."; // 越界也算不可走
+function checkSkills(
+  skills: Record<string, SkillDef>,
+  statuses: Record<string, StatusDef>,
+  strings: Record<string, string>,
+  errors: string[],
+): void {
+  for (const skill of Object.values(skills)) {
+    const where = `skills/${skill.id}.json`;
+    if (!(skill.nameKey in strings)) errors.push(`${where}: 文字键 "${skill.nameKey}" 不存在`);
+    for (const effect of skill.effects) {
+      if (effect.kind === "applyStatus" && !(effect.statusId in statuses)) {
+        errors.push(`${where}: 引用了不存在的状态 "${effect.statusId}"`);
+      }
+    }
+  }
+}
+
+function checkClasses(
+  classes: Record<string, ClassDef>,
+  skills: Record<string, SkillDef>,
+  strings: Record<string, string>,
+  errors: string[],
+): void {
+  for (const cls of Object.values(classes)) {
+    const where = `classes/${cls.id}.json`;
+    if (!(cls.nameKey in strings)) errors.push(`${where}: 文字键 "${cls.nameKey}" 不存在`);
+    const seen = new Set<string>();
+    for (const entry of cls.skills) {
+      const skill = skills[entry.skillId];
+      if (!skill) {
+        errors.push(`${where}: 引用了不存在的技能 "${entry.skillId}"`);
+        continue;
+      }
+      if (seen.has(entry.skillId)) errors.push(`${where}: 技能 "${entry.skillId}" 重复`);
+      seen.add(entry.skillId);
+      if (skill.cost && skill.cost.kind !== cls.resource.kind) {
+        errors.push(
+          `${where}: 技能 "${skill.id}" 消耗 ${skill.cost.kind}，职业资源是 ${cls.resource.kind}`,
+        );
+      }
+    }
+    if (!cls.skills.some((s) => s.unlockLevel === 1)) {
+      errors.push(`${where}: 没有 1 级可用的技能（基础攻击）`);
+    }
+  }
+}
+
+function checkMonsters(
+  monsters: Record<string, MonsterDef>,
+  skills: Record<string, SkillDef>,
+  strings: Record<string, string>,
+  errors: string[],
+): void {
+  for (const monster of Object.values(monsters)) {
+    const where = `monsters/${monster.id}.json`;
+    if (!(monster.nameKey in strings)) errors.push(`${where}: 文字键 "${monster.nameKey}" 不存在`);
+    for (const entry of monster.skills) {
+      const skill = skills[entry.skillId];
+      if (!skill) {
+        errors.push(`${where}: 引用了不存在的技能 "${entry.skillId}"`);
+      } else if (skill.cost !== null) {
+        errors.push(`${where}: 技能 "${skill.id}" 有资源消耗，怪物没有资源`);
+      }
+    }
+  }
+}
+
+/** Schema 校验、文件名与 id 一致、引用完整性、地图可达性。 */
+export function validateContent(raw: RawContent): ValidationResult {
+  const errors: string[] = [];
+  const maps = parseMaps(raw.maps, errors);
+  const monsters = parseKind<MonsterDef>("monsters", monsterSchema, raw.monsters, errors);
+  const classes = parseKind<ClassDef>("classes", classSchema, raw.classes, errors);
+  const skills = parseKind<SkillDef>("skills", skillSchema, raw.skills, errors);
+  const statuses = parseKind<StatusDef>("statuses", statusSchema, raw.statuses, errors);
+  const balances = parseKind<Balance>("balance", balanceSchema, raw.balance, errors);
+
+  const stringsRaw = raw.strings["zh-CN"];
+  const stringsParsed = z.record(z.string(), z.string()).safeParse(stringsRaw);
+  let strings: Record<string, string> = {};
+  if (stringsParsed.success) strings = stringsParsed.data;
+  else errors.push("strings/zh-CN.json: 缺失或不是 { 键: 文字 } 形式");
+
+  const balance = balances["global"];
+  if (!balance) {
+    errors.push("balance/global.json: 缺失");
+  } else if (balance.xpToNext.length !== balance.maxLevel - 1) {
+    errors.push(
+      `balance/global.json: xpToNext 应有 ${balance.maxLevel - 1} 项（maxLevel - 1），实际 ${balance.xpToNext.length}`,
+    );
+  }
+
+  checkMaps(maps, monsters, errors);
+  checkSkills(skills, statuses, strings, errors);
+  checkClasses(classes, skills, strings, errors);
+  checkMonsters(monsters, skills, strings, errors);
+
+  if (errors.length > 0 || !balance) return { ok: false, db: null, errors };
+  return {
+    ok: true,
+    db: createContentDb({ maps, monsters, classes, skills, statuses, balance, strings }),
+    errors: [],
+  };
 }
 
 /** 校验失败时抛出，消息里列出全部问题。 */

@@ -1,0 +1,12 @@
+{
+  "id": "global",
+  "gcdTicks": 20,
+  "armorK": 100,
+  "resistK": 100,
+  "playerSpeedTilesPerSecond": 3,
+  "maxLevel": 10,
+  "xpToNext": [60, 120, 200, 300, 420, 560, 720, 900, 1100],
+  "xpLevelDiffStep": 0.1,
+  "xpScaleMax": 1.5,
+  "playerRespawnTicks": 60
+}

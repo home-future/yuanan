@@ -1,0 +1,12 @@
+{
+  "id": "caster",
+  "nameKey": "class.caster.name",
+  "resource": { "kind": "mana", "max": 100, "startValue": 100, "regenPerTick": 0 },
+  "baseStats": { "maxHp": 100, "power": 10, "armor": 0, "resist": 0 },
+  "perLevel": { "maxHp": 10, "power": 2, "armor": 0, "resist": 0 },
+  "skills": [
+    { "skillId": "bolt", "unlockLevel": 1 },
+    { "skillId": "zap", "unlockLevel": 2 },
+    { "skillId": "ignite", "unlockLevel": 3 }
+  ]
+}

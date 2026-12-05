@@ -1,16 +1,36 @@
 import type { ContentDb } from "../content";
+import { PLAYER_ID } from "./constants";
+import { playerStats } from "./combatants";
 import { createRng } from "./rng";
+import { aiSystem } from "./systems/ai";
+import { castingSystem } from "./systems/casting";
 import { commandsSystem } from "./systems/commands";
+import { deathSystem } from "./systems/deaths";
 import { moveSystem } from "./systems/movement";
+import { resourceSystem } from "./systems/resources";
+import { spawnSystem } from "./systems/spawn";
+import { statusSystem } from "./systems/status";
 import type { Command, GameState, MonsterState, SimEvent } from "./types";
 
-const PLAYER_ID = 1;
+export interface NewGameParams {
+  mapId: string;
+  classId: string;
+  name: string;
+  seed: number;
+  /** 默认 1。垂直切片固定从 4 级开始。 */
+  level?: number;
+  /** 当前等级内已有的经验，默认 0。 */
+  xp?: number;
+}
 
-export function createNewGame(
-  content: ContentDb,
-  params: { mapId: string; seed: number },
-): GameState {
+export function createNewGame(content: ContentDb, params: NewGameParams): GameState {
   const map = content.getMap(params.mapId);
+  const cls = content.getClass(params.classId);
+  const level = params.level ?? 1;
+  if (!Number.isInteger(level) || level < 1 || level > content.balance.maxLevel) {
+    throw new Error(`等级超出范围：${level}`);
+  }
+  const stats = playerStats(content, cls.id, level);
   let nextEntityId = PLAYER_ID + 1;
 
   const monsters: MonsterState[] = map.monsterSpawns.map((spawn) => {
@@ -22,9 +42,17 @@ export function createNewGame(
       pos: { x: spawn.pos.x, y: spawn.pos.y },
       home: { x: spawn.pos.x, y: spawn.pos.y },
       facing: { x: 0, y: 1 },
-      hp: def.maxHp,
-      maxHp: def.maxHp,
+      hp: def.stats.maxHp,
+      maxHp: def.stats.maxHp,
+      resource: null,
+      cast: null,
+      gcdUntil: 0,
+      cooldowns: {},
+      statuses: [],
       dead: false,
+      respawnAt: null,
+      ai: "idle",
+      threat: [],
     };
   });
 
@@ -37,18 +65,40 @@ export function createNewGame(
       id: PLAYER_ID,
       pos: { x: map.playerSpawn.x, y: map.playerSpawn.y },
       facing: { x: 0, y: 1 },
-      hp: 100,
-      maxHp: 100,
+      hp: stats.maxHp,
+      maxHp: stats.maxHp,
+      resource: {
+        kind: cls.resource.kind,
+        value: cls.resource.startValue,
+        max: cls.resource.max,
+      },
+      cast: null,
+      gcdUntil: 0,
+      cooldowns: {},
+      statuses: [],
       dead: false,
+      respawnAt: null,
+      classId: cls.id,
+      name: params.name,
+      level,
+      xp: params.xp ?? 0,
+      targetId: null,
       moveDir: null,
     },
     monsters,
   };
 }
 
+/** 不在战斗中且玩家存活（程序设计 §2.4）。战斗中指有怪物正在追击或攻击玩家。 */
+export function canSave(state: GameState): boolean {
+  if (state.player.dead) return false;
+  return !state.monsters.some((m) => !m.dead && (m.ai === "chase" || m.ai === "fight"));
+}
+
 /**
  * 主循环入口：每次推进一个 tick（50 ms）。就地修改 state 并返回事件（程序设计 §2.4、§3.3）。
  * 时间推进由调用方控制，接口里没有 dt，也不读系统时钟。
+ * 顺序固定（§3.2）：指令、移动、施法、AI、状态、资源、死亡、刷新。
  */
 export function step(
   state: GameState,
@@ -56,11 +106,15 @@ export function step(
   content: ContentDb,
 ): SimEvent[] {
   const events: SimEvent[] = [];
-  const map = content.getMap(state.mapId);
 
-  commandsSystem(state, commands, events); // 1. 指令
-  moveSystem(state, map); // 2. 移动与碰撞
-  // 3-8（施法、AI、状态、资源、死亡、刷新）在后续切片加入。
+  commandsSystem(state, content, commands, events); // 1. 指令
+  const moved = moveSystem(state, content); // 2. 移动与碰撞
+  castingSystem(state, content, moved, events); // 3. 施法
+  aiSystem(state, content, events); // 4. 怪物 AI
+  statusSystem(state, content, events); // 5. 状态
+  resourceSystem(state, content); // 6. 资源
+  deathSystem(state, content, events); // 7. 死亡、经验
+  spawnSystem(state, content); // 8. 重生
 
   state.tick += 1;
   return events;

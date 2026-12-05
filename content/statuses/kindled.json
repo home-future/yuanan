@@ -1,0 +1,9 @@
+{
+  "id": "kindled",
+  "nameKey": "status.kindled.name",
+  "kind": "dot",
+  "school": "fire",
+  "tickTicks": 20,
+  "base": 3,
+  "powerCoef": 0.25
+}

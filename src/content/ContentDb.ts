@@ -1,29 +1,47 @@
-import type { MapData, MonsterDef } from "./schema";
+import type { Balance, ClassDef, MapData, MonsterDef, SkillDef, StatusDef } from "./schema";
 
 /** 校验后的内存内容库，只读，按 id 查询。 */
 export interface ContentDb {
   readonly maps: Readonly<Record<string, MapData>>;
   readonly monsters: Readonly<Record<string, MonsterDef>>;
+  readonly classes: Readonly<Record<string, ClassDef>>;
+  readonly skills: Readonly<Record<string, SkillDef>>;
+  readonly statuses: Readonly<Record<string, StatusDef>>;
+  readonly balance: Balance;
+  readonly strings: Readonly<Record<string, string>>;
   getMap(id: string): MapData;
   getMonster(id: string): MonsterDef;
+  getClass(id: string): ClassDef;
+  getSkill(id: string): SkillDef;
+  getStatus(id: string): StatusDef;
+  /** 取界面文字；键不存在时返回键本身，不抛错（界面不该因为缺字白屏）。 */
+  text(key: string): string;
 }
 
-export function createContentDb(
-  maps: Record<string, MapData>,
-  monsters: Record<string, MonsterDef>,
-): ContentDb {
+export interface ContentTables {
+  maps: Record<string, MapData>;
+  monsters: Record<string, MonsterDef>;
+  classes: Record<string, ClassDef>;
+  skills: Record<string, SkillDef>;
+  statuses: Record<string, StatusDef>;
+  balance: Balance;
+  strings: Record<string, string>;
+}
+
+function lookup<T>(table: Readonly<Record<string, T>>, kind: string, id: string): T {
+  const found = table[id];
+  if (!found) throw new Error(`未知${kind} id：${id}`);
+  return found;
+}
+
+export function createContentDb(tables: ContentTables): ContentDb {
   return {
-    maps,
-    monsters,
-    getMap(id) {
-      const map = maps[id];
-      if (!map) throw new Error(`未知地图 id：${id}`);
-      return map;
-    },
-    getMonster(id) {
-      const monster = monsters[id];
-      if (!monster) throw new Error(`未知怪物 id：${id}`);
-      return monster;
-    },
+    ...tables,
+    getMap: (id) => lookup(tables.maps, "地图", id),
+    getMonster: (id) => lookup(tables.monsters, "怪物", id),
+    getClass: (id) => lookup(tables.classes, "职业", id),
+    getSkill: (id) => lookup(tables.skills, "技能", id),
+    getStatus: (id) => lookup(tables.statuses, "状态", id),
+    text: (key) => tables.strings[key] ?? key,
   };
 }

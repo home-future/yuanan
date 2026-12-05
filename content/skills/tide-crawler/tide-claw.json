@@ -1,0 +1,14 @@
+{
+  "id": "tide-claw",
+  "nameKey": "skill.tide-claw.name",
+  "iconId": "icon.tide-claw",
+  "castTicks": 0,
+  "cooldownTicks": 30,
+  "triggersGcd": false,
+  "cost": null,
+  "range": 1.6,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [{ "kind": "damage", "school": "physical", "base": 1, "powerCoef": 0.3 }]
+}

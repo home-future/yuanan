@@ -1,0 +1,14 @@
+export { SaveError, type SaveErrorKind } from "./errors";
+export { fromSaveFile, toSaveFile } from "./codec";
+export { applyMigrations, migrate } from "./migrate";
+export type { Migration } from "./migrations";
+export { LATEST_SCHEMA_VERSION, saveFileSchema, type SaveFile } from "./schema";
+export type { SaveStore } from "./SaveStore";
+export {
+  LocalStorageSaveStore,
+  SAVE_KEY,
+  SAVE_KEY_BAK,
+  SAVE_KEY_CORRUPT,
+  SAVE_KEY_TMP,
+  type StorageLike,
+} from "./LocalStorageSaveStore";

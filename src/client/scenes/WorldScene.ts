@@ -1,138 +1,289 @@
 import Phaser from "phaser";
 import type { ContentDb } from "../../content";
-import { createNewGame, step, type Command, type GameState, type Vec2 } from "../../sim";
+import { fromSaveFile, type SaveStore } from "../../save";
+import {
+  createNewGame,
+  getMonster,
+  step,
+  type Command,
+  type GameState,
+  type SimEvent,
+  type Vec2,
+} from "../../sim";
 import { SMOKE_HOOKS } from "../config/flags";
+import { InputController } from "../input/InputController";
+import { CLASS_ID, HUD_HEIGHT, MAP_ID, START_LEVEL, TILE } from "../layout";
 import { GameLoop } from "../loop/GameLoop";
+import { SaveScheduler } from "../save/SaveScheduler";
+import { buildHudModel, type HudModel } from "../ui/hudModel";
+import { Hud } from "../ui/Hud";
+import { floatText } from "../view/floatText";
+import { MonsterView } from "../view/MonsterView";
+import { PALETTE } from "../view/placeholderArt";
+import type { WorldInit } from "./BootScene";
 
-const TILE = 48;
-const MAP_ID = "training-yard";
-
-type MoveKeys = {
-  up: Phaser.Input.Keyboard.Key[];
-  down: Phaser.Input.Keyboard.Key[];
-  left: Phaser.Input.Keyboard.Key[];
-  right: Phaser.Input.Keyboard.Key[];
-};
+/** 提示文字显示多久（毫秒）。 */
+const PROMPT_MS = 1600;
+/** 点选怪物时，点击点离怪物中心多少格以内算点中。 */
+const CLICK_RADIUS_TILES = 0.7;
 
 export class WorldScene extends Phaser.Scene {
   private readonly loop = new GameLoop();
   private state!: GameState;
   private content!: ContentDb;
+  private store: SaveStore | null = null;
   private pending: Command[] = [];
-  private keys!: MoveKeys;
-  private lastDirKey = "";
-  private prevPlayerPos: Vec2 = { x: 0, y: 0 };
+  private input_!: InputController;
+  private hud!: Hud;
+  private scheduler: SaveScheduler | null = null;
+  private overlay!: Phaser.GameObjects.Graphics;
   private playerView!: Phaser.GameObjects.Container;
+  private readonly monsterViews = new Map<number, MonsterView>();
+  private readonly prevPos = new Map<number, Vec2>();
+  private skillIds: string[] = [];
+  private prompt: { text: string; until: number } | null = null;
+  private lastHud: HudModel | null = null;
+  private cleanupVisibility: (() => void) | null = null;
 
   constructor() {
     super("World");
   }
 
-  init(data: { content: ContentDb }): void {
+  init(data: WorldInit): void {
     this.content = data.content;
+    this.store = data.store;
+    this.createState(data);
+  }
+
+  private createState(data: WorldInit): void {
+    const seed = SMOKE_HOOKS ? 1 : Date.now() >>> 0;
+    if (data.save) {
+      this.state = fromSaveFile(data.save, this.content, { mapId: MAP_ID, seed });
+    } else {
+      this.state = createNewGame(this.content, {
+        mapId: MAP_ID,
+        classId: CLASS_ID,
+        name: this.content.text("ui.player.name"),
+        seed,
+        level: START_LEVEL,
+      });
+    }
+    if (SMOKE_HOOKS) {
+      // 冒烟测试构建：把怪物血量调低，让测试能在几秒内打死它（ADR 0006）
+      for (const m of this.state.monsters) {
+        m.maxHp = 30;
+        m.hp = 30;
+      }
+    }
   }
 
   create(): void {
-    this.state = createNewGame(this.content, { mapId: MAP_ID, seed: 1 });
-    this.prevPlayerPos = { ...this.state.player.pos };
+    const map = this.content.getMap(MAP_ID);
+    this.skillIds = this.content.getClass(this.state.player.classId).skills.map((s) => s.skillId);
 
     this.drawMap();
-    this.drawMonsters();
+    this.overlay = this.add.graphics().setDepth(5);
     this.playerView = this.createPlayerView();
-    this.syncPlayerView(1);
+    this.hud = new Hud(this, this.content, this.skillIds.length, map);
+    this.input_ = new InputController(this, this.skillIds.length);
+    this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => this.onPointerDown(pointer));
+    this.snapshotPositions();
 
-    this.add
-      .text(8, 6, "WASD / 方向键：移动", {
-        fontFamily: "sans-serif",
-        fontSize: "16px",
-        color: "#e8f1f5",
-      })
-      .setDepth(10);
-
-    const kb = this.input.keyboard;
-    if (!kb) throw new Error("键盘输入不可用");
-    const K = Phaser.Input.Keyboard.KeyCodes;
-    this.keys = {
-      up: [kb.addKey(K.W), kb.addKey(K.UP)],
-      down: [kb.addKey(K.S), kb.addKey(K.DOWN)],
-      left: [kb.addKey(K.A), kb.addKey(K.LEFT)],
-      right: [kb.addKey(K.D), kb.addKey(K.RIGHT)],
-    };
+    if (this.store) {
+      this.scheduler = new SaveScheduler(
+        this.store,
+        () => this.state,
+        (error) => this.onSaveError(error),
+      );
+      const onVisibility = (): void => {
+        if (document.visibilityState === "hidden") void this.scheduler?.flush();
+      };
+      const onPageHide = (): void => void this.scheduler?.flush();
+      document.addEventListener("visibilitychange", onVisibility);
+      window.addEventListener("pagehide", onPageHide);
+      this.cleanupVisibility = () => {
+        document.removeEventListener("visibilitychange", onVisibility);
+        window.removeEventListener("pagehide", onPageHide);
+      };
+    }
 
     if (SMOKE_HOOKS) {
-      // 只存在于冒烟测试构建：让测试读到规则层状态。
+      // 只存在于冒烟测试构建：让测试读到规则层状态和界面数据。
       (window as unknown as Record<string, unknown>)["__yuananSmoke"] = {
         getState: (): GameState => JSON.parse(JSON.stringify(this.state)) as GameState,
+        getHud: () => ({
+          hud: this.lastHud,
+          prompt: this.currentPrompt(),
+        }),
+        world: { tile: TILE, width: map.width * TILE, height: map.height * TILE + HUD_HEIGHT },
       };
     }
   }
 
-  override update(_time: number, delta: number): void {
-    this.collectInput();
+  override update(time: number, delta: number): void {
+    const skillCommands = this.input_.collect(this.skillIds, this.state.player.cast !== null);
+    this.pending.push(...skillCommands);
 
     const ticks = this.loop.advance(delta);
     for (let i = 0; i < ticks; i++) {
-      this.prevPlayerPos = { ...this.state.player.pos };
-      step(this.state, this.pending, this.content);
+      this.snapshotPositions();
+      const events = step(this.state, this.pending, this.content);
       this.pending = [];
+      this.handleEvents(events, time);
+      this.scheduler?.handleEvents(events);
     }
-    this.syncPlayerView(this.loop.alpha);
+    void this.scheduler?.flush();
+
+    this.syncViews(this.loop.alpha, time);
   }
 
-  /** 键盘状态转成 move 指令；方向没变就不重复提交。 */
-  private collectInput(): void {
-    const down = (list: Phaser.Input.Keyboard.Key[]): boolean => list.some((k) => k.isDown);
-    const x = (down(this.keys.right) ? 1 : 0) - (down(this.keys.left) ? 1 : 0);
-    const y = (down(this.keys.down) ? 1 : 0) - (down(this.keys.up) ? 1 : 0);
-    const key = `${x},${y}`;
-    if (key === this.lastDirKey) return;
-    this.lastDirKey = key;
-    this.pending.push({ type: "move", dir: x === 0 && y === 0 ? null : { x, y } });
+  shutdown(): void {
+    this.cleanupVisibility?.();
   }
+
+  // ---- 事件 -> 提示与飘字 ----
+
+  private handleEvents(events: readonly SimEvent[], time: number): void {
+    const player = this.state.player;
+    for (const event of events) {
+      switch (event.type) {
+        case "damage": {
+          const targetPos = this.positionOf(event.targetId);
+          if (!targetPos) break;
+          const onPlayer = event.targetId === player.id;
+          floatText(
+            this,
+            targetPos.x * TILE,
+            targetPos.y * TILE - 30,
+            `${onPlayer ? "-" : ""}${event.amount}`,
+            onPlayer ? PALETTE.textWarn : PALETTE.textGood,
+            onPlayer ? 18 : 20,
+          );
+          break;
+        }
+        case "castInterrupted":
+          if (event.entityId === player.id) {
+            this.setPrompt(this.content.text(`ui.interrupted.${event.reason}`), time);
+          }
+          break;
+        case "commandRejected":
+          this.setPrompt(this.content.text(`ui.reject.${event.reason}`), time);
+          break;
+        case "levelUp":
+          this.setPrompt(
+            this.content.text("ui.levelUp").replace("{level}", String(event.level)),
+            time,
+          );
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  private setPrompt(text: string, time: number): void {
+    this.prompt = { text, until: time + PROMPT_MS };
+  }
+
+  private currentPrompt(): string | null {
+    return this.prompt && this.time.now < this.prompt.until ? this.prompt.text : null;
+  }
+
+  private onSaveError(error: unknown): void {
+    console.warn("存档失败", error);
+    this.setPrompt(this.content.text("ui.save.failed"), this.time.now);
+  }
+
+  private positionOf(id: number): Vec2 | null {
+    if (id === this.state.player.id) return this.state.player.pos;
+    return getMonster(this.state, id)?.pos ?? null;
+  }
+
+  // ---- 输入 ----
+
+  private onPointerDown(pointer: Phaser.Input.Pointer): void {
+    const wx = pointer.x / TILE;
+    const wy = pointer.y / TILE;
+    let best: { id: number; dist: number } | null = null;
+    for (const m of this.state.monsters) {
+      if (m.dead) continue;
+      const dist = Math.hypot(m.pos.x - wx, m.pos.y - wy);
+      if (dist <= CLICK_RADIUS_TILES && (!best || dist < best.dist)) best = { id: m.id, dist };
+    }
+    if (best) this.pending.push({ type: "selectTarget", targetId: best.id });
+  }
+
+  // ---- 画面 ----
 
   private drawMap(): void {
     const map = this.content.getMap(MAP_ID);
-    const g = this.add.graphics();
     map.tiles.forEach((row, ty) => {
       [...row].forEach((cell, tx) => {
-        const solid = cell === "#";
-        g.fillStyle(solid ? 0x5c6770 : (tx + ty) % 2 === 0 ? 0xd8c9a3 : 0xd0c09a, 1);
-        g.fillRect(tx * TILE, ty * TILE, TILE, TILE);
+        const key =
+          cell === "#" ? "tile-reef" : (tx + ty) % 2 === 0 ? "tile-sand-a" : "tile-sand-b";
+        this.add
+          .image(tx * TILE, ty * TILE, key)
+          .setOrigin(0, 0)
+          .setDepth(0);
       });
     });
   }
 
-  private drawMonsters(): void {
-    for (const monster of this.state.monsters) {
-      const cx = monster.pos.x * TILE;
-      const cy = monster.pos.y * TILE;
-      const g = this.add.graphics();
-      g.fillStyle(0x000000, 0.2).fillEllipse(cx, cy + 18, 40, 14); // 影子
-      g.fillStyle(0x7a5230, 1).fillRect(cx - 5, cy - 14, 10, 34); // 木桩
-      g.fillStyle(0xc9a35a, 1).fillCircle(cx, cy - 20, 14); // 草人头
-      g.fillStyle(0xa9442f, 1).fillRect(cx - 14, cy - 4, 28, 6); // 横木与红布
-      this.add
-        .text(cx, cy + 30, "训练木桩", {
-          fontFamily: "sans-serif",
-          fontSize: "14px",
-          color: "#2b2118",
-        })
-        .setOrigin(0.5, 0);
-    }
-  }
-
   private createPlayerView(): Phaser.GameObjects.Container {
-    const body = this.add.circle(0, 0, 14, 0x2f6f9f).setStrokeStyle(3, 0xf2c14e);
-    const nose = this.add.circle(0, 8, 4, 0xf2c14e);
-    return this.add.container(0, 0, [body, nose]).setDepth(5);
+    const body = this.add.circle(0, 0, 14, 0x2f6f9f).setStrokeStyle(3, PALETTE.lamp);
+    const hat = this.add
+      .triangle(0, -14, -12, 8, 12, 8, 0, -12, 0x9fc3d6)
+      .setStrokeStyle(2, 0x2f4f66);
+    const nose = this.add.circle(0, 8, 4, PALETTE.lamp);
+    return this.add.container(0, 0, [body, nose, hat]).setDepth(5);
   }
 
-  /** 状态到画面：按 alpha 在上一 tick 和当前 tick 的位置之间插值。 */
-  private syncPlayerView(alpha: number): void {
-    const from = this.prevPlayerPos;
-    const to = this.state.player.pos;
-    const x = from.x + (to.x - from.x) * alpha;
-    const y = from.y + (to.y - from.y) * alpha;
-    this.playerView.setPosition(x * TILE, y * TILE);
+  private snapshotPositions(): void {
+    this.prevPos.set(this.state.player.id, { ...this.state.player.pos });
+    for (const m of this.state.monsters) this.prevPos.set(m.id, { ...m.pos });
+  }
+
+  private interpolated(id: number, current: Vec2, alpha: number): Vec2 {
+    const from = this.prevPos.get(id) ?? current;
+    return { x: from.x + (current.x - from.x) * alpha, y: from.y + (current.y - from.y) * alpha };
+  }
+
+  private syncViews(alpha: number, time: number): void {
+    const state = this.state;
+    const now = Math.max(0, state.tick - 1 + alpha);
+
+    const p = this.interpolated(state.player.id, state.player.pos, alpha);
+    this.playerView.setPosition(p.x * TILE, p.y * TILE).setVisible(!state.player.dead);
+
+    this.overlay.clear();
+    for (const monster of state.monsters) {
+      let view = this.monsterViews.get(monster.id);
+      if (!view) {
+        view = new MonsterView(this, monster.id);
+        this.monsterViews.set(monster.id, view);
+      }
+      view.update(
+        this.overlay,
+        monster,
+        this.content,
+        this.interpolated(monster.id, monster.pos, alpha),
+        state.player.targetId === monster.id,
+        now,
+      );
+    }
+    // 消失的怪物销毁视图（M1-01 地图上的怪物不会消失，保留 id 差异同步的写法）
+    for (const [id, view] of this.monsterViews) {
+      if (!state.monsters.some((m) => m.id === id)) {
+        view.destroy();
+        this.monsterViews.delete(id);
+      }
+    }
+
+    this.lastHud = buildHudModel(state, this.content, alpha);
+    this.hud.update(
+      this.lastHud,
+      this.prompt && time < this.prompt.until ? this.prompt.text : null,
+      state.player.dead,
+    );
   }
 }

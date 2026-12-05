@@ -3,4 +3,5 @@ dist/
 dist-smoke/
 playwright-report/
 test-results/
+sim-report/
 .DS_Store
