@@ -1,4 +1,4 @@
-import { getCombatant } from "./combatants";
+import { getCombatant, isHostile } from "./combatants";
 import type { EntityId, GameState, MonsterState } from "./types";
 
 function sortThreat(monster: MonsterState): void {
@@ -27,17 +27,23 @@ export function topThreat(monster: MonsterState): EntityId | null {
   return monster.threat[0]?.sourceId ?? null;
 }
 
+/** 能当怪物目标：在场、存活、与怪物敌对。 */
+function validTarget(state: GameState, monster: MonsterState, id: EntityId): boolean {
+  const c = getCombatant(state, id);
+  return c !== undefined && !c.dead && isHostile(state, monster, c);
+}
+
 /**
  * 怪物这个 tick 的目标（程序设计 §3.4 的 4.4）：嘲讽生效中且被嘲讽者存活时取被嘲讽者，
- * 否则取仇恨最高者。是否存活、是否敌对由调用方判断。
+ * 否则取仇恨表里最高的、在场且存活的敌对来源（死了或不在场的跳过，仇恨值保留）；都不行返回 null。
  */
 export function currentTargetId(state: GameState, monster: MonsterState): EntityId | null {
   const forced = monster.forcedTargetId;
   if (forced !== null && state.tick < monster.forcedTargetUntil) {
-    const c = getCombatant(state, forced);
-    if (c && !c.dead) return forced;
+    if (validTarget(state, monster, forced)) return forced;
   }
-  return topThreat(monster);
+  const entry = monster.threat.find((t) => validTarget(state, monster, t.sourceId));
+  return entry?.sourceId ?? null;
 }
 
 /** 清掉嘲讽（回归、死亡、重生时）。 */

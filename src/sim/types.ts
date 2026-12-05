@@ -110,6 +110,12 @@ export interface GameState {
   nextEntityId: EntityId;
   mapId: ContentId;
   player: PlayerState;
+  /**
+   * 与玩家同一阵营、不受指令控制的其他战斗者，按 id 升序。M1 的游戏流程里不会产生（缺省即没有），
+   * 只给单元测试构造"第二个战斗者"验证仇恨的多目标行为（程序设计 §3.4 的 4.4、§8），也是 M3 多人的前置。
+   * 不进存档。
+   */
+  allies?: PlayerState[];
   /** 按 id 升序，保证遍历顺序可复现。 */
   monsters: MonsterState[];
   /** 按 id 升序（放下的先后）。不进存档。 */

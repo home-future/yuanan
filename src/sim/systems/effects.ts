@@ -1,5 +1,5 @@
 import type { ContentDb, Effect, SkillDef, TrapDef } from "../../content";
-import { getCombatant, isPlayer, statsOf } from "../combatants";
+import { getCombatant, isPlayerSide, statsOf } from "../combatants";
 import { addThreat, currentTargetId, raiseThreatAboveTop } from "../threat";
 import type {
   Combatant,
@@ -59,13 +59,13 @@ export function dealDamage(
     skillId: params.skillId,
   });
 
-  if (!isPlayer(state, target)) {
+  if (!isPlayerSide(state, target)) {
     const monster = target as MonsterState;
     addThreat(monster, params.sourceId, amount * (params.threatMult ?? 1));
     if (monster.ai === "idle") monster.ai = "fight";
   }
   if (target.hp <= 0) target.dead = true;
-  else if (isPlayer(state, target)) onDamageTaken(state, content, target, events);
+  else if (isPlayerSide(state, target)) onDamageTaken(state, content, target, events);
 }
 
 /** 生效中的减伤百分比：取最大的一个，不叠加。到期的由 status 系统移除，这里也按 tick 过滤。 */
@@ -127,7 +127,7 @@ export function applyTrapEffects(
 
 /** 后跃的方向：背离当前目标；没有活着的目标（或与目标重合）时沿朝向的反方向。 */
 function awayFromTarget(state: GameState, caster: Combatant): Vec2 {
-  const targetId = isPlayer(state, caster)
+  const targetId = isPlayerSide(state, caster)
     ? caster.targetId
     : currentTargetId(state, caster as MonsterState);
   const target = targetId === null ? undefined : getCombatant(state, targetId);
@@ -184,7 +184,7 @@ function applyEffect(
         });
       }
       // 上状态也算攻击：怪物从 idle 进入战斗并记仇恨
-      if (!isPlayer(state, target)) {
+      if (!isPlayerSide(state, target)) {
         const monster = target as MonsterState;
         addThreat(monster, caster.id, 0);
         if (monster.ai === "idle") monster.ai = "fight";
@@ -193,7 +193,7 @@ function applyEffect(
     }
 
     case "taunt": {
-      if (target.dead || isPlayer(state, target)) break;
+      if (target.dead || isPlayerSide(state, target)) break;
       const monster = target as MonsterState;
       if (monster.ai === "leash") break; // 回归中的怪不吃嘲讽
       monster.forcedTargetId = caster.id;

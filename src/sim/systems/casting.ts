@@ -1,5 +1,5 @@
 import type { ContentDb, SkillDef } from "../../content";
-import { allCombatants, getCombatant, isHostile, isPlayer } from "../combatants";
+import { allCombatants, getCombatant, isHostile, isPlayerSide } from "../combatants";
 import { distance, lineClear } from "../geometry";
 import type {
   CastInterruptReason,
@@ -22,7 +22,7 @@ function skillAvailable(
 ): (skillId: ContentId) => "ok" | "unknown" | "locked" {
   return (skillId) => {
     if (!(skillId in content.skills)) return "unknown";
-    if (isPlayer(state, caster)) {
+    if (isPlayerSide(state, caster)) {
       const entry = content.getClass(caster.classId).skills.find((s) => s.skillId === skillId);
       if (!entry) return "unknown";
       return caster.level >= entry.unlockLevel ? "ok" : "locked";
