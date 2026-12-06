@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { continueCharacter, savedCharacter } from "./startPage";
+import { continueCharacter, savedCharacter, walkOutOfTown } from "./startPage";
 
 /**
  * 经验与升级（M1-10）：5 级雾术师差 1 点经验升 6 级，打死一只怪后升级，
@@ -43,6 +43,7 @@ const slotSkills = async (page: Page): Promise<string[]> =>
   ((await hook<Hud>(page, "getHud")).hud?.slots ?? []).map((s) => s.skillId);
 
 test("升级：技能栏出现新解锁的技能，有升级提示，并存档", async ({ page }, info) => {
+  test.setTimeout(90_000); // 击杀最多等 40 秒，CI 约 7 fps
   const problems: string[] = [];
   page.on("console", (msg) => {
     if (msg.type() === "error") problems.push(`console.error: ${msg.text()}`);
@@ -74,6 +75,7 @@ test("升级：技能栏出现新解锁的技能，有升级提示，并存档",
   expect((await hook<Hud>(page, "getHud")).levelUp).toBeNull();
 
   await page.locator("canvas").click();
+  await walkOutOfTown(page); // 出生点在安全区里，够不着怪
   await tap(page, "Tab");
   await expect
     .poll(async () => (await hook<State>(page, "getState")).player.targetId, { timeout: 5_000 })

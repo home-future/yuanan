@@ -40,14 +40,26 @@ const SCHOOL_COLOR: Record<string, string> = {
 
 interface PropView {
   img: Phaser.GameObjects.Image;
+  cell: { x: number; y: number };
+  frame: string;
   depth: number;
   rect: { x: number; y: number; w: number; h: number };
 }
 
 export interface RenderSnapshot {
-  entities: { id: number; spriteId: string; anim: string; dir: string; depth: number }[];
+  entities: {
+    id: number;
+    spriteId: string;
+    anim: string;
+    dir: string;
+    depth: number;
+    /** 当前动画还在播（不循环的动画播完后为 false）。 */
+    playing: boolean;
+  }[];
   liveParticles: number;
   missingFrames: string[];
+  /** 当前因遮挡淡出（alpha < 1）的墙和道具。 */
+  fadedProps: { cell: { x: number; y: number }; frame: string; alpha: number }[];
 }
 
 export class WorldScene extends Phaser.Scene {
@@ -78,6 +90,8 @@ export class WorldScene extends Phaser.Scene {
   /** 技能 id -> 新解锁高亮到这个时刻（ms）。 */
   private newSkillGlow: Record<string, number> = {};
   private lastHud: HudModel | null = null;
+  /** 只在冒烟测试构建里会被打开：规则层不随真实时间推进，由测试调用 stepTicks 推进。 */
+  private manualClock = false;
   private cleanup: (() => void)[] = [];
 
   constructor() {
@@ -169,6 +183,15 @@ export class WorldScene extends Phaser.Scene {
         getRejects: () => [...this.rejectLog],
         renderSnapshot: (): RenderSnapshot => this.renderSnapshot(),
         fps: (): number => this.game.loop.actualFps,
+        /** 打开或关闭手动时钟，返回之前的设置。 */
+        setManualClock: (on: boolean): boolean => {
+          const was = this.manualClock;
+          this.manualClock = on;
+          return was;
+        },
+        stepTicks: (n: number): void => this.stepTicksForSmoke(n),
+        /** 已从键盘收集、还没被逻辑步消费的指令。 */
+        pendingCommands: (): Command[] => JSON.parse(JSON.stringify(this.pending)) as Command[],
       };
       (window as unknown as Record<string, unknown>)["__yuananTest"] = {
         renderSnapshot: (): RenderSnapshot => this.renderSnapshot(),
@@ -176,24 +199,42 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  override update(time: number, delta: number): void {
+  override update(time: number): void {
     // 数字键对应技能栏上的技能（只有已解锁的），与界面上看到的顺序一致
     const slotSkills = this.lastHud?.slots.map((s) => s.skillId) ?? [];
     const skillCommands = this.input_.collect(slotSkills, this.state.player.cast !== null);
     this.pending.push(...skillCommands);
 
-    const ticks = this.loop.advance(delta);
-    for (let i = 0; i < ticks; i++) {
-      this.snapshotPositions();
-      const events = step(this.state, this.pending, this.content);
-      this.pending = [];
-      this.handleEvents(events, time);
-      this.scheduler?.handleEvents(events);
-    }
+    // 规则层按真实时间推进（程序设计 §3.1），用未平滑的帧间隔 rawDelta，上限由 GameLoop 管：
+    // Phaser 平滑后的 delta 在启动和切回标签页后的 120 帧内被压到 16.7 ms，单帧超过 200 ms 时
+    // 也会换成历史值。帧率低（CI 约 7 fps）时规则层会变成慢动作，开局十几秒只走几个逻辑步。
+    // 手动时钟（只在冒烟测试构建里会打开）：渲染帧照常收集输入、画画面，但不推进规则层
+    const ticks = this.manualClock ? 0 : this.loop.advance(this.game.loop.rawDelta);
+    for (let i = 0; i < ticks; i++) this.runTick(time);
     void this.scheduler?.flush();
 
     this.vfx.update(time);
-    this.syncViews(this.loop.alpha, time);
+    this.syncViews(this.manualClock ? 1 : this.loop.alpha, time);
+  }
+
+  /** 推进规则层一个逻辑步，消费本步之前收集到的指令。 */
+  private runTick(time: number): void {
+    this.snapshotPositions();
+    const events = step(this.state, this.pending, this.content);
+    this.pending = [];
+    this.handleEvents(events, time);
+    this.scheduler?.handleEvents(events);
+  }
+
+  /**
+   * 冒烟测试用：同步推进 n 个逻辑步，再按最新状态刷新画面和界面数据。
+   * CI 上帧率很低（约 7 fps），按真实时间推进时两次读取之间会走过好几个逻辑步；
+   * 手动推进让测试能逐步检查规则层状态，结果和帧率无关。
+   */
+  private stepTicksForSmoke(n: number): void {
+    const time = this.time.now;
+    for (let i = 0; i < n; i++) this.runTick(time);
+    this.syncViews(1, time);
   }
 
   shutdown(): void {
@@ -231,7 +272,13 @@ export class WorldScene extends Phaser.Scene {
       const depth = depthKey("prop", prop.cell, i);
       img.setDepth(depth);
       const b = img.getBounds();
-      this.props.push({ img, depth, rect: { x: b.x, y: b.y, w: b.width, h: b.height } });
+      this.props.push({
+        img,
+        cell: prop.cell,
+        frame: prop.frame,
+        depth,
+        rect: { x: b.x, y: b.y, w: b.width, h: b.height },
+      });
     });
   }
 
@@ -525,9 +572,13 @@ export class WorldScene extends Phaser.Scene {
         anim: v.anim,
         dir: v.dir,
         depth: v.depth,
+        playing: v.sprite.anims.isPlaying,
       })),
       liveParticles: this.vfx.liveParticles(),
       missingFrames: [...this.missingFrames],
+      fadedProps: this.props
+        .filter((p) => p.img.alpha < 1)
+        .map((p) => ({ cell: p.cell, frame: p.frame, alpha: p.img.alpha })),
     };
   }
 }

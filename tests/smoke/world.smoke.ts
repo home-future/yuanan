@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { continueCharacter, createCharacter } from "./startPage";
+import { press, setManualClock, stepTicks, stepUntil, waitForMoveCommand } from "./simClock";
+import { continueCharacter, createCharacter, walkOutOfTown } from "./startPage";
 
 interface SmokeState {
   tick: number;
@@ -17,14 +18,6 @@ interface SmokeState {
 interface SmokeHud {
   hud: { cast: { name: string } | null; gcdFraction: number } | null;
   prompt: string | null;
-}
-
-async function getHud(page: Page): Promise<SmokeHud> {
-  return page.evaluate(() => {
-    const hooks = (window as unknown as Record<string, { getHud(): unknown }>)["__yuananSmoke"];
-    if (!hooks) throw new Error("缺少冒烟测试开关 __yuananSmoke");
-    return hooks.getHud();
-  }) as Promise<SmokeHud>;
 }
 
 /** 等页面挂上测试开关，并等规则层开始推进（首次打开和刷新后都用）。 */
@@ -43,40 +36,41 @@ async function openWorld(page: Page): Promise<void> {
   await waitForWorld(page);
 }
 
-/** 按一下键。按住一小会儿，保证 Phaser 在某一帧里看到按下（JustDown）。 */
-async function tap(page: Page, key: string): Promise<void> {
-  await page.keyboard.down(key);
-  await page.waitForTimeout(80);
-  await page.keyboard.up(key);
-}
-
-/** 用 Tab 选中怪，再轮流按 1–3 号技能，直到怪死（经验或等级变化）。顺带记录是否看到过公共冷却和施法条。 */
+/**
+ * 走出镇门（出生点在安全区里，打不到怪），用 Tab 选中怪，再轮流按 3、2、1 号技能，直到怪死（经验或等级变化）。
+ * 顺带记录是否看到过公共冷却和施法条。
+ * 用手动时钟逐个逻辑步推进（simClock.ts）：每按一个技能键先推进一步，在同一时刻读界面数据，
+ * CI 帧率低时也不会错过 1 秒的公共冷却；打死后恢复按真实时间推进（脱战、存档要靠时间流逝）。
+ */
 async function killMonster(page: Page): Promise<{ sawGcd: boolean; sawCast: boolean }> {
   await page.locator("canvas").click(); // 让画布获得焦点
-  const before = await getState(page);
-  await tap(page, "Tab");
-  await expect
-    .poll(async () => (await getState(page)).player.targetId, { timeout: 5_000 })
-    .toBe(before.monsters[0]?.id);
+  await setManualClock(page, true);
+  try {
+    await walkOutOfTown(page);
+    const before = await getState(page);
+    await press(page, "Tab", { type: "cycleTarget" });
+    expect((await stepTicks(page, 1)).state.player.targetId).toBe(before.monsters[0]?.id);
 
-  let sawGcd = false;
-  let sawCast = false;
-  const keys = ["3", "2", "1"];
-  const deadline = Date.now() + 40_000;
-  for (let i = 0; Date.now() < deadline; i++) {
-    const now = await getState(page);
-    if (now.player.level !== before.player.level || now.player.xp !== before.player.xp) {
-      return { sawGcd, sawCast };
-    }
-    await tap(page, keys[i % keys.length] ?? "1");
-    for (let j = 0; j < 4; j++) {
-      const hud = await getHud(page);
+    let sawGcd = false;
+    let sawCast = false;
+    const keys = ["3", "2", "1"];
+    for (let i = 0; i < 60; i++) {
+      await press(page, keys[i % keys.length] ?? "1", { type: "useSkill" });
+      const first = await stepTicks<SmokeState>(page, 1);
+      const hud = first.hud as SmokeHud;
       if (hud.hud && hud.hud.gcdFraction > 0) sawGcd = true;
       if (hud.hud?.cast) sawCast = true;
-      await page.waitForTimeout(60);
+      const p = first.state.player;
+      if (p.level !== before.player.level || p.xp !== before.player.xp) return { sawGcd, sawCast };
+      // 推进到施法结束、公共冷却结束，再看经验有没有变化
+      const done = await stepUntil<SmokeState>(page, { kind: "idle", targetId: null }, 200);
+      const q = done.state.player;
+      if (q.level !== before.player.level || q.xp !== before.player.xp) return { sawGcd, sawCast };
     }
+    throw new Error("按了 60 次技能键也没有打死怪");
+  } finally {
+    await setManualClock(page, false);
   }
-  throw new Error("40 秒内没有打死怪");
 }
 
 async function getState(page: Page): Promise<SmokeState> {
@@ -112,7 +106,9 @@ test("页面加载无控制台错误，且显示地图、角色和怪物", async
     .toBeGreaterThan(0);
 
   const state = await getState(page);
-  expect(state.monsters.map((m) => m.defId)).toEqual(["tide-crawler"]);
+  // 灯塔湾有多个刷新点（M1-07），目前都是潮裔爬行者
+  expect(state.monsters.length).toBeGreaterThan(1);
+  expect(new Set(state.monsters.map((m) => m.defId))).toEqual(new Set(["tide-crawler"]));
 
   // 给浏览器一点时间发出 favicon 等自动请求
   await page.waitForTimeout(500);
@@ -128,13 +124,17 @@ test("键盘可以移动角色，松开后停下", async ({ page }) => {
     .poll(async () => (await getState(page)).tick, { timeout: 10_000 })
     .toBeGreaterThan(0);
 
+  // 手动时钟（simClock.ts）：按住 D 推进 12 个逻辑步，结果和帧率无关
+  await setManualClock(page, true);
   await page.locator("canvas").click(); // 让画布获得焦点
   const before = await getState(page);
 
   await page.keyboard.down("d");
-  await page.waitForTimeout(600);
+  await waitForMoveCommand(page, ["d"]);
+  await stepTicks(page, 12);
   await page.keyboard.up("d");
-  await page.waitForTimeout(200);
+  await waitForMoveCommand(page, []);
+  await stepTicks(page, 1);
 
   // 等距画面：D 是屏幕右，对应规则层 (1, −1)/√2（程序设计 §6.5）
   const after = await getState(page);
@@ -142,14 +142,15 @@ test("键盘可以移动角色，松开后停下", async ({ page }) => {
   expect(after.player.pos.y).toBeLessThan(before.player.pos.y - 0.3);
 
   // 松开按键后停下
-  await page.waitForTimeout(300);
-  const stopped = await getState(page);
+  const stopped = (await stepTicks<SmokeState>(page, 10)).state;
   expect(stopped.player.pos.x).toBeCloseTo(after.player.pos.x, 5);
+  expect(stopped.player.pos.y).toBeCloseTo(after.player.pos.y, 5);
 
   expect(problems).toEqual([]);
 });
 
 test("选中怪并用技能打死它，期间出现公共冷却和施法条", async ({ page }) => {
+  test.setTimeout(90_000); // 击杀最多等 40 秒，CI 约 7 fps
   const problems = watchProblems(page);
   await openWorld(page);
   const before = await getState(page);
@@ -166,6 +167,7 @@ test("选中怪并用技能打死它，期间出现公共冷却和施法条", as
 });
 
 test("打怪得到的等级和经验在刷新页面后仍在", async ({ page }) => {
+  test.setTimeout(90_000); // 击杀最多等 40 秒，CI 约 7 fps
   const problems = watchProblems(page);
   await openWorld(page);
   await killMonster(page);
