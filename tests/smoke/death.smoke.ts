@@ -150,6 +150,7 @@ test("死亡：有提示、不能执行指令、在安全区满血复活；倒�
     name: "潮生",
     level: 5,
     xp: 100,
+    equipment: {},
   });
   expect(problems).toEqual([]);
 });

@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 2,
+  "savedAt": "2026-12-06T10:00:00.000Z",
+  "character": {
+    "classId": "mist-mage",
+    "name": "旅人",
+    "level": 3,
+    "xp": 20,
+    "equipment": {
+      "weapon": { "defId": "reef-blade", "quality": "fine" },
+      "chest": { "defId": "kelp-vest", "quality": "common" }
+    }
+  },
+  "inventory": {
+    "gold": 35,
+    "slots": [
+      { "defId": "shell-helm", "quality": "rare" },
+      null,
+      { "defId": "sea-kelp", "quality": "common" },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "quests": {
+    "active": [{ "questId": "gate-crawlers", "progress": { "objectiveIndex": 0, "count": 1 } }],
+    "completed": ["harbor-message"]
+  },
+  "world": {
+    "mapId": "lighthouse-bay",
+    "pos": { "x": 17.5, "y": 16.5 },
+    "flags": ["boss.rust-anchor.defeated"],
+    "rngState": 123456789
+  }
+}

@@ -117,6 +117,7 @@ export function pickUp(
   player.inventory[slot] = item;
   state.groundObjects.splice(index, 1);
   events.push({ type: "loot", item, inventoryIndex: slot });
+  events.push({ type: "saveRequested", reason: "loot" }); // 拾取后自动存档（ADR 0003、M1-23）
   return null;
 }
 
@@ -232,5 +233,6 @@ export function gather(
   player.inventory[slot] = item;
   point.readyAt = state.tick + content.balance.gatherRespawnTicks;
   events.push({ type: "gathered", objectId: point.id, item, inventoryIndex: slot });
+  events.push({ type: "saveRequested", reason: "loot" }); // 采集和拾取一样进背包，同样存档
   return null;
 }

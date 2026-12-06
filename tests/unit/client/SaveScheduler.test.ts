@@ -17,7 +17,7 @@ function setup() {
     new LocalStorageSaveStore(storage),
     () => state,
     (e) => errors.push(e),
-    NOW,
+    { now: NOW },
   );
   return { state, storage, errors, scheduler };
 }
@@ -35,7 +35,13 @@ describe("SaveScheduler", () => {
     scheduler.handleEvents(requested);
     await scheduler.flush();
     const saved = JSON.parse(storage.data.get(SAVE_KEY)!) as SaveFile;
-    expect(saved.character).toEqual({ classId: "caster", name: "测试", level: 3, xp: 20 });
+    expect(saved.character).toEqual({
+      classId: "caster",
+      name: "测试",
+      level: 3,
+      xp: 20,
+      equipment: {},
+    });
     expect(saved.savedAt).toBe("2026-12-05T12:00:00.000Z");
     expect(scheduler.pending).toBe(false);
   });

@@ -1,5 +1,5 @@
 export { SaveError, type SaveErrorKind } from "./errors";
-export { fromSaveFile, toSaveFile } from "./codec";
+export { fromSaveFile, toSaveFile, type LoadParams } from "./codec";
 export { applyMigrations, migrate } from "./migrate";
 export type { Migration } from "./migrations";
 export {

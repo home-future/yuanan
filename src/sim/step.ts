@@ -1,4 +1,4 @@
-import { bossDefeatedFlag, type ContentDb } from "../content";
+import { bossDefeatedFlag, inSafeZone, type ContentDb } from "../content";
 import { PLAYER_ID } from "./constants";
 import { playerStats } from "./stats";
 import { createRng } from "./rng";
@@ -125,10 +125,23 @@ export function canSave(state: GameState): boolean {
   return !state.monsters.some((m) => !m.dead && (m.ai === "chase" || m.ai === "fight"));
 }
 
+/** 玩家这个 tick 从安全区外走进安全区：请求存档（ADR 0003 的"进入安全区"，M1-23）。 */
+function enteredSafeZone(
+  state: GameState,
+  content: ContentDb,
+  wasSafe: boolean,
+  events: SimEvent[],
+): void {
+  if (wasSafe || state.player.dead) return;
+  if (inSafeZone(content.getMap(state.mapId), state.player.pos)) {
+    events.push({ type: "saveRequested", reason: "safeZone" });
+  }
+}
+
 /**
  * 主循环入口：每次推进一个 tick（50 ms）。就地修改 state 并返回事件（程序设计 §2.4、§3.3）。
  * 时间推进由调用方控制，接口里没有 dt，也不读系统时钟。
- * 顺序固定（§3.2）：指令、移动、陷阱触发、施法、AI、状态、资源、死亡（经验、掉落）、任务进度、对话、刷新。
+ * 顺序固定（§3.2）：指令、移动（走进安全区时请求存档）、陷阱触发、施法、AI、状态、资源、死亡（经验、掉落）、任务进度、对话、刷新。
  * 陷阱触发紧跟移动：怪物这个 tick 走进触发范围，这个 tick 就生效。
  * 任务进度紧跟死亡：读本 tick 的击杀、拾取、采集、对话选项事件（M1-15、M1-16），然后处理护送对象的到达、死亡与生成。
  * 对话检查放在死亡之后：玩家这个 tick 走远或倒下，这个 tick 就结束对话。
@@ -141,7 +154,9 @@ export function step(
   const events: SimEvent[] = [];
 
   commandsSystem(state, content, commands, events); // 1. 指令
+  const wasSafe = inSafeZone(content.getMap(state.mapId), state.player.pos);
   const moved = moveSystem(state, content); // 2. 移动与碰撞
+  enteredSafeZone(state, content, wasSafe, events); // 2a. 走进安全区时请求存档
   trapSystem(state, content, events); // 2b. 陷阱触发
   castingSystem(state, content, moved, events); // 3. 施法
   aiSystem(state, content, events); // 4. 怪物 AI

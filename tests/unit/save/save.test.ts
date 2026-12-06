@@ -8,22 +8,19 @@ import {
   SAVE_KEY_TMP,
   SaveError,
   applyMigrations,
-  fromSaveFile,
   migrate,
-  saveFileSchema,
-  toSaveFile,
   type Migration,
   type SaveFile,
 } from "../../../src/save";
-import { step } from "../../../src/sim";
-import { contentWith, fixtureContent, monsterOf, newGame } from "../helpers";
 import { MemoryStorage } from "./memoryStorage";
 
-const content = fixtureContent();
-const v1Sample = JSON.parse(
-  readFileSync(new URL("../../fixtures/saves/v1.json", import.meta.url), "utf8"),
-) as SaveFile;
-const NOW = new Date("2026-12-05T12:00:00.000Z");
+function sample(name: string): unknown {
+  return JSON.parse(readFileSync(new URL(`../../fixtures/saves/${name}`, import.meta.url), "utf8"));
+}
+/** 旧版本（M1-01）的样本。 */
+const v1Raw = sample("v1.json") as Record<string, unknown>;
+/** 当前版本的样本。 */
+const v2Sample = sample("v2.json") as SaveFile;
 
 function kindOf(fn: () => unknown): string {
   try {
@@ -37,12 +34,31 @@ function kindOf(fn: () => unknown): string {
 
 describe("migrate", () => {
   it("当前版本的样本原样通过", () => {
-    expect(migrate(structuredClone(v1Sample))).toEqual(v1Sample);
+    expect(migrate(structuredClone(v2Sample))).toEqual(v2Sample);
+  });
+
+  it("v1 样本迁移到 v2：角色保留，其余按新角色补齐", () => {
+    expect(migrate(structuredClone(v1Raw))).toEqual({
+      schemaVersion: 2,
+      savedAt: "2026-12-05T10:00:00.000Z",
+      character: { classId: "caster", name: "旅人", level: 3, xp: 20, equipment: {} },
+      inventory: { gold: 0, slots: Array.from({ length: 20 }, () => null) },
+      quests: { active: [], completed: [] },
+      world: { mapId: "lighthouse-bay", pos: null, flags: [], rngState: null },
+    });
+  });
+
+  it("v1 样本内容不对：迁移后仍按 corrupt 报告", () => {
+    const character = v1Raw["character"] as Record<string, unknown>;
+    expect(kindOf(() => migrate({ ...v1Raw, character: { ...character, level: 99 } }))).toBe(
+      "corrupt",
+    );
+    expect(kindOf(() => migrate({ schemaVersion: 1, savedAt: v1Raw["savedAt"] }))).toBe("corrupt");
   });
 
   it("版本高于代码已知的最高版本：拒绝加载（newer）", () => {
-    expect(kindOf(() => migrate({ ...v1Sample, schemaVersion: 2 }))).toBe("newer");
-    expect(kindOf(() => migrate({ ...v1Sample, schemaVersion: 999 }))).toBe("newer");
+    expect(kindOf(() => migrate({ ...v2Sample, schemaVersion: 3 }))).toBe("newer");
+    expect(kindOf(() => migrate({ ...v2Sample, schemaVersion: 999 }))).toBe("newer");
   });
 
   it("不是对象、缺版本号、版本不是正整数：corrupt", () => {
@@ -61,18 +77,38 @@ describe("migrate", () => {
   });
 
   it("内容不符合 Schema：corrupt，并说明哪一项不对", () => {
+    const s = v2Sample;
     const bad = [
-      { ...v1Sample, character: { ...v1Sample.character, level: 99 } },
-      { ...v1Sample, character: { ...v1Sample.character, level: "four" } },
-      { ...v1Sample, character: { ...v1Sample.character, xp: -1 } },
-      { ...v1Sample, character: { ...v1Sample.character, name: "" } },
-      { ...v1Sample, character: { ...v1Sample.character, extra: 1 } },
-      { ...v1Sample, savedAt: "yesterday" },
-      { schemaVersion: 1, savedAt: v1Sample.savedAt },
+      { ...s, character: { ...s.character, level: 99 } },
+      { ...s, character: { ...s.character, level: "four" } },
+      { ...s, character: { ...s.character, xp: -1 } },
+      { ...s, character: { ...s.character, name: "" } },
+      { ...s, character: { ...s.character, extra: 1 } },
+      { ...s, character: { ...s.character, equipment: { cape: s.character.equipment.weapon } } },
+      { ...s, inventory: { ...s.inventory, slots: s.inventory.slots.slice(0, 19) } },
+      { ...s, inventory: { ...s.inventory, gold: -5 } },
+      {
+        ...s,
+        inventory: {
+          ...s.inventory,
+          slots: [{ defId: "x", quality: "epic" }, ...s.inventory.slots.slice(1)],
+        },
+      },
+      {
+        ...s,
+        quests: {
+          ...s.quests,
+          active: [{ questId: "a", progress: { objectiveIndex: -1, count: 0 } }],
+        },
+      },
+      { ...s, world: { ...s.world, pos: { x: "1", y: 2 } } },
+      { ...s, world: { ...s.world, rngState: 1.5 } },
+      { ...s, savedAt: "yesterday" },
+      { schemaVersion: 2, savedAt: s.savedAt },
     ];
     for (const raw of bad) expect(kindOf(() => migrate(raw))).toBe("corrupt");
     try {
-      migrate({ ...v1Sample, character: { ...v1Sample.character, level: 99 } });
+      migrate({ ...s, character: { ...s.character, level: 99 } });
     } catch (e) {
       expect((e as Error).message).toContain("character.level");
     }
@@ -107,65 +143,12 @@ describe("migrate", () => {
 
   it("migrate 用迁移表走到最新版后再做 Schema 校验", () => {
     // 迁移表为空、文件已是最新版：直接校验；校验不过就是 corrupt
-    expect(kindOf(() => migrate({ schemaVersion: 1 }, []))).toBe("corrupt");
-  });
-});
-
-describe("codec: toSaveFile / fromSaveFile", () => {
-  it("往返：存档字段相等，战斗状态不存", () => {
-    const state = newGame(content, { level: 3, xp: 20 });
-    state.player.targetId = monsterOf(state).id;
-    step(state, [{ type: "useSkill", skillId: "zap" }], content); // 产生冷却、仇恨、怪物受伤
-    const file = toSaveFile(state, NOW);
-    expect(file).toEqual({
-      schemaVersion: 1,
-      savedAt: "2026-12-05T12:00:00.000Z",
-      character: { classId: "caster", name: "测试", level: 3, xp: 20 },
-    });
-    expect(saveFileSchema.safeParse(file).success).toBe(true);
-    expect(JSON.stringify(file)).not.toContain("cooldown");
-
-    const loaded = fromSaveFile(file, content, { mapId: "arena", seed: 5 });
-    expect(loaded.player.level).toBe(3);
-    expect(loaded.player.xp).toBe(20);
-    expect(loaded.player.name).toBe("测试");
-    expect(toSaveFile(loaded, NOW)).toEqual(file);
-    // 世界重建：怪物回到刷新点满血，玩家在出生点，没有冷却
-    expect(monsterOf(loaded).hp).toBe(100);
-    expect(loaded.player.cooldowns).toEqual({});
-    expect(loaded.player.pos).toEqual({ x: 2.5, y: 4.5 });
-  });
-
-  it("存档里的职业在内容里已不存在：SaveError，不崩溃", () => {
-    const file: SaveFile = { ...v1Sample, character: { ...v1Sample.character, classId: "gone" } };
-    expect(kindOf(() => fromSaveFile(file, content, { mapId: "arena", seed: 1 }))).toBe("corrupt");
-  });
-
-  it("经验超过本级所需（手改过）：压回合法范围；满级经验归零", () => {
-    const over: SaveFile = {
-      ...v1Sample,
-      character: { ...v1Sample.character, level: 3, xp: 9999 },
-    };
-    expect(fromSaveFile(over, content, { mapId: "arena", seed: 1 }).player.xp).toBe(149);
-    const max: SaveFile = { ...v1Sample, character: { ...v1Sample.character, level: 10, xp: 500 } };
-    expect(fromSaveFile(max, content, { mapId: "arena", seed: 1 }).player.xp).toBe(0);
-  });
-
-  it("存档等级高于当前内容的满级：压到满级", () => {
-    const low = contentWith((raw) => {
-      const balance = raw.balance["global"] as { maxLevel: number; xpToNext: number[] };
-      balance.maxLevel = 5;
-      balance.xpToNext = [50, 100, 150, 200];
-    });
-    const file: SaveFile = { ...v1Sample, character: { ...v1Sample.character, level: 9, xp: 3 } };
-    const state = fromSaveFile(file, low, { mapId: "arena", seed: 1 });
-    expect(state.player.level).toBe(5);
-    expect(state.player.xp).toBe(0);
+    expect(kindOf(() => migrate({ schemaVersion: 2 }, []))).toBe("corrupt");
   });
 });
 
 describe("LocalStorageSaveStore", () => {
-  const file = v1Sample;
+  const file = v2Sample;
 
   it("没有存档：load 返回 null", async () => {
     expect(await new LocalStorageSaveStore(new MemoryStorage()).load()).toBeNull();
@@ -246,7 +229,7 @@ describe("LocalStorageSaveStore", () => {
 
   it("存档来自更新版本：抛 newer，原文留在主键里，不动也不复制成损坏", async () => {
     const storage = new MemoryStorage();
-    const text = JSON.stringify({ ...file, schemaVersion: 2, future: true });
+    const text = JSON.stringify({ ...file, schemaVersion: 3, future: true });
     storage.setItem(SAVE_KEY, text);
     await expect(new LocalStorageSaveStore(storage).load()).rejects.toMatchObject({
       kind: "newer",

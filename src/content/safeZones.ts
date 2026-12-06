@@ -14,6 +14,11 @@ function inRect(p: Point, r: Rect): boolean {
   return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 }
 
+/** p 是否在地图的某个安全区里（M1-23：进入安全区时自动存档，读档时留在原地）。 */
+export function inSafeZone(map: MapData, p: Point): boolean {
+  return map.safeZones.some((zone) => inRect(p, zone));
+}
+
 /**
  * 安全区里的复活点（M1-22）：出生点在这个安全区里就用出生点；
  * 否则取区内离区域中心最近的可走格中心（距离相同先比 y 再比 x）。区内没有可走格时返回 null。
