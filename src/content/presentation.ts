@@ -133,6 +133,11 @@ export function validatePresentation(raw: RawPresentation, content: ContentDb): 
   for (const monster of Object.values(content.monsters)) {
     refer(`monsters/${monster.id}.json`, monster.spriteId, COMBATANT_ANIMS);
   }
+  // NPC -> 精灵；至少 idle、walk（护送任务里 NPC 要走路）。和职业、怪物共用的精灵仍要五种。
+  for (const npc of Object.values(content.npcs)) {
+    if (required.has(npc.spriteId)) continue;
+    refer(`npcs/${npc.id}.json`, npc.spriteId, NPC_ANIMS);
+  }
 
   for (const sprite of Object.values(sprites)) {
     const where = `sprites/${sprite.id}.json`;

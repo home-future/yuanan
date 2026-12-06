@@ -8,6 +8,7 @@ import { commandsSystem } from "./systems/commands";
 import { deathSystem } from "./systems/deaths";
 import { emptyInventory } from "./systems/loot";
 import { moveSystem } from "./systems/movement";
+import { dialogueSystem, spawnNpcs } from "./systems/npcs";
 import { resourceSystem } from "./systems/resources";
 import { spawnSystem } from "./systems/spawn";
 import { statusSystem } from "./systems/status";
@@ -67,6 +68,10 @@ export function createNewGame(content: ContentDb, params: NewGameParams): GameSt
     };
   });
 
+  // NPC 的 EntityId 跟在怪物之后（M1-14），怪物的 id 和以前一样从 2 开始
+  const npcs = spawnNpcs(content, map.id, nextEntityId);
+  nextEntityId += npcs.length;
+
   return {
     tick: 0,
     rng: createRng(params.seed),
@@ -101,6 +106,7 @@ export function createNewGame(content: ContentDb, params: NewGameParams): GameSt
       moveDir: null,
     },
     monsters,
+    npcs,
     groundObjects: [],
     world: { flags },
   };
@@ -115,8 +121,9 @@ export function canSave(state: GameState): boolean {
 /**
  * 主循环入口：每次推进一个 tick（50 ms）。就地修改 state 并返回事件（程序设计 §2.4、§3.3）。
  * 时间推进由调用方控制，接口里没有 dt，也不读系统时钟。
- * 顺序固定（§3.2）：指令、移动、陷阱触发、施法、AI、状态、资源、死亡（经验、掉落）、刷新。
+ * 顺序固定（§3.2）：指令、移动、陷阱触发、施法、AI、状态、资源、死亡（经验、掉落）、对话、刷新。
  * 陷阱触发紧跟移动：怪物这个 tick 走进触发范围，这个 tick 就生效。
+ * 对话检查放在死亡之后：玩家这个 tick 走远或倒下，这个 tick 就结束对话。
  */
 export function step(
   state: GameState,
@@ -133,6 +140,7 @@ export function step(
   statusSystem(state, content, events); // 5. 状态
   resourceSystem(state, content); // 6. 资源
   deathSystem(state, content, events); // 7. 死亡、经验、掉落
+  dialogueSystem(state, content, events); // 7b. 走远或倒下时结束对话
   spawnSystem(state, content); // 8. 重生
 
   state.tick += 1;

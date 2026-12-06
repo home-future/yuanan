@@ -6,7 +6,8 @@ type KeyList = Phaser.Input.Keyboard.Key[];
 
 /**
  * 键盘到 Command 的映射：移动（WASD 按屏幕方向，经 screenDirToSim 换成规则层方向）、
- * 技能栏 1–6 号键、Tab 切换目标、Esc 取消施法、F 拾取（拾取哪一个由场景决定，见 interactPressed）。
+ * 技能栏 1–6 号键、Tab 切换目标、Esc 关对话窗口 / 取消施法 / 取消目标、
+ * F 交互（拾取或对话，对象由场景决定，见 interactPressed）。
  */
 export class InputController {
   private readonly move: { up: KeyList; down: KeyList; left: KeyList; right: KeyList };
@@ -34,8 +35,11 @@ export class InputController {
     kb.addCapture([K.TAB, K.UP, K.DOWN, K.LEFT, K.RIGHT]); // 不让浏览器抢走这些键
   }
 
-  /** 每个渲染帧调用一次。skillIds 是技能栏按顺序对应的技能；playerCasting 决定 Esc 的含义。 */
-  collect(skillIds: readonly string[], playerCasting: boolean): Command[] {
+  /**
+   * 每个渲染帧调用一次。skillIds 是技能栏按顺序对应的技能；panelOpen（对话窗口或出售入口开着）
+   * 和 playerCasting 决定 Esc 的含义：先关窗口，其次取消施法，最后取消目标。
+   */
+  collect(skillIds: readonly string[], playerCasting: boolean, panelOpen = false): Command[] {
     const commands: Command[] = [];
 
     const down = (list: KeyList): boolean => list.some((k) => k.isDown);
@@ -56,7 +60,11 @@ export class InputController {
     if (Phaser.Input.Keyboard.JustDown(this.tab)) commands.push({ type: "cycleTarget" });
     if (Phaser.Input.Keyboard.JustDown(this.esc)) {
       commands.push(
-        playerCasting ? { type: "cancelCast" } : { type: "selectTarget", targetId: null },
+        panelOpen
+          ? { type: "closeDialogue" }
+          : playerCasting
+            ? { type: "cancelCast" }
+            : { type: "selectTarget", targetId: null },
       );
     }
     return commands;

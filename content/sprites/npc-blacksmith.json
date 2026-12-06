@@ -1,0 +1,31 @@
+{
+  "id": "npc-blacksmith",
+  "atlas": "npc-blacksmith",
+  "mirrored": true,
+  "anchor": {
+    "x": 0.5,
+    "y": 0.875
+  },
+  "scale": 1,
+  "shadow": {
+    "rx": 18,
+    "ry": 8
+  },
+  "hitArea": {
+    "w": 42,
+    "h": 76
+  },
+  "anims": {
+    "idle": {
+      "frames": 4,
+      "frameRate": 5,
+      "loop": true
+    },
+    "walk": {
+      "frames": 6,
+      "frameRate": 10,
+      "loop": true
+    }
+  },
+  "portraitFrame": "npc-blacksmith/portrait"
+}

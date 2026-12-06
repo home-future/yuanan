@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import type { ContentDb, PresentationDb, RenderMapData } from "../../content";
 import { fromSaveFile, type SaveStore } from "../../save";
 import {
+  distance,
   getMonster,
   step,
   type Command,
@@ -28,6 +29,8 @@ import {
   pickedText,
   soldText,
 } from "../ui/loot";
+import { dialogueModel, nearestNpc, npcLabel, shopModel } from "../ui/dialogue";
+import { NpcPanel } from "../ui/dialogueWindow";
 import type { UiFrame } from "../ui/UiScene";
 import { EntityView, registerSpriteAnims } from "../view/EntityView";
 import { Vfx } from "../view/Vfx";
@@ -104,6 +107,10 @@ export class WorldScene extends Phaser.Scene {
   /** 只在冒烟测试构建里会被打开：规则层不随真实时间推进，由测试调用 stepTicks 推进。 */
   private manualClock = false;
   private cleanup: (() => void)[] = [];
+  /** 对话窗口与出售入口（M1-14）。 */
+  private npcPanel: NpcPanel | null = null;
+  /** 最近一次 shopOpened 的商人；玩家关掉出售入口或走远后为 null。 */
+  private shopNpcId: number | null = null;
 
   constructor() {
     super("World");
@@ -141,6 +148,14 @@ export class WorldScene extends Phaser.Scene {
     this.overlay = this.add.graphics().setDepth(9500);
     this.vfx = new Vfx(this, this.view);
     this.input_ = new InputController(this, ACTION_BAR_SLOTS);
+    this.npcPanel = new NpcPanel(this.content, {
+      onChoice: (npcId, choiceId) => this.pending.push({ type: "dialogueChoice", npcId, choiceId }),
+      onCloseDialogue: () => this.pending.push({ type: "closeDialogue" }),
+      onCloseShop: () => {
+        this.shopNpcId = null;
+      },
+    });
+    this.cleanup.push(() => this.npcPanel?.destroy());
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => this.onPointerDown(pointer));
     this.snapshotPositions();
     this.syncViews(1, 0);
@@ -188,6 +203,8 @@ export class WorldScene extends Phaser.Scene {
           prompt: this.currentPrompt(),
           levelUp: this.levelUp && this.levelUp.untilMs > this.time.now ? this.levelUp : null,
           bag: bagSummary(this.content, this.state),
+          dialogue: dialogueModel(this.content, this.state),
+          shop: shopModel(this.content, this.state, this.shopNpcId),
           flashing: Object.keys(this.rejectFlash).filter(
             (id) => (this.rejectFlash[id] ?? 0) > this.time.now,
           ),
@@ -220,12 +237,22 @@ export class WorldScene extends Phaser.Scene {
   override update(time: number): void {
     // 数字键对应技能栏上的技能（只有已解锁的），与界面上看到的顺序一致
     const slotSkills = this.lastHud?.slots.map((s) => s.skillId) ?? [];
-    const skillCommands = this.input_.collect(slotSkills, this.state.player.cast !== null);
+    const panelOpen = dialogueModel(this.content, this.state) !== null || this.shopNpcId !== null;
+    const skillCommands = this.input_.collect(
+      slotSkills,
+      this.state.player.cast !== null,
+      panelOpen,
+    );
+    // Esc 在对话窗口或出售入口打开时先关掉它们
+    if (skillCommands.some((c) => c.type === "closeDialogue")) this.shopNpcId = null;
     this.pending.push(...skillCommands);
-    // F：拾取最近的掉落物；太远或背包已满由规则层拒绝并提示
+    // F：和最近的掉落物或 NPC 交互（拾取 / 对话）；太远或背包已满由规则层拒绝并提示
     if (this.input_.interactPressed()) {
       const loot = nearestLoot(this.state);
-      if (loot) this.pending.push({ type: "interact", targetId: loot.id });
+      const npc = nearestNpc(this.state);
+      const lootDist = loot ? distance(this.state.player.pos, loot.pos) : Infinity;
+      if (npc && npc.dist < lootDist) this.pending.push({ type: "interact", targetId: npc.npc.id });
+      else if (loot) this.pending.push({ type: "interact", targetId: loot.id });
     }
 
     // 规则层按真实时间推进（程序设计 §3.1），用未平滑的帧间隔 rawDelta，上限由 GameLoop 管：
@@ -235,6 +262,7 @@ export class WorldScene extends Phaser.Scene {
     const ticks = this.manualClock ? 0 : this.loop.advance(this.game.loop.rawDelta);
     for (let i = 0; i < ticks; i++) this.runTick(time);
     void this.scheduler?.flush();
+    this.syncNpcPanel();
 
     this.vfx.update(time);
     this.syncViews(this.manualClock ? 1 : this.loop.alpha, time);
@@ -257,11 +285,21 @@ export class WorldScene extends Phaser.Scene {
   private stepTicksForSmoke(n: number): void {
     const time = this.time.now;
     for (let i = 0; i < n; i++) this.runTick(time);
+    this.syncNpcPanel();
     this.syncViews(1, time);
   }
 
+  /** 对话窗口与出售入口跟着状态走；玩家走远或倒下时出售入口关闭。 */
+  private syncNpcPanel(): void {
+    const shop = shopModel(this.content, this.state, this.shopNpcId);
+    if (!shop) this.shopNpcId = null;
+    this.npcPanel?.update(dialogueModel(this.content, this.state), shop);
+  }
+
   private placePlayerNearForSmoke(entityId: number, dist: number): boolean {
-    const monster = this.state.monsters.find((m) => m.id === entityId);
+    const monster =
+      this.state.monsters.find((m) => m.id === entityId) ??
+      this.state.npcs.find((n) => n.id === entityId);
     if (!monster) return false;
     const map = this.content.getMap(this.state.mapId);
     for (let i = 0; i < 16; i++) {
@@ -345,6 +383,12 @@ export class WorldScene extends Phaser.Scene {
           break;
         case "itemSold":
           this.setPrompt(soldText(this.content, event.item, event.gold), time);
+          break;
+        case "dialogue":
+          this.shopNpcId = null;
+          break;
+        case "shopOpened":
+          this.shopNpcId = event.npcId;
           break;
         case "commandRejected": {
           const text = rejectText(this.content, event.reason, player.resource?.kind ?? null);
@@ -431,6 +475,22 @@ export class WorldScene extends Phaser.Scene {
     }
     if (best) {
       this.pending.push({ type: "selectTarget", targetId: best.id });
+      return;
+    }
+    // 点 NPC：交互（对话）
+    for (const npc of this.state.npcs) {
+      const v = this.entities.get(npc.id);
+      if (!v) continue;
+      const r = v.rect();
+      const inside =
+        pointer.worldX >= r.x &&
+        pointer.worldX <= r.x + r.w &&
+        pointer.worldY >= r.y &&
+        pointer.worldY <= r.y + r.h;
+      if (inside && (!best || v.depth > best.depth)) best = v;
+    }
+    if (best) {
+      this.pending.push({ type: "interact", targetId: best.id });
       return;
     }
     // 点地上的掉落物：拾取（取画在最前面的那个）
@@ -538,6 +598,22 @@ export class WorldScene extends Phaser.Scene {
           : null;
         view.drawBars(this.overlay, shown, c.maxHp, cast);
       }
+    }
+    // NPC（M1-14）：只有待机和行走，头顶写名字和头衔，没有血条
+    for (const npc of state.npcs) {
+      alive.add(npc.id);
+      let view = this.entities.get(npc.id);
+      if (!view) {
+        const def = this.view.sprites[this.content.getNpc(npc.defId).spriteId];
+        if (!def) continue;
+        view = new EntityView(this, npc.id, def, npcLabel(this.content, npc));
+        this.entities.set(npc.id, view);
+      }
+      view.update({ pos: npc.pos, facing: npc.facing, casting: false, dead: false, nowMs: time });
+      const { rx, ry } = view.def.shadow;
+      this.shadows
+        .fillStyle(0x0b1418, 0.35)
+        .fillEllipse(view.screenX, view.screenY, rx * 2, ry * 2);
     }
     for (const [id, view] of this.entities) {
       if (!alive.has(id)) {

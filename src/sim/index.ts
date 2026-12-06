@@ -4,6 +4,7 @@ export { TICK_MS, TICKS_PER_SECOND } from "./constants";
 export { xpForKill } from "./systems/progression";
 export { checkPickUp, emptyInventory, firstFreeSlot, rollLoot, sellPrice } from "./systems/loot";
 export { INVENTORY_SIZE } from "./constants";
+export { getNpc, talkingNpc } from "./systems/npcs";
 export { getCombatant, getMonster } from "./combatants";
 export {
   canEquip,
@@ -20,6 +21,7 @@ export { currentTargetId } from "./threat";
 export type {
   CastInterruptReason,
   CastState,
+  DialogueCloseReason,
   Combatant,
   Command,
   ContentId,
@@ -30,6 +32,7 @@ export type {
   LootObject,
   MitigationInstance,
   MonsterState,
+  NpcState,
   PlayerState,
   Quality,
   RejectReason,

@@ -1,0 +1,39 @@
+{
+  "id": "harbormaster",
+  "nameKey": "npc.harbormaster.name",
+  "titleKey": "npc.harbormaster.title",
+  "spriteId": "npc-harbormaster",
+  "vendor": false,
+  "dialogue": [
+    {
+      "id": "greeting",
+      "textKey": "npc.harbormaster.greeting",
+      "choices": [
+        {
+          "id": "ask-work",
+          "textKey": "npc.harbormaster.choice.ask-work",
+          "next": "work"
+        },
+        {
+          "id": "bye",
+          "textKey": "npc.harbormaster.choice.bye"
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "textKey": "npc.harbormaster.work",
+      "choices": [
+        {
+          "id": "accept-look",
+          "textKey": "npc.harbormaster.choice.accept-look"
+        },
+        {
+          "id": "back",
+          "textKey": "npc.harbormaster.choice.back",
+          "next": "greeting"
+        }
+      ]
+    }
+  ]
+}

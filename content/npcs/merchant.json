@@ -1,0 +1,24 @@
+{
+  "id": "merchant",
+  "nameKey": "npc.merchant.name",
+  "titleKey": "npc.merchant.title",
+  "spriteId": "npc-merchant",
+  "vendor": true,
+  "dialogue": [
+    {
+      "id": "greeting",
+      "textKey": "npc.merchant.greeting",
+      "choices": [
+        {
+          "id": "sell",
+          "textKey": "npc.merchant.choice.sell",
+          "opensShop": true
+        },
+        {
+          "id": "bye",
+          "textKey": "npc.merchant.choice.bye"
+        }
+      ]
+    }
+  ]
+}

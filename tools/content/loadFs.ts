@@ -38,6 +38,7 @@ export function loadContentFromFs(root: URL): RawContent {
     traps: readKind(new URL("traps/", root)),
     items: readKind(new URL("items/", root)),
     loot: readKind(new URL("loot/", root)),
+    npcs: readKind(new URL("npcs/", root)),
     balance: readKind(new URL("balance/", root)),
     strings: readKind(new URL("strings/", root)),
   };

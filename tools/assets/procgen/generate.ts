@@ -22,6 +22,8 @@ import {
   COLORS,
   kelpShambler,
   mistMage,
+  NPC_IDS,
+  npcModel,
   rockWall,
   rustAnchor,
   tideCrawler,
@@ -54,6 +56,8 @@ interface SpriteJob {
   shadow: { rx: number; ry: number };
   hitArea: { w: number; h: number };
   portrait: { zoom: number; focusZ: number };
+  /** 要渲染的动画，默认五种都要；NPC 只要 idle、walk（ADR 0009）。 */
+  anims?: readonly AnimName[];
 }
 
 const SPRITES: SpriteJob[] = [
@@ -122,12 +126,21 @@ const SPRITES: SpriteJob[] = [
     hitArea: { w: 64, h: 108 },
     portrait: { zoom: 1.8, focusZ: 1.95 },
   },
+  // M1-14：NPC，只有待机和行走
+  ...NPC_IDS.map((id): SpriteJob => ({
+    id: `npc-${id}`,
+    model: npcModel(id),
+    shadow: { rx: 18, ry: 8 },
+    hitArea: { w: 42, h: 76 },
+    portrait: { zoom: 2.6, focusZ: 1.32 },
+    anims: ["idle", "walk"],
+  })),
 ];
 
 function renderSprite(job: SpriteJob): { frames: { name: string; img: Image }[]; ms: number } {
   const start = performance.now();
   const frames: { name: string; img: Image }[] = [];
-  for (const anim of ANIM_NAMES) {
+  for (const anim of job.anims ?? ANIM_NAMES) {
     const spec = ANIM_SPECS[anim];
     for (const dir of MIRRORED_DIRS) {
       for (let i = 0; i < spec.frames; i++) {
@@ -530,14 +543,15 @@ function writeAtlas(key: string, frames: { name: string; img: Image }[], notes: 
 
 for (const job of SPRITES) {
   const { frames, ms } = renderSprite(job);
+  const animList = job.anims ?? ANIM_NAMES;
   writeAtlas(
     job.id,
     frames,
-    `${job.id} 的 5 方向 × 5 种动画与头像；tools/assets/procgen/models.ts 渲染`,
+    `${job.id} 的 5 方向 × ${animList.length === ANIM_NAMES.length ? "5 种动画" : animList.join("、") + " 动画"}与头像；tools/assets/procgen/models.ts 渲染`,
   );
   report.push(`${job.id}: 渲染 ${frames.length} 帧用时 ${(ms / 1000).toFixed(2)} 秒`);
   const anims: Record<string, unknown> = {};
-  for (const anim of ANIM_NAMES) anims[anim] = ANIM_SPECS[anim];
+  for (const anim of animList) anims[anim] = ANIM_SPECS[anim];
   const sprite = {
     id: job.id,
     atlas: job.id,

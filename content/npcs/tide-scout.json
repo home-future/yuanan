@@ -1,0 +1,39 @@
+{
+  "id": "tide-scout",
+  "nameKey": "npc.tide-scout.name",
+  "titleKey": "npc.tide-scout.title",
+  "spriteId": "npc-tide-scout",
+  "vendor": false,
+  "dialogue": [
+    {
+      "id": "greeting",
+      "textKey": "npc.tide-scout.greeting",
+      "choices": [
+        {
+          "id": "ask-cave",
+          "textKey": "npc.tide-scout.choice.ask-cave",
+          "next": "cave"
+        },
+        {
+          "id": "bye",
+          "textKey": "npc.tide-scout.choice.bye"
+        }
+      ]
+    },
+    {
+      "id": "cave",
+      "textKey": "npc.tide-scout.cave",
+      "choices": [
+        {
+          "id": "back",
+          "textKey": "npc.tide-scout.choice.back",
+          "next": "greeting"
+        },
+        {
+          "id": "bye-cave",
+          "textKey": "npc.tide-scout.choice.bye-cave"
+        }
+      ]
+    }
+  ]
+}

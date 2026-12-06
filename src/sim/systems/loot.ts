@@ -19,7 +19,7 @@ import type {
  *   掉落物放在怪物倒下的位置（GameState.groundObjects），等玩家拾取。
  * - 拾取：玩家在 interactRange 格内对掉落物 interact，物品放进背包第一个空格。
  *   背包满时拒绝（commandRejected inventoryFull），掉落物留在地上，背包不变。
- * - 出售：把背包某一格卖给商人，按品质得金币（balance.sellPrice），那一格变空。
+ * - 出售：把背包某一格卖给商人（vendor 为 true 的 NPC），按品质得金币（balance.sellPrice），那一格变空。
  */
 
 /** 一个空背包。 */
@@ -118,23 +118,23 @@ export function sellPrice(content: ContentDb, item: ItemInstance): number {
 }
 
 /**
- * 把背包第 index 格卖给 npcId。NPC 在 M1-14 才成为规则层实体，这里按地图上的 NPC 位置
- * （MapData.npcPlacements）判断对象存在、距离不超过 interactRange。被拒时不改状态。
+ * 把背包第 index 格卖给 npcId（NPC 的 EntityId）。对象必须是商人（NpcDef.vendor），
+ * 距离不超过 interactRange。被拒时不改状态。
  */
 export function sellItem(
   state: GameState,
   content: ContentDb,
   player: PlayerState,
   index: number,
-  npcId: string,
+  npcId: EntityId,
   events: SimEvent[],
 ): RejectReason | null {
   if (player.dead) return "dead";
   if (!Number.isInteger(index) || index < 0 || index >= player.inventory.length) return "invalid";
   const item = player.inventory[index];
   if (!item) return "invalid";
-  const npc = content.getMap(state.mapId).npcPlacements.find((n) => n.npcId === npcId);
-  if (!npc) return "notMerchant";
+  const npc = state.npcs.find((n) => n.id === npcId);
+  if (!npc || !content.getNpc(npc.defId).vendor) return "notMerchant";
   if (distance(player.pos, npc.pos) > content.balance.interactRange) return "outOfRange";
   const gold = sellPrice(content, item);
   player.inventory[index] = null;

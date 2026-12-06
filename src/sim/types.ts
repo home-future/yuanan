@@ -2,7 +2,7 @@
  * 规则层核心类型（程序设计 §2）。
  * GameState 是纯数据：可 JSON.stringify，不含函数、类实例、Map、Set。
  * M1-01 只含雾术师打一只怪需要的字段，M1-03 补了嘲讽与减伤，M1-04 补了陷阱（groundObjects）；
- * M1-12 补了背包、金币和地上的掉落物；任务等在后续工作项按程序设计补入。
+ * M1-12 补了背包、金币和地上的掉落物；M1-14 补了 NPC 与对话；任务等在后续工作项按程序设计补入。
  */
 
 /** 非负整数。20 Hz，1 tick = 50 ms。 */
@@ -125,6 +125,20 @@ export interface LootObject {
   droppedAt: Tick;
 }
 
+/**
+ * NPC（M1-14）：位置与对话状态（程序设计 §2.2）。由地图的 NPC 位置生成，不进存档，读档后按内容重建。
+ * NPC 不是战斗者：不能被选为目标，不受伤害，不挡路。
+ */
+export interface NpcState {
+  id: EntityId;
+  /** content/npcs/<defId>.json。 */
+  defId: ContentId;
+  pos: Vec2;
+  facing: Vec2;
+  /** 正在和谁对话、停在哪个节点；没在对话时为 null。 */
+  dialogue: { withId: EntityId; nodeId: ContentId } | null;
+}
+
 /** 地面物体：陷阱（M1-04）与掉落物（M1-12）。 */
 export type GroundObject = TrapObject | LootObject;
 
@@ -142,6 +156,8 @@ export interface GameState {
   allies?: PlayerState[];
   /** 按 id 升序，保证遍历顺序可复现。 */
   monsters: MonsterState[];
+  /** 按 id 升序，跟在怪物之后分配。不进存档。 */
+  npcs: NpcState[];
   /** 按 id 升序（放下的先后）。不进存档。 */
   groundObjects: GroundObject[];
   /** 世界标记（程序设计 §2.2、§5.2），例如已击杀的首领 boss.<id>.defeated。按写入先后排列，不重复。 */
@@ -160,13 +176,14 @@ export type Command =
   | { type: "cycleTarget" }
   /** 主动取消施法（Esc）。不触发 2 秒冷却（程序设计 §3.4 的 4.3）。 */
   | { type: "cancelCast" }
-  /** 与地上的物体交互。M1-12 只有拾取掉落物；NPC 与采集点在 M1-14、M1-15 加入。 */
+  /** 交互：对掉落物是拾取（M1-12），对 NPC 是开始对话（M1-14）；采集点在 M1-15 加入。 */
   | { type: "interact"; targetId: EntityId }
-  /**
-   * 把背包第 inventoryIndex 格卖给商人。NPC 还不是规则层实体（M1-14），
-   * 这里的 npcId 暂时是地图上 NPC 位置的内容 id（MapData.npcPlacements）。
-   */
-  | { type: "sell"; inventoryIndex: number; npcId: ContentId };
+  /** 把背包第 inventoryIndex 格卖给商人（vendor 为 true 的 NPC）。 */
+  | { type: "sell"; inventoryIndex: number; npcId: EntityId }
+  /** 在和 npcId 的对话里选当前节点上的 choiceId 选项。 */
+  | { type: "dialogueChoice"; npcId: EntityId; choiceId: ContentId }
+  /** 关掉当前的对话窗口（关闭按钮、Esc）。 */
+  | { type: "closeDialogue" };
 
 export type RejectReason =
   | "onGcd"
@@ -181,9 +198,11 @@ export type RejectReason =
   | "wrongSlot"
   /** 背包 20 格已满，拾取被拒绝，物品留在地上。 */
   | "inventoryFull"
-  /** 出售对象不是当前地图上的 NPC（商人身份在 M1-14 加入）。 */
+  /** 出售对象不是商人（不是 NPC，或 NPC 的 vendor 为 false）。 */
   | "notMerchant"
   | "invalid";
+
+export type DialogueCloseReason = "choice" | "shop" | "closed" | "replaced" | "outOfRange" | "dead";
 
 export type CastInterruptReason = "moved" | "interrupted" | "targetLost" | "cancelled";
 
@@ -212,4 +231,15 @@ export type SimEvent =
   /** 拾取：物品进了背包第 inventoryIndex 格。 */
   | { type: "loot"; item: ItemInstance; inventoryIndex: number }
   | { type: "itemSold"; item: ItemInstance; inventoryIndex: number; gold: number }
+  /** 对话开始或转到新节点：画面显示 npcId 的 nodeId 节点。 */
+  | { type: "dialogue"; npcId: EntityId; nodeId: ContentId }
+  /** 玩家选了一个对话选项（对话类任务在 M1-16 订阅它）。 */
+  | { type: "dialogueChoice"; npcId: EntityId; npcDefId: ContentId; choiceId: ContentId }
+  /**
+   * 对话结束。reason：choice 选了结束对话的选项，shop 选了打开出售界面的选项，closed 玩家关掉窗口，
+   * replaced 和别的 NPC 开始了对话，outOfRange 走远了，dead 玩家倒下。
+   */
+  | { type: "dialogueClosed"; npcId: EntityId; reason: DialogueCloseReason }
+  /** 打开商人的出售界面（界面本身是 M1-13）。 */
+  | { type: "shopOpened"; npcId: EntityId }
   | { type: "saveRequested"; reason: "levelUp" | "kill" };

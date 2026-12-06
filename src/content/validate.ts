@@ -9,6 +9,7 @@ import {
   lootTableSchema,
   mapSchema,
   monsterSchema,
+  npcSchema,
   skillSchema,
   statusSchema,
   trapSchema,
@@ -18,6 +19,7 @@ import {
   type LootTableDef,
   type MapData,
   type MonsterDef,
+  type NpcDef,
   type SkillDef,
   type StatusDef,
   type TrapDef,
@@ -38,6 +40,8 @@ export interface RawContent {
   items: Record<string, unknown>;
   /** 掉落表（content/loot/）。 */
   loot: Record<string, unknown>;
+  /** NPC（content/npcs/，M1-14）。 */
+  npcs: Record<string, unknown>;
   balance: Record<string, unknown>;
   strings: Record<string, unknown>;
 }
@@ -124,6 +128,7 @@ function reachableTiles(map: MapData): Set<string> {
 function checkMaps(
   maps: Record<string, MapData>,
   monsters: Record<string, MonsterDef>,
+  npcs: Record<string, NpcDef>,
   errors: string[],
 ): void {
   for (const map of Object.values(maps)) {
@@ -147,6 +152,36 @@ function checkMaps(
       } else if (!reachable.has(`${Math.floor(spawn.pos.x)},${Math.floor(spawn.pos.y)}`)) {
         errors.push(`maps/${map.id}.json: 刷新点 "${spawn.spawnId}" 从玩家出生点走不到`);
       }
+    }
+    // NPC 位置 -> NPC（程序设计 §4.2 第 3 条）；同一张地图上每个 NPC 只放一次
+    const placed = new Set<string>();
+    for (const placement of map.npcPlacements) {
+      if (!(placement.npcId in npcs)) {
+        errors.push(`maps/${map.id}.json: NPC 位置引用了不存在的 NPC "${placement.npcId}"`);
+      }
+      if (placed.has(placement.npcId)) {
+        errors.push(`maps/${map.id}.json: NPC "${placement.npcId}" 放了不止一次`);
+      }
+      placed.add(placement.npcId);
+    }
+  }
+}
+
+/** NPC：名字、头衔和每段对话、每个选项的文字键都在字符串表里。对话结构由 Schema 检查。 */
+function checkNpcs(
+  npcs: Record<string, NpcDef>,
+  strings: Record<string, string>,
+  errors: string[],
+): void {
+  for (const npc of Object.values(npcs)) {
+    const where = `npcs/${npc.id}.json`;
+    const keys = [npc.nameKey, npc.titleKey];
+    for (const node of npc.dialogue) {
+      keys.push(node.textKey);
+      for (const choice of node.choices) keys.push(choice.textKey);
+    }
+    for (const key of keys) {
+      if (!(key in strings)) errors.push(`${where}: 文字键 "${key}" 不存在`);
     }
   }
 }
@@ -408,6 +443,28 @@ export function checkMonsterRoster(
   return errors;
 }
 
+/** GDD §6 / M1-14 要求的 NPC 数量。 */
+export const NPC_COUNT = 8;
+
+/**
+ * GDD §6 的 NPC 名册（M1-14）：8 个 NPC，每个都在某张地图上有位置。
+ * 与 checkMonsterRoster 一样只给 pnpm content:check 用，最小内容集不必凑齐。
+ */
+export function checkNpcRoster(content: Pick<ContentDb, "npcs" | "maps">): string[] {
+  const errors: string[] = [];
+  const npcs = Object.values(content.npcs);
+  if (npcs.length !== NPC_COUNT) {
+    errors.push(`npcs: 有 ${npcs.length} 个 NPC，GDD 要求 ${NPC_COUNT} 个`);
+  }
+  const placed = new Set(
+    Object.values(content.maps).flatMap((map) => map.npcPlacements.map((p) => p.npcId)),
+  );
+  for (const npc of npcs) {
+    if (!placed.has(npc.id)) errors.push(`npcs/${npc.id}.json: 没有任何地图的 NPC 位置引用它`);
+  }
+  return errors;
+}
+
 /** Schema 校验、文件名与 id 一致、引用完整性、地图可达性。 */
 export function validateContent(raw: RawContent): ValidationResult {
   const errors: string[] = [];
@@ -419,6 +476,7 @@ export function validateContent(raw: RawContent): ValidationResult {
   const traps = parseKind<TrapDef>("traps", trapSchema, raw.traps, errors);
   const items = parseKind<ItemDef>("items", itemSchema, raw.items, errors);
   const loot = parseKind<LootTableDef>("loot", lootTableSchema, raw.loot, errors);
+  const npcs = parseKind<NpcDef>("npcs", npcSchema, raw.npcs, errors);
   const balances = parseKind<Balance>("balance", balanceSchema, raw.balance, errors);
 
   const stringsRaw = raw.strings["zh-CN"];
@@ -436,13 +494,14 @@ export function validateContent(raw: RawContent): ValidationResult {
     );
   }
 
-  checkMaps(maps, monsters, errors);
+  checkMaps(maps, monsters, npcs, errors);
   checkSkills(skills, statuses, traps, strings, errors);
   checkTraps(traps, statuses, strings, errors);
   checkClasses(classes, skills, strings, errors);
   checkMonsters(monsters, skills, loot, strings, errors);
   checkItems(items, strings, errors);
   checkLoot(loot, items, errors);
+  checkNpcs(npcs, strings, errors);
 
   if (errors.length > 0 || !balance) return { ok: false, db: null, errors };
   return {
@@ -456,6 +515,7 @@ export function validateContent(raw: RawContent): ValidationResult {
       traps,
       items,
       loot,
+      npcs,
       balance,
       strings,
     }),

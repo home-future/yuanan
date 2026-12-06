@@ -8,6 +8,7 @@ JSON 不能写注释，字段含义看 Schema。
 - `monsters/`：怪物。`tier` 为 normal / elite / boss；`lootTableId` 指向 `loot/` 里的掉落表。`pnpm content:check` 要求至少 3 种普通怪、2 种精英怪，非首领都有刷新点；首领的 `respawnTicks` 写 `null`（不重生，死后写入世界标记 `boss.<id>.defeated`），非首领必须写重生时间；精英怪的 maxHp 和 power 高于同级及以下的普通怪并至少有一个读条技能。
 - `loot/`：掉落表。每次击杀以 `dropChance` 的概率掉一件，按 `weight` 从 `entries` 里抽（物品 + 品质）；掷骰与背包在 M1-12 实现。
 - `items/`：装备。每件写部位（`slot`）、图标（`iconId`）和各品质的属性加成（`qualities`）；品质越高属性越高，5 个部位 × 3 个品质都要有装备（`pnpm content:check` 检查）。
+- `npcs/`：NPC（M1-14）。名字、头衔和对话文字都写成 `strings/zh-CN.json` 的键；`dialogue` 是对话节点列表，第一个是开场白，每个选项写 `next`（转到另一个节点）或 `opensShop: true`（打开出售界面，只有 `vendor: true` 的商人可以用），都不写就是结束对话。位置在地图的 `npcs` 对象层；`pnpm content:check` 要求正好 8 个 NPC、都在地图上有位置，商人的对话里必须有出售选项。精灵 `npc-<id>` 由 `pnpm assets:render` 生成，只有 idle、walk。
 - `traps/`：陷阱（`placeTrap` 效果引用），敌人进入触发范围时结算一次。
 - `sprites/`：精灵定义（ADR 0009），由 `pnpm assets:render` 与图集一起生成。
 - `vfx/skills/`：每个技能一份特效定义；`vfx/particles/`：粒子预设。

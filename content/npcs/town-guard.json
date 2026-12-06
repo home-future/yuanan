@@ -1,0 +1,39 @@
+{
+  "id": "town-guard",
+  "nameKey": "npc.town-guard.name",
+  "titleKey": "npc.town-guard.title",
+  "spriteId": "npc-town-guard",
+  "vendor": false,
+  "dialogue": [
+    {
+      "id": "greeting",
+      "textKey": "npc.town-guard.greeting",
+      "choices": [
+        {
+          "id": "ask-danger",
+          "textKey": "npc.town-guard.choice.ask-danger",
+          "next": "danger"
+        },
+        {
+          "id": "bye",
+          "textKey": "npc.town-guard.choice.bye"
+        }
+      ]
+    },
+    {
+      "id": "danger",
+      "textKey": "npc.town-guard.danger",
+      "choices": [
+        {
+          "id": "back",
+          "textKey": "npc.town-guard.choice.back",
+          "next": "greeting"
+        },
+        {
+          "id": "bye-danger",
+          "textKey": "npc.town-guard.choice.bye-danger"
+        }
+      ]
+    }
+  ]
+}
