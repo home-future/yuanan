@@ -17,7 +17,7 @@
     {
       "kind": "damage",
       "school": "physical",
-      "base": 10,
+      "base": 6,
       "powerCoef": 1.0,
       "threatMult": 2
     },

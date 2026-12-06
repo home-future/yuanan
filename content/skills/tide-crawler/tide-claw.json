@@ -10,5 +10,5 @@
   "target": "enemy",
   "movableWhileCasting": false,
   "interruptLockoutTicks": 40,
-  "effects": [{ "kind": "damage", "school": "physical", "base": 1, "powerCoef": 0.3 }]
+  "effects": [{ "kind": "damage", "school": "physical", "base": 1.5, "powerCoef": 0.3 }]
 }

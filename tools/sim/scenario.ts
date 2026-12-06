@@ -10,15 +10,33 @@ export interface SimParams {
   reactionJitterTicks: number;
   /** 玩家起点在出生点附近随机偏移的最大距离（格）。 */
   startOffsetTiles: number;
+  /** 一次模拟（含连打的全部怪）最多跑这么多 tick。 */
   maxTicksPerRun: number;
+  /** 连打时两只怪之间的平均移动 tick（程序设计 §7.1）：下一只怪在这么多 tick 后出现。 */
+  travelTicksBetweenMobs?: number;
+}
+
+export interface Scenario {
+  mapId: string;
+  level: number;
+  /** 把地图上第一只怪换成这个怪物定义；不填就用地图上原来的怪。 */
+  monsterId?: string;
+  /** 满血开始连打几只，中间不休息，默认 1。 */
+  fights?: number;
 }
 
 export interface RunResult {
   seed: number;
-  /** 从第一次出手到怪物死亡的 tick 数；没打死则为 null。 */
+  /** 第一只怪：从第一次出手到怪物死亡的 tick 数；没打死则为 null。 */
   killTicks: number | null;
+  /** 第一只怪打完前玩家倒下。 */
   playerDied: boolean;
+  /** 第一只怪打完时的剩余血量百分比。 */
   hpLeftPercent: number;
+  /** 连打时每只怪的击杀 tick（只含打死的）。 */
+  killTicksEach: number[];
+  /** 连打时打完第 1..N 只后的剩余血量百分比；中途倒下时，之后各只记 0。 */
+  hpLeftPercentEach: number[];
 }
 
 export interface ScenarioResult {
@@ -30,20 +48,25 @@ export interface ScenarioResult {
   playerDeaths: number;
   killTicks: { mean: number; p10: number; p90: number; min: number; max: number };
   hpLeftPercentMean: number;
+  /** 连续击杀 1..N 只后的平均剩余血量百分比（程序设计 §7.1 的 hpLeftAfterNKills）。 */
+  hpLeftAfterNKills: number[];
 }
 
 const GOLDEN = 0x9e3779b9;
 /** 起点离怪的最大距离（格）：比技能射程 8 留一点余量。 */
 const START_MAX_DISTANCE = 7.6;
+/** 起点四角离墙至少这么远（格），比玩家碰撞盒的半边长大一点。 */
+const START_CLEARANCE = 0.5;
 
-/** 一次模拟：机器人打地图上的第一只怪。 */
+/** 一次模拟：机器人打地图上的第一只怪；fights > 1 时怪死后过 travelTicksBetweenMobs 再出现一只，接着打。 */
 export function runOne(
   content: ContentDb,
   bot: Bot,
   params: SimParams,
-  scenario: { mapId: string; level: number },
+  scenario: Scenario,
   seed: number,
 ): RunResult {
+  const fights = scenario.fights ?? 1;
   const state = createNewGame(content, {
     mapId: scenario.mapId,
     classId: bot.classId,
@@ -52,33 +75,44 @@ export function runOne(
     level: scenario.level,
   });
   const map = content.getMap(scenario.mapId);
+  const monster = state.monsters[0];
+  if (!monster) throw new Error(`地图 ${scenario.mapId} 没有刷新点`);
+  if (scenario.monsterId) {
+    const def = content.getMonster(scenario.monsterId);
+    monster.defId = def.id;
+    monster.hp = def.stats.maxHp;
+    monster.maxHp = def.stats.maxHp;
+  }
   // 机器人的反应时间和起点偏移用独立的随机数，不动 state.rng
   const jitter = createRng(seed ^ GOLDEN);
-  const monsterPos = state.monsters[0]?.pos;
-  // 起点在出生点附近随机偏移，但要留在技能射程以内（雾术师不会为了够到怪而走位）
+  // 起点在出生点附近随机偏移，但要留在技能射程以内（远程职业不会为了够到怪而走位）
   for (let attempt = 0; attempt < 20; attempt++) {
     const ox = (nextFloat(jitter) * 2 - 1) * params.startOffsetTiles;
     const oy = (nextFloat(jitter) * 2 - 1) * params.startOffsetTiles;
     const start = { x: state.player.pos.x + ox, y: state.player.pos.y + oy };
-    const walkable = map.tiles[Math.floor(start.y)]?.[Math.floor(start.x)] === ".";
-    const inRange = monsterPos ? distance(start, monsterPos) <= START_MAX_DISTANCE : true;
+    // 玩家的碰撞盒不能压到墙，否则一步也走不动（近战职业要走到怪身边）
+    const walkable = [-START_CLEARANCE, START_CLEARANCE].every((dy) =>
+      [-START_CLEARANCE, START_CLEARANCE].every(
+        (dx) => map.tiles[Math.floor(start.y + dy)]?.[Math.floor(start.x + dx)] === ".",
+      ),
+    );
+    const inRange = distance(start, monster.pos) <= START_MAX_DISTANCE;
     if (walkable && inRange) {
       state.player.pos = start;
       break;
     }
   }
 
-  const monster = state.monsters[0];
-  if (!monster) throw new Error(`地图 ${scenario.mapId} 没有刷新点`);
-
   let waitLeft: number | null = null;
   let firstCastTick: number | null = null;
-  let killTicks: number | null = null;
+  const killTicksEach: number[] = [];
+  const hpLeftPercentEach: number[] = [];
+  const hpPercent = (): number => (state.player.hp / state.player.maxHp) * 100;
 
   for (let i = 0; i < params.maxTicksPerRun; i++) {
     const commands: Command[] = [];
     const player = state.player;
-    if (!player.cast && state.tick >= player.gcdUntil && !player.dead) {
+    if (!monster.dead && !player.cast && state.tick >= player.gcdUntil && !player.dead) {
       if (waitLeft === null) {
         waitLeft = Math.floor(nextFloat(jitter) * (params.reactionJitterTicks + 1));
       }
@@ -93,19 +127,30 @@ export function runOne(
         commands.push(...decided);
       }
     }
+    const wasDead = monster.dead;
     step(state, commands, content);
-    if (monster.dead) {
-      killTicks = state.tick - (firstCastTick ?? state.tick);
-      break;
+    if (monster.dead && !wasDead) {
+      killTicksEach.push(state.tick - (firstCastTick ?? state.tick));
+      hpLeftPercentEach.push(hpPercent());
+      if (killTicksEach.length >= fights) break;
+      // 下一只怪：走过去要 travelTicksBetweenMobs，期间玩家不回血（资源照常恢复）
+      monster.respawnAt = state.tick + (params.travelTicksBetweenMobs ?? 0);
+      if (state.player.moveDir) state.player.moveDir = null;
+      firstCastTick = null;
+      waitLeft = null;
     }
     if (state.player.dead) break;
   }
+  while (hpLeftPercentEach.length < fights && state.player.dead) hpLeftPercentEach.push(0);
 
+  const firstKilled = killTicksEach.length > 0;
   return {
     seed,
-    killTicks,
-    playerDied: state.player.dead,
-    hpLeftPercent: (state.player.hp / state.player.maxHp) * 100,
+    killTicks: firstKilled ? (killTicksEach[0] as number) : null,
+    playerDied: !firstKilled && state.player.dead,
+    hpLeftPercent: firstKilled ? (hpLeftPercentEach[0] as number) : hpPercent(),
+    killTicksEach,
+    hpLeftPercentEach,
   };
 }
 
@@ -119,8 +164,9 @@ export function runScenario(
   content: ContentDb,
   bot: Bot,
   params: SimParams,
-  scenario: { mapId: string; level: number },
+  scenario: Scenario,
 ): ScenarioResult {
+  const fights = scenario.fights ?? 1;
   const results: RunResult[] = [];
   for (let i = 0; i < params.runsPerScenario; i++) {
     results.push(runOne(content, bot, params, scenario, params.firstSeed + i));
@@ -130,7 +176,15 @@ export function runScenario(
     .filter((t): t is number => t !== null)
     .sort((a, b) => a - b);
   const mean = times.reduce((a, b) => a + b, 0) / (times.length || 1);
-  const monsterId = content.getMap(scenario.mapId).monsterSpawns[0]?.monsterId ?? "";
+  const monsterId =
+    scenario.monsterId ?? content.getMap(scenario.mapId).monsterSpawns[0]?.monsterId ?? "";
+  const hpLeftAfterNKills: number[] = [];
+  for (let k = 0; k < fights; k++) {
+    const values = results
+      .map((r) => r.hpLeftPercentEach[k])
+      .filter((v): v is number => v !== undefined);
+    hpLeftAfterNKills.push(values.reduce((a, b) => a + b, 0) / (values.length || 1));
+  }
   return {
     classId: bot.classId,
     level: scenario.level,
@@ -146,5 +200,6 @@ export function runScenario(
       max: times[times.length - 1] ?? Number.NaN,
     },
     hpLeftPercentMean: results.reduce((sum, r) => sum + r.hpLeftPercent, 0) / (results.length || 1),
+    hpLeftAfterNKills,
   };
 }

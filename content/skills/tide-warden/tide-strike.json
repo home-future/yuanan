@@ -18,8 +18,8 @@
     {
       "kind": "damage",
       "school": "physical",
-      "base": 8,
-      "powerCoef": 0.6,
+      "base": 4,
+      "powerCoef": 0.8,
       "threatMult": 1.5
     }
   ]

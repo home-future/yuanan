@@ -14,7 +14,7 @@
     {
       "kind": "damage",
       "school": "physical",
-      "base": 1,
+      "base": 1.5,
       "powerCoef": 0.25
     }
   ]

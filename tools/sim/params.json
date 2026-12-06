@@ -3,7 +3,29 @@
   "firstSeed": 1000,
   "reactionJitterTicks": 3,
   "startOffsetTiles": 1.5,
-  "maxTicksPerRun": 1200,
+  "maxTicksPerRun": 3600,
+  "travelTicksBetweenMobs": 160,
+  "restThresholdHpPercent": 30,
+  "chainKills": 3,
+  "levels": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  "sameLevelNormal": {
+    "perLevel": {
+      "maxHp": 20,
+      "power": 2,
+      "armor": 1,
+      "resist": 1
+    }
+  },
+  "leveling": {
+    "runsPerScenario": 50,
+    "restRegenTicks": 600,
+    "questXpShare": 0.12,
+    "farmLevelWindow": {
+      "below": 3,
+      "above": 2
+    },
+    "farmTiers": ["normal", "elite"]
+  },
   "bossFight": {
     "runsPerScenario": 200,
     "firstSeed": 5000,
