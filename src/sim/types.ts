@@ -2,7 +2,7 @@
  * 规则层核心类型（程序设计 §2）。
  * GameState 是纯数据：可 JSON.stringify，不含函数、类实例、Map、Set。
  * M1-01 只含雾术师打一只怪需要的字段，M1-03 补了嘲讽与减伤，M1-04 补了陷阱（groundObjects）；
- * 背包、装备、任务等在后续工作项按程序设计补入。
+ * M1-12 补了背包、金币和地上的掉落物；任务等在后续工作项按程序设计补入。
  */
 
 /** 非负整数。20 Hz，1 tick = 50 ms。 */
@@ -75,6 +75,9 @@ export interface PlayerState extends Combatant {
   xp: number;
   /** 已穿戴的装备，按部位。属性由 stats.ts 聚合。 */
   equipment: Partial<Record<Slot, ItemInstance>>;
+  /** 背包，长度恒为 INVENTORY_SIZE（20）；null 表示空格（程序设计 §2.2）。 */
+  inventory: (ItemInstance | null)[];
+  gold: number;
   targetId: EntityId | null;
   /** 当前移动方向（单位向量或 null）。由 move 指令设置，持续到下一条 move 指令。 */
   moveDir: Vec2 | null;
@@ -111,8 +114,19 @@ export interface TrapObject {
   expiresAt: Tick;
 }
 
-/** 地面物体。M1-04 只有陷阱，掉落物在 M1-12 加入。 */
-export type GroundObject = TrapObject;
+/** 地上的掉落物（怪物死亡时按掉落表掷出，M1-12）。玩家拾取后移除；背包满时留在原地。 */
+export interface LootObject {
+  kind: "loot";
+  id: EntityId;
+  item: ItemInstance;
+  pos: Vec2;
+  /** 掉落它的怪物（只给画面和测试看来源）。 */
+  sourceId: EntityId;
+  droppedAt: Tick;
+}
+
+/** 地面物体：陷阱（M1-04）与掉落物（M1-12）。 */
+export type GroundObject = TrapObject | LootObject;
 
 export interface GameState {
   tick: Tick;
@@ -145,7 +159,14 @@ export type Command =
   | { type: "selectTarget"; targetId: EntityId | null }
   | { type: "cycleTarget" }
   /** 主动取消施法（Esc）。不触发 2 秒冷却（程序设计 §3.4 的 4.3）。 */
-  | { type: "cancelCast" };
+  | { type: "cancelCast" }
+  /** 与地上的物体交互。M1-12 只有拾取掉落物；NPC 与采集点在 M1-14、M1-15 加入。 */
+  | { type: "interact"; targetId: EntityId }
+  /**
+   * 把背包第 inventoryIndex 格卖给商人。NPC 还不是规则层实体（M1-14），
+   * 这里的 npcId 暂时是地图上 NPC 位置的内容 id（MapData.npcPlacements）。
+   */
+  | { type: "sell"; inventoryIndex: number; npcId: ContentId };
 
 export type RejectReason =
   | "onGcd"
@@ -158,6 +179,10 @@ export type RejectReason =
   | "notUnlocked"
   /** 物品部位与要放入的装备槽不一致。 */
   | "wrongSlot"
+  /** 背包 20 格已满，拾取被拒绝，物品留在地上。 */
+  | "inventoryFull"
+  /** 出售对象不是当前地图上的 NPC（商人身份在 M1-14 加入）。 */
+  | "notMerchant"
   | "invalid";
 
 export type CastInterruptReason = "moved" | "interrupted" | "targetLost" | "cancelled";
@@ -182,4 +207,9 @@ export type SimEvent =
   | { type: "commandRejected"; reason: RejectReason; skillId?: ContentId }
   | { type: "death"; entityId: EntityId }
   | { type: "levelUp"; level: number; unlockedSkills: ContentId[] }
+  /** 怪物死亡时掷出了掉落物，放在地上。 */
+  | { type: "lootDropped"; objectId: EntityId; sourceId: EntityId; item: ItemInstance }
+  /** 拾取：物品进了背包第 inventoryIndex 格。 */
+  | { type: "loot"; item: ItemInstance; inventoryIndex: number }
+  | { type: "itemSold"; item: ItemInstance; inventoryIndex: number; gold: number }
   | { type: "saveRequested"; reason: "levelUp" | "kill" };

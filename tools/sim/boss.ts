@@ -8,6 +8,7 @@ import {
   createNewGame,
   createRng,
   currentTargetId,
+  emptyInventory,
   distance,
   nextFloat,
   playerStats,
@@ -93,6 +94,8 @@ function makeAlly(state: GameState, content: ContentDb, classId: string, level: 
     level,
     xp: 0,
     equipment: {},
+    inventory: emptyInventory(),
+    gold: 0,
     targetId: null,
     moveDir: null,
   };

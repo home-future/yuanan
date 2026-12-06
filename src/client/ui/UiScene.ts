@@ -23,6 +23,8 @@ export interface UiFrame {
   newSkillGlow: Record<string, number>;
   nowMs: number;
   zoneName: string;
+  /** 背包摘要："背包 3/20 金币 15"（背包界面是 M1-13）。 */
+  bag: string;
 }
 
 const SLOT = 52;
@@ -111,6 +113,12 @@ export class UiScene extends Phaser.Scene {
       strokeThickness: 4,
     }).setOrigin(0.5);
     text("zone", width - 92, 166, { fontSize: "13px", color: "#f4e7c5" }).setOrigin(0.5, 0);
+    text("bag", width / 2 + (SLOTS * SLOT + (SLOTS - 1) * SLOT_GAP) / 2 + 14, height - 48, {
+      fontSize: "13px",
+      color: "#f4e7c5",
+      stroke: "#10181d",
+      strokeThickness: 3,
+    }).setOrigin(0, 0.5);
     text("mini", width - 92, 82, { fontSize: "11px", color: "#6f8796" }).setOrigin(0.5);
     text("hint", 12, height - 60, {
       fontSize: "12px",
@@ -172,6 +180,7 @@ export class UiScene extends Phaser.Scene {
     this.drawMinimap(frame);
     this.drawLevelUp(frame);
     this.t("prompt").setText(frame.prompt ?? "");
+    this.t("bag").setText(frame.bag);
     this.t("dead").setText(frame.playerDead ? this.content.text("ui.dead") : "");
   }
 

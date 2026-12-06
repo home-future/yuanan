@@ -17,6 +17,14 @@ export const balanceSchema = z.strictObject({
   xpLevelDiffStep: z.number().nonnegative(),
   xpScaleMax: z.number().positive(),
   playerRespawnTicks: ticks,
+  /** 拾取掉落物、与 NPC 交易时，玩家与对象的最大距离（格）。 */
+  interactRange: z.number().positive(),
+  /** 卖给商人的价格（金币），按品质（M1-12）。 */
+  sellPrice: z.strictObject({
+    common: z.number().int().nonnegative(),
+    fine: z.number().int().nonnegative(),
+    rare: z.number().int().nonnegative(),
+  }),
 });
 
 export type Balance = z.infer<typeof balanceSchema>;
