@@ -31,7 +31,9 @@ import {
 } from "../ui/loot";
 import { dialogueModel, nearestNpc, npcLabel, shopModel } from "../ui/dialogue";
 import { NpcPanel } from "../ui/dialogueWindow";
-import type { UiFrame } from "../ui/UiScene";
+import { inventoryModel, type InventoryModel } from "../ui/inventory";
+import { InventoryWindow } from "../ui/inventoryWindow";
+import { hudRegions, type UiFrame } from "../ui/UiScene";
 import { EntityView, registerSpriteAnims } from "../view/EntityView";
 import { Vfx } from "../view/Vfx";
 import { GROUND_TEXTURE, TILEMAP_KEY, type WorldInit } from "./BootScene";
@@ -109,8 +111,12 @@ export class WorldScene extends Phaser.Scene {
   private cleanup: (() => void)[] = [];
   /** 对话窗口与出售入口（M1-14）。 */
   private npcPanel: NpcPanel | null = null;
-  /** 最近一次 shopOpened 的商人；玩家关掉出售入口或走远后为 null。 */
+  /** 最近一次 shopOpened 的商人；玩家关掉出售界面或走远后为 null。 */
   private shopNpcId: number | null = null;
+  /** 背包与装备栏（M1-13）。 */
+  private inventoryWindow: InventoryWindow | null = null;
+  /** B 键打开的背包；在商人处打开出售界面时也会打开。 */
+  private bagOpen = false;
 
   constructor() {
     super("World");
@@ -153,9 +159,20 @@ export class WorldScene extends Phaser.Scene {
       onCloseDialogue: () => this.pending.push({ type: "closeDialogue" }),
       onCloseShop: () => {
         this.shopNpcId = null;
+        this.bagOpen = false;
       },
     });
     this.cleanup.push(() => this.npcPanel?.destroy());
+    this.inventoryWindow = new InventoryWindow(this.content, this.view, this.game.canvas, {
+      onEquip: (inventoryIndex) => this.pending.push({ type: "equip", inventoryIndex }),
+      onUnequip: (slot) => this.pending.push({ type: "unequip", slot }),
+      onSell: (inventoryIndex, npcId) => this.pending.push({ type: "sell", inventoryIndex, npcId }),
+      onClose: () => {
+        this.bagOpen = false;
+        this.shopNpcId = null;
+      },
+    });
+    this.cleanup.push(() => this.inventoryWindow?.destroy());
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => this.onPointerDown(pointer));
     this.snapshotPositions();
     this.syncViews(1, 0);
@@ -205,6 +222,7 @@ export class WorldScene extends Phaser.Scene {
           bag: bagSummary(this.content, this.state),
           dialogue: dialogueModel(this.content, this.state),
           shop: shopModel(this.content, this.state, this.shopNpcId),
+          inventory: this.currentInventory(),
           flashing: Object.keys(this.rejectFlash).filter(
             (id) => (this.rejectFlash[id] ?? 0) > this.time.now,
           ),
@@ -225,6 +243,18 @@ export class WorldScene extends Phaser.Scene {
          */
         placePlayerNear: (entityId: number, dist: number): boolean =>
           this.placePlayerNearForSmoke(entityId, dist),
+        /**
+         * 测试布置（M1-13）：把一件物品放进背包第一个空格，返回格下标；背包满时返回 -1。
+         * 存档 schemaVersion 1 还不存背包，冒烟测试用它代替打怪拾取。
+         */
+        giveItem: (defId: string, quality: "common" | "fine" | "rare"): number => {
+          const index = this.state.player.inventory.findIndex((slot) => slot === null);
+          if (index >= 0) this.state.player.inventory[index] = { defId, quality };
+          this.syncPanels();
+          return index;
+        },
+        /** 界面层各组件的画面矩形（UiScene 的 hudRegions）。 */
+        hudRegions: () => hudRegions(this.scale.width, this.scale.height),
         /** 已从键盘收集、还没被逻辑步消费的指令。 */
         pendingCommands: (): Command[] => JSON.parse(JSON.stringify(this.pending)) as Command[],
       };
@@ -237,15 +267,24 @@ export class WorldScene extends Phaser.Scene {
   override update(time: number): void {
     // 数字键对应技能栏上的技能（只有已解锁的），与界面上看到的顺序一致
     const slotSkills = this.lastHud?.slots.map((s) => s.skillId) ?? [];
-    const panelOpen = dialogueModel(this.content, this.state) !== null || this.shopNpcId !== null;
+    const panelOpen =
+      dialogueModel(this.content, this.state) !== null || this.shopNpcId !== null || this.bagOpen;
     const skillCommands = this.input_.collect(
       slotSkills,
       this.state.player.cast !== null,
       panelOpen,
     );
-    // Esc 在对话窗口或出售入口打开时先关掉它们
-    if (skillCommands.some((c) => c.type === "closeDialogue")) this.shopNpcId = null;
+    // Esc 在对话窗口、出售界面或背包打开时先关掉它们
+    if (skillCommands.some((c) => c.type === "closeDialogue")) {
+      this.shopNpcId = null;
+      this.bagOpen = false;
+    }
     this.pending.push(...skillCommands);
+    // B：打开或关闭背包；在商人处关背包也就离开了出售界面
+    if (this.input_.bagPressed()) {
+      this.bagOpen = !this.bagOpen;
+      if (!this.bagOpen) this.shopNpcId = null;
+    }
     // F：和最近的掉落物或 NPC 交互（拾取 / 对话）；太远或背包已满由规则层拒绝并提示
     if (this.input_.interactPressed()) {
       const loot = nearestLoot(this.state);
@@ -262,7 +301,7 @@ export class WorldScene extends Phaser.Scene {
     const ticks = this.manualClock ? 0 : this.loop.advance(this.game.loop.rawDelta);
     for (let i = 0; i < ticks; i++) this.runTick(time);
     void this.scheduler?.flush();
-    this.syncNpcPanel();
+    this.syncPanels();
 
     this.vfx.update(time);
     this.syncViews(this.manualClock ? 1 : this.loop.alpha, time);
@@ -285,15 +324,36 @@ export class WorldScene extends Phaser.Scene {
   private stepTicksForSmoke(n: number): void {
     const time = this.time.now;
     for (let i = 0; i < n; i++) this.runTick(time);
-    this.syncNpcPanel();
+    this.syncPanels();
     this.syncViews(1, time);
   }
 
-  /** 对话窗口与出售入口跟着状态走；玩家走远或倒下时出售入口关闭。 */
-  private syncNpcPanel(): void {
+  /**
+   * 对话窗口、出售界面与背包跟着状态走。玩家走远或倒下时出售界面关闭，背包回到穿脱装备的模式；
+   * 对话窗口打开时背包不显示（和对话窗口叠在一起时点选容易误卖）。
+   */
+  private syncPanels(): void {
     const shop = shopModel(this.content, this.state, this.shopNpcId);
     if (!shop) this.shopNpcId = null;
-    this.npcPanel?.update(dialogueModel(this.content, this.state), shop);
+    const dialogue = dialogueModel(this.content, this.state);
+    this.npcPanel?.update(dialogue, shop);
+    const player = this.state.player;
+    this.inventoryWindow?.update(dialogue ? null : this.currentInventory(), {
+      name: player.name,
+      levelText: this.content.text("ui.bag.level").replace("{level}", String(player.level)),
+      spriteId: this.content.getClass(player.classId).spriteId,
+    });
+  }
+
+  /** 背包界面的数据；背包没打开时为 null。 */
+  private currentInventory(): InventoryModel | null {
+    const shop = shopModel(this.content, this.state, this.shopNpcId);
+    if (!this.bagOpen && !shop) return null;
+    return inventoryModel(
+      this.content,
+      this.state,
+      shop ? { npcId: shop.npcId, name: shop.name } : null,
+    );
   }
 
   private placePlayerNearForSmoke(entityId: number, dist: number): boolean {
@@ -388,7 +448,9 @@ export class WorldScene extends Phaser.Scene {
           this.shopNpcId = null;
           break;
         case "shopOpened":
+          // 出售界面：打开背包，点选物品卖给这个商人
           this.shopNpcId = event.npcId;
+          this.bagOpen = true;
           break;
         case "commandRejected": {
           const text = rejectText(this.content, event.reason, player.resource?.kind ?? null);

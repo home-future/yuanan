@@ -3,7 +3,7 @@ import { distance, talkingNpc, type GameState, type NpcState } from "../../sim";
 
 /**
  * NPC 与对话的界面数据（M1-14）。纯函数，不碰 Phaser 和 DOM，可单测。
- * 对话窗口和出售入口由 dialogueWindow.ts 画成叠在画布上的 HTML。
+ * 对话窗口和出售界面的标题栏由 dialogueWindow.ts 画成叠在画布上的 HTML；出售时点选的背包在 inventoryWindow.ts。
  */
 
 /** 对话窗口要显示的内容。 */
@@ -15,9 +15,11 @@ export interface DialogueModel {
   choices: { id: string; text: string; opensShop: boolean }[];
 }
 
-/** 商人出售界面入口要显示的内容（出售界面本身是 M1-13）。 */
+/** 商人出售界面的标题栏（点选出售在背包界面里，M1-13）。 */
 export interface ShopModel {
   npcId: number;
+  /** 商人名字，例如"祁铁"。 */
+  name: string;
   title: string;
   note: string;
 }
@@ -49,7 +51,7 @@ export function dialogueModel(content: ContentDb, state: GameState): DialogueMod
 }
 
 /**
- * 出售界面入口：shopNpcId 是最近一次 shopOpened 的 NPC。玩家走出交互距离或倒下时为 null（界面关闭）。
+ * 出售界面：shopNpcId 是最近一次 shopOpened 的 NPC。玩家走出交互距离或倒下时为 null（界面关闭）。
  */
 export function shopModel(
   content: ContentDb,
@@ -62,10 +64,12 @@ export function shopModel(
   const def = content.getNpc(npc.defId);
   if (!def.vendor) return null;
   if (distance(state.player.pos, npc.pos) > content.balance.interactRange) return null;
+  const name = content.text(def.nameKey);
   return {
     npcId: npc.id,
-    title: content.text("ui.shop.title").replace("{name}", content.text(def.nameKey)),
-    note: content.text("ui.shop.pending"),
+    name,
+    title: content.text("ui.shop.title").replace("{name}", name),
+    note: content.text("ui.shop.note").replace("{name}", name),
   };
 }
 

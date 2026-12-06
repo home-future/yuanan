@@ -33,6 +33,35 @@ const SLOTS = ACTION_BAR_SLOTS;
 /** 升级提示最后这段时间淡出（ms）。 */
 const LEVEL_UP_FADE_MS = 600;
 const RES_COLOR = { mana: PALETTE.mana, rage: 0xc4473a, focus: 0xf2c14e } as const;
+/** 玩家施法条的宽度。 */
+const CAST_W = 260;
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * 界面层各组件占的画面矩形（含描边和文字），和下面 draw* 里的坐标一致。
+ * 叠在画布上的 HTML 窗口（背包、装备栏）不能挡住这些区域（M1-13 验收 4，冒烟测试检查）。
+ */
+export function hudRegions(width: number, height: number): Record<string, Rect> {
+  const total = SLOTS * SLOT + (SLOTS - 1) * SLOT_GAP;
+  const barX = (width - total) / 2;
+  return {
+    // 头像框：圆形头像座 (44, 44) r34 加描边，名牌 x 38–288，等级徽记到 y 81
+    playerFrame: { x: 8, y: 8, w: 284, h: 76 },
+    // 目标框：同样的形状，从 x 296 起
+    targetFrame: { x: 296, y: 8, w: 266, h: 76 },
+    // 动作条底板（含边框）
+    actionBar: { x: barX - 11, y: height - 83, w: total + 22, h: SLOT + 18 },
+    // 施法条底板与上方的技能名文字
+    castBar: { x: (width - CAST_W) / 2 - 5, y: height - 132, w: CAST_W + 10, h: 46 },
+    minimap: { x: width - 166, y: 8, w: 150, h: 178 },
+  };
+}
 
 /** 界面层（程序设计 §6.6），不随相机移动。全部从 UiFrame 画出，自己不保存游戏状态。 */
 export class UiScene extends Phaser.Scene {
@@ -322,7 +351,7 @@ export class UiScene extends Phaser.Scene {
 
   private drawCastBar(f: UiFrame): void {
     const { width, height } = this.scale;
-    const w = 260;
+    const w = CAST_W;
     const x = (width - w) / 2;
     const y = height - 104;
     const interrupted = f.interrupted && f.interrupted.untilMs > f.nowMs ? f.interrupted : null;
