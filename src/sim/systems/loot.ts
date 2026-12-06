@@ -2,6 +2,7 @@ import type { ContentDb } from "../../content";
 import { INVENTORY_SIZE } from "../constants";
 import { distance } from "../geometry";
 import { nextFloat } from "../rng";
+import { equipItem, unequipItem } from "../stats";
 import type {
   EntityId,
   GameState,
@@ -11,6 +12,7 @@ import type {
   PlayerState,
   RejectReason,
   SimEvent,
+  Slot,
 } from "../types";
 
 /**
@@ -20,6 +22,8 @@ import type {
  * - 拾取：玩家在 interactRange 格内对掉落物 interact，物品放进背包第一个空格。
  *   背包满时拒绝（commandRejected inventoryFull），掉落物留在地上，背包不变。
  * - 出售：把背包某一格卖给商人（vendor 为 true 的 NPC），按品质得金币（balance.sellPrice），那一格变空。
+ * - 穿脱（M1-13）：穿上背包里的装备，换下来的装备放回同一格；卸下装备放进第一个空格，背包满时拒绝。
+ *   属性重算在 stats.ts。
  */
 
 /** 一个空背包。 */
@@ -140,5 +144,42 @@ export function sellItem(
   player.inventory[index] = null;
   player.gold += gold;
   events.push({ type: "itemSold", item, inventoryIndex: index, gold });
+  return null;
+}
+
+/**
+ * 穿上背包第 index 格的装备，部位取物品定义的 slot。那个部位原来有装备时，换下来的放回这一格
+ * （所以穿装备不需要空格）。被拒时不改状态，返回拒绝原因。
+ */
+export function equipFromBag(
+  content: ContentDb,
+  player: PlayerState,
+  index: number,
+): RejectReason | null {
+  if (player.dead) return "dead";
+  if (!Number.isInteger(index) || index < 0 || index >= player.inventory.length) return "invalid";
+  const item = player.inventory[index];
+  if (!item) return "invalid";
+  const def = content.items[item.defId];
+  if (!def) return "invalid";
+  const result = equipItem(player, content, def.slot, item);
+  if (!result.ok) return result.reason;
+  player.inventory[index] = result.replaced;
+  return null;
+}
+
+/** 卸下 slot 上的装备，放进背包第一个空格。槽是空的（或不是部位）为 invalid，背包满为 inventoryFull。 */
+export function unequipToBag(
+  content: ContentDb,
+  player: PlayerState,
+  slot: Slot,
+): RejectReason | null {
+  if (player.dead) return "dead";
+  if (!Object.hasOwn(player.equipment, slot) || !player.equipment[slot]) return "invalid";
+  const free = firstFreeSlot(player.inventory);
+  if (free < 0) return "inventoryFull";
+  const item = unequipItem(player, content, slot);
+  if (!item) return "invalid";
+  player.inventory[free] = item;
   return null;
 }

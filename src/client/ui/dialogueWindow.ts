@@ -2,7 +2,7 @@ import type { ContentDb } from "../../content";
 import type { DialogueModel, ShopModel } from "./dialogue";
 
 const STYLE = `
-#npc-panel { position: fixed; left: 50%; bottom: 140px; transform: translateX(-50%); width: 440px;
+#npc-panel { position: fixed; left: 50%; bottom: 180px; transform: translateX(-50%); width: 440px;
   max-width: calc(100% - 32px); padding: 14px 16px; box-sizing: border-box; background: rgba(16, 24, 29, 0.94);
   border: 2px solid #6f8796; border-radius: 8px; color: #e8f1f5; font-family: sans-serif; z-index: 4; }
 #npc-panel[hidden] { display: none; }

@@ -2,7 +2,7 @@
  * 规则层核心类型（程序设计 §2）。
  * GameState 是纯数据：可 JSON.stringify，不含函数、类实例、Map、Set。
  * M1-01 只含雾术师打一只怪需要的字段，M1-03 补了嘲讽与减伤，M1-04 补了陷阱（groundObjects）；
- * M1-12 补了背包、金币和地上的掉落物；M1-14 补了 NPC 与对话；任务等在后续工作项按程序设计补入。
+ * M1-12 补了背包、金币和地上的掉落物；M1-13 补了穿脱装备的指令；M1-14 补了 NPC 与对话；任务等在后续工作项按程序设计补入。
  */
 
 /** 非负整数。20 Hz，1 tick = 50 ms。 */
@@ -180,6 +180,10 @@ export type Command =
   | { type: "interact"; targetId: EntityId }
   /** 把背包第 inventoryIndex 格卖给商人（vendor 为 true 的 NPC）。 */
   | { type: "sell"; inventoryIndex: number; npcId: EntityId }
+  /** 穿上背包第 inventoryIndex 格的装备（部位取物品定义）；原来那个部位的装备放回这一格（M1-13）。 */
+  | { type: "equip"; inventoryIndex: number }
+  /** 卸下 slot 上的装备，放进背包第一个空格；背包满时拒绝（M1-13）。 */
+  | { type: "unequip"; slot: Slot }
   /** 在和 npcId 的对话里选当前节点上的 choiceId 选项。 */
   | { type: "dialogueChoice"; npcId: EntityId; choiceId: ContentId }
   /** 关掉当前的对话窗口（关闭按钮、Esc）。 */
@@ -196,7 +200,7 @@ export type RejectReason =
   | "notUnlocked"
   /** 物品部位与要放入的装备槽不一致。 */
   | "wrongSlot"
-  /** 背包 20 格已满，拾取被拒绝，物品留在地上。 */
+  /** 背包 20 格已满：拾取被拒绝（物品留在地上），或卸下装备被拒绝（装备留在身上）。 */
   | "inventoryFull"
   /** 出售对象不是商人（不是 NPC，或 NPC 的 vendor 为 false）。 */
   | "notMerchant"

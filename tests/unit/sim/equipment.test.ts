@@ -337,3 +337,95 @@ describe("装备内容校验", () => {
     expect(view.errors).toContain('items/reef-blade.json: 图标 "icon.missing" 不在任何图集里');
   });
 });
+
+describe("穿脱装备的指令（M1-13）", () => {
+  const blade: ItemInstance = { defId: "reef-blade", quality: "rare" };
+
+  it("equip：背包里的装备穿到它的部位，那一格变空，属性随之变化", () => {
+    const state = newGame();
+    const p = state.player;
+    const before = playerStats(real, p.classId, p.level, p.equipment);
+    p.inventory[3] = blade;
+    const events = step(state, [{ type: "equip", inventoryIndex: 3 }], real);
+    expect(events.filter((e) => e.type === "commandRejected")).toEqual([]);
+    expect(p.equipment.weapon).toEqual(blade);
+    expect(p.inventory[3]).toBeNull();
+    expect(playerStats(real, p.classId, p.level, p.equipment).power).toBe(
+      before.power + itemStats(real, blade).power,
+    );
+  });
+
+  it("equip：同部位已有装备时，换下来的放回同一格（背包满也能换）", () => {
+    const state = newGame();
+    const p = state.player;
+    const old: ItemInstance = { defId: "reef-blade", quality: "common" };
+    equipItem(p, real, "weapon", old);
+    for (let i = 0; i < p.inventory.length; i++) {
+      p.inventory[i] = { defId: "shell-helm", quality: "common" };
+    }
+    p.inventory[7] = blade;
+    step(state, [{ type: "equip", inventoryIndex: 7 }], real);
+    expect(p.equipment.weapon).toEqual(blade);
+    expect(p.inventory[7]).toEqual(old);
+  });
+
+  it("equip：空格、越界、未知物品、倒下时被拒绝，状态不变", () => {
+    const state = newGame();
+    state.player.inventory[1] = { defId: "no-such-item", quality: "common" };
+    const reject = (index: number): unknown[] => {
+      // 只比背包和装备：倒下的情况下同一步里死亡处理会改生命与复活时间
+      const gear = (): string =>
+        JSON.stringify([state.player.inventory, state.player.equipment, state.player.maxHp]);
+      const before = gear();
+      const events = step(state, [{ type: "equip", inventoryIndex: index }], real);
+      expect(gear()).toBe(before);
+      return events.filter((e) => e.type === "commandRejected");
+    };
+    expect(reject(0)).toEqual([{ type: "commandRejected", reason: "invalid" }]);
+    expect(reject(20)).toEqual([{ type: "commandRejected", reason: "invalid" }]);
+    expect(reject(1.5)).toEqual([{ type: "commandRejected", reason: "invalid" }]);
+    expect(reject(1)).toEqual([{ type: "commandRejected", reason: "invalid" }]);
+    state.player.inventory[2] = blade;
+    state.player.dead = true;
+    expect(reject(2)).toEqual([{ type: "commandRejected", reason: "dead" }]);
+  });
+
+  it("unequip：装备放进背包第一个空格，属性恢复", () => {
+    const state = newGame();
+    const p = state.player;
+    const base = playerStats(real, p.classId, p.level);
+    p.inventory[0] = { defId: "shell-helm", quality: "fine" };
+    equipItem(p, real, "weapon", blade);
+    const events = step(state, [{ type: "unequip", slot: "weapon" }], real);
+    expect(events.filter((e) => e.type === "commandRejected")).toEqual([]);
+    expect(p.equipment.weapon).toBeUndefined();
+    expect(p.inventory[1]).toEqual(blade);
+    expect(playerStats(real, p.classId, p.level, p.equipment)).toEqual(base);
+    expect(p.maxHp).toBe(base.maxHp);
+  });
+
+  it("unequip：背包满时拒绝（inventoryFull），装备留在身上；空槽被拒绝（invalid）", () => {
+    const state = newGame();
+    const p = state.player;
+    equipItem(p, real, "weapon", blade);
+    for (let i = 0; i < p.inventory.length; i++) {
+      p.inventory[i] = { defId: "shell-helm", quality: "common" };
+    }
+    const before = JSON.stringify(p);
+    let events = step(state, [{ type: "unequip", slot: "weapon" }], real);
+    expect(events.filter((e) => e.type === "commandRejected")).toEqual([
+      { type: "commandRejected", reason: "inventoryFull" },
+    ]);
+    expect(JSON.stringify(p)).toBe(before);
+    p.inventory[0] = null;
+    events = step(state, [{ type: "unequip", slot: "legs" }], real);
+    expect(events.filter((e) => e.type === "commandRejected")).toEqual([
+      { type: "commandRejected", reason: "invalid" },
+    ]);
+    // 不是部位的键（包括对象原型上的属性名）也是 invalid
+    events = step(state, [{ type: "unequip", slot: "toString" as never }], real);
+    expect(events.filter((e) => e.type === "commandRejected")).toEqual([
+      { type: "commandRejected", reason: "invalid" },
+    ]);
+  });
+});

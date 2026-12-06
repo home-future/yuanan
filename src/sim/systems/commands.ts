@@ -3,7 +3,7 @@ import { distance } from "../geometry";
 import { getMonster } from "../combatants";
 import type { Command, GameState, SimEvent } from "../types";
 import { beginSkill, cancelCast, checkUseSkill } from "./casting";
-import { pickUp, sellItem } from "./loot";
+import { equipFromBag, pickUp, sellItem, unequipToBag } from "./loot";
 import { chooseDialogue, closeDialogue, getNpc, talkTo } from "./npcs";
 
 function isFiniteNumber(n: unknown): n is number {
@@ -116,6 +116,18 @@ export function commandsSystem(
           command.npcId,
           events,
         );
+        if (reason) events.push({ type: "commandRejected", reason });
+        break;
+      }
+
+      case "equip": {
+        const reason = equipFromBag(content, player, command.inventoryIndex);
+        if (reason) events.push({ type: "commandRejected", reason });
+        break;
+      }
+
+      case "unequip": {
+        const reason = unequipToBag(content, player, command.slot);
         if (reason) events.push({ type: "commandRejected", reason });
         break;
       }
