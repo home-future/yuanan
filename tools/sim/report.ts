@@ -149,9 +149,10 @@ export function formatLeveling(lv: ClassLeveling): string {
   const lines = [`${lv.classId}：共 ${minutes(lv.totalTicks).toFixed(1)} 分钟`];
   for (const l of lv.levels) {
     const farm = l.farm
-      .map(
-        (f) =>
-          `${f.monsterId}${f.excluded ? "（打不过，未计入）" : ""} ${f.xpPerKill}xp ${(f.killTicksMean / TICKS_PER_SECOND).toFixed(1)}秒 掉血${f.hpLostPercentMean.toFixed(0)}% 需求${minutes(f.demandTicks).toFixed(2)}分`,
+      .map((f) =>
+        f.excluded
+          ? `${f.monsterId}（打不过，未计入） ${f.xpPerKill}xp`
+          : `${f.monsterId} ${f.xpPerKill}xp ${(f.killTicksMean / TICKS_PER_SECOND).toFixed(1)}秒 掉血${f.hpLostPercentMean.toFixed(0)}% 需求${minutes(f.demandTicks).toFixed(2)}分`,
       )
       .join("；");
     lines.push(`  ${l.level}→${l.level + 1}：${minutes(l.ticks).toFixed(2)} 分钟；${farm}`);

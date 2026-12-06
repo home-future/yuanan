@@ -197,54 +197,68 @@ describe("tools/sim: 职业差距、休息阈值、升级时间的断言", () =>
   });
 });
 
-describe("tools/sim: 命令行退出码（验收：超出时退出码非 0）", () => {
-  const tmp = mkdtempSync(join(tmpdir(), "yuanan-sim-"));
-  afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+// 每条用例跑一次完整的 `pnpm sim`：本机约 3 秒，CI 上和其他测试文件并行时要 10–20 秒。
+// 子进程先在 CLI_TIMEOUT_MS 被杀掉（报出 spawnSync 的错误），用例超时留在它之后。
+const CLI_TIMEOUT_MS = 240_000;
 
-  function runCli(contentDir?: string) {
-    const args = ["--import", "tsx", "tools/sim/run.ts"];
-    if (contentDir) args.push("--content", contentDir);
-    return spawnSync(process.execPath, args, { cwd: root, encoding: "utf8", timeout: 120_000 });
-  }
+describe(
+  "tools/sim: 命令行退出码（验收：超出时退出码非 0）",
+  { timeout: CLI_TIMEOUT_MS + 60_000 },
+  () => {
+    const tmp = mkdtempSync(join(tmpdir(), "yuanan-sim-"));
+    afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-  it("内容正常：退出码 0", () => {
-    const result = runCli();
-    expect(result.stdout).toContain("平均击杀时间在 8–12 秒");
-    expect(result.stdout).toContain("全部");
-    expect(result.status).toBe(0);
-  });
+    function runCli(contentDir?: string) {
+      const args = ["--import", "tsx", "tools/sim/run.ts"];
+      if (contentDir) args.push("--content", contentDir);
+      const result = spawnSync(process.execPath, args, {
+        cwd: root,
+        encoding: "utf8",
+        timeout: CLI_TIMEOUT_MS,
+      });
+      expect(result.error).toBeUndefined();
+      return result;
+    }
 
-  it("把怪物血量改得太低（击杀过快）：退出码非 0", () => {
-    const dir = join(tmp, "fast");
-    cpSync(join(root, "content"), dir, { recursive: true });
-    const file = join(dir, "monsters", "tide-crawler.json");
-    const monster = JSON.parse(readFileSync(file, "utf8")) as { stats: { maxHp: number } };
-    monster.stats.maxHp = 40;
-    writeFileSync(file, JSON.stringify(monster));
-    const result = runCli(dir);
-    expect(result.stdout).toContain("失败");
-    expect(result.status).not.toBe(0);
-  });
+    it("内容正常：退出码 0", () => {
+      const result = runCli();
+      expect(result.stdout).toContain("平均击杀时间在 8–12 秒");
+      expect(result.stdout).not.toContain("失败");
+      expect(result.status).toBe(0);
+    });
 
-  it("把怪物血量改得太高（击杀过慢）：退出码非 0", () => {
-    const dir = join(tmp, "slow");
-    cpSync(join(root, "content"), dir, { recursive: true });
-    const file = join(dir, "monsters", "tide-crawler.json");
-    const monster = JSON.parse(readFileSync(file, "utf8")) as { stats: { maxHp: number } };
-    monster.stats.maxHp = 400;
-    writeFileSync(file, JSON.stringify(monster));
-    const result = runCli(dir);
-    expect(result.status).not.toBe(0);
-  });
-  it("经验曲线改得太短（升级过快）：退出码非 0，失败的是升级时间断言", () => {
-    const dir = join(tmp, "xp");
-    cpSync(join(root, "content"), dir, { recursive: true });
-    const file = join(dir, "balance", "global.json");
-    const balance = JSON.parse(readFileSync(file, "utf8")) as { xpToNext: number[] };
-    balance.xpToNext = balance.xpToNext.map((x) => Math.ceil(x / 4));
-    writeFileSync(file, JSON.stringify(balance));
-    const result = runCli(dir);
-    expect(result.stdout).toMatch(/失败 {2}\[tide-warden\] 1–10 级共 60–90 分钟/);
-    expect(result.status).not.toBe(0);
-  });
-});
+    it("把怪物血量改得太低（击杀过快）：退出码非 0", () => {
+      const dir = join(tmp, "fast");
+      cpSync(join(root, "content"), dir, { recursive: true });
+      const file = join(dir, "monsters", "tide-crawler.json");
+      const monster = JSON.parse(readFileSync(file, "utf8")) as { stats: { maxHp: number } };
+      monster.stats.maxHp = 40;
+      writeFileSync(file, JSON.stringify(monster));
+      const result = runCli(dir);
+      expect(result.stdout).toContain("失败");
+      expect(result.status).not.toBe(0);
+    });
+
+    it("把怪物血量改得太高（击杀过慢）：退出码非 0", () => {
+      const dir = join(tmp, "slow");
+      cpSync(join(root, "content"), dir, { recursive: true });
+      const file = join(dir, "monsters", "tide-crawler.json");
+      const monster = JSON.parse(readFileSync(file, "utf8")) as { stats: { maxHp: number } };
+      monster.stats.maxHp = 400;
+      writeFileSync(file, JSON.stringify(monster));
+      const result = runCli(dir);
+      expect(result.status).not.toBe(0);
+    });
+    it("经验曲线改得太短（升级过快）：退出码非 0，失败的是升级时间断言", () => {
+      const dir = join(tmp, "xp");
+      cpSync(join(root, "content"), dir, { recursive: true });
+      const file = join(dir, "balance", "global.json");
+      const balance = JSON.parse(readFileSync(file, "utf8")) as { xpToNext: number[] };
+      balance.xpToNext = balance.xpToNext.map((x) => Math.ceil(x / 4));
+      writeFileSync(file, JSON.stringify(balance));
+      const result = runCli(dir);
+      expect(result.stdout).toMatch(/失败 {2}\[tide-warden\] 1–10 级共 60–90 分钟/);
+      expect(result.status).not.toBe(0);
+    });
+  },
+);
