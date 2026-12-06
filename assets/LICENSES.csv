@@ -5,7 +5,7 @@ assets/game/atlas/barnacle-brute.png,tools/assets/procgen/generate.ts,Yuanan pro
 assets/game/atlas/cave-flitter.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"cave-flitter.png 的帧表"
 assets/game/atlas/cave-flitter.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"cave-flitter 的 5 方向 × 5 种动画与头像；tools/assets/procgen/models.ts 渲染"
 assets/game/atlas/fx.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"fx.png 的帧表"
-assets/game/atlas/fx.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"粒子贴图、弹道与技能图标；tools/assets/procgen/generate.ts 程序生成"
+assets/game/atlas/fx.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"粒子贴图、弹道、技能图标与 NPC 任务标记；tools/assets/procgen/generate.ts 程序生成"
 assets/game/atlas/items.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"items.png 的帧表"
 assets/game/atlas/items.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"装备与采集物图标；tools/assets/procgen/generate.ts 程序生成"
 assets/game/atlas/kelp-shambler.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"kelp-shambler.png 的帧表"

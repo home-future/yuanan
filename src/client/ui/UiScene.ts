@@ -3,6 +3,7 @@ import type { ContentDb, PresentationDb } from "../../content";
 import { FALLBACK_ICON_COLOR, ICON_COLORS, PALETTE } from "../view/placeholderArt";
 import { rejectFlashOn } from "./feedback";
 import { ACTION_BAR_SLOTS, type HudModel } from "./hudModel";
+import type { TrackedQuest } from "./quests";
 
 /** WorldScene 每帧交给界面的数据。 */
 export interface UiFrame {
@@ -25,6 +26,8 @@ export interface UiFrame {
   zoneName: string;
   /** 背包摘要："背包 3/20 金币 15"（背包界面是 M1-13）。 */
   bag: string;
+  /** 右侧任务追踪（M1-20）：进行中的任务和进度。 */
+  quests: TrackedQuest[];
 }
 
 const SLOT = 52;
@@ -35,6 +38,8 @@ const LEVEL_UP_FADE_MS = 600;
 const RES_COLOR = { mana: PALETTE.mana, rage: 0xc4473a, focus: 0xf2c14e } as const;
 /** 玩家施法条的宽度。 */
 const CAST_W = 260;
+/** 任务追踪：小地图下方，右对齐到画面右边 16 像素。 */
+const TRACKER = { w: 236, top: 196, lineH: 18, pad: 8 } as const;
 
 export interface Rect {
   x: number;
@@ -77,6 +82,8 @@ export class UiScene extends Phaser.Scene {
   private icons: Phaser.GameObjects.Image[] = [];
   private slotKeys: Phaser.GameObjects.Text[] = [];
   private slotCd: Phaser.GameObjects.Text[] = [];
+  /** 任务追踪的文字行（按需创建，多余的隐藏）。 */
+  private trackerTexts: Phaser.GameObjects.Text[] = [];
 
   constructor() {
     super("UiOverlay");
@@ -208,6 +215,7 @@ export class UiScene extends Phaser.Scene {
     this.drawCastBar(frame);
     this.drawMinimap(frame);
     this.drawLevelUp(frame);
+    this.drawTracker(frame);
     this.t("prompt").setText(frame.prompt ?? "");
     this.t("bag").setText(frame.bag);
     this.t("dead").setText(frame.playerDead ? this.content.text("ui.dead") : "");
@@ -387,6 +395,71 @@ export class UiScene extends Phaser.Scene {
     this.t("levelUpDetail")
       .setText(notice.detail ?? "")
       .setAlpha(alpha);
+  }
+
+  /** 追踪栏当前显示的文字（冒烟测试读它，确认画面上真的显示了任务和进度）。 */
+  trackerLines(): string[] {
+    return this.trackerTexts.filter((t) => t.visible).map((t) => t.text);
+  }
+
+  private trackerText(i: number): Phaser.GameObjects.Text {
+    let t = this.trackerTexts[i];
+    if (!t) {
+      t = this.add
+        .text(0, 0, "", {
+          fontFamily: "sans-serif",
+          fontSize: "13px",
+          color: PALETTE.text,
+          stroke: "#10181d",
+          strokeThickness: 3,
+          wordWrap: { width: TRACKER.w - TRACKER.pad * 2 - 10 },
+        })
+        .setDepth(2);
+      this.trackerTexts.push(t);
+    }
+    return t;
+  }
+
+  /**
+   * 右侧任务追踪（程序设计 §6.6）：标题"任务"，每个任务一行名字（目标做完时变绿），
+   * 下面每个目标一行进度，做完后提示回哪里交付。没有进行中的任务时不画。
+   */
+  private drawTracker(f: UiFrame): void {
+    const { width } = this.scale;
+    const x = width - 16 - TRACKER.w;
+    const rows: { text: string; color: string; indent: number; bold: boolean }[] = [];
+    if (f.quests.length > 0) {
+      rows.push({
+        text: this.content.text("ui.quest.tracker.title"),
+        color: "#f4e7c5",
+        indent: 0,
+        bold: true,
+      });
+    }
+    for (const q of f.quests) {
+      rows.push({ text: q.name, color: q.ready ? "#8fe0a0" : "#f2c14e", indent: 0, bold: true });
+      for (const o of q.objectives) {
+        rows.push({ text: o.text, color: o.done ? "#8fe0a0" : "#d9e4ea", indent: 10, bold: false });
+      }
+      if (q.turnInHint)
+        rows.push({ text: q.turnInHint, color: "#8fe0a0", indent: 10, bold: false });
+    }
+    let y = TRACKER.top + TRACKER.pad;
+    rows.forEach((row, i) => {
+      const t = this.trackerText(i);
+      t.setText(row.text)
+        .setColor(row.color)
+        .setFontStyle(row.bold ? "bold" : "normal")
+        .setPosition(x + TRACKER.pad + row.indent, y)
+        .setVisible(true);
+      y += Math.max(TRACKER.lineH, t.height + 2);
+    });
+    for (let i = rows.length; i < this.trackerTexts.length; i++)
+      this.trackerTexts[i]?.setVisible(false);
+    if (rows.length > 0) {
+      const h = y - TRACKER.top + TRACKER.pad - 4;
+      this.g.fillStyle(PALETTE.panel, 0.85).fillRoundedRect(x, TRACKER.top, TRACKER.w, h, 6);
+    }
   }
 
   private drawMinimap(f: UiFrame): void {

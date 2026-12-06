@@ -147,10 +147,10 @@
     "fx": {
       "json": "atlas/fx.json",
       "image": "atlas/fx.png",
-      "imageBytes": 23133,
+      "imageBytes": 23502,
       "width": 512,
-      "height": 180,
-      "frameCount": 38
+      "height": 184,
+      "frameCount": 41
     },
     "items": {
       "json": "atlas/items.json",

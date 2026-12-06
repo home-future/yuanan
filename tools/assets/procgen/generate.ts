@@ -243,6 +243,38 @@ function tripwireMark(): Image {
   return img;
 }
 
+/**
+ * NPC 头顶的任务标记（M1-20），22×34：可接取是暖黄色"!"，可交付是暖黄色"?"，进行中是灰色"?"。
+ * 两种形状不同，不只靠颜色区分；上半边加一道高光，外加深色描边，在沙地和墙前都看得清。
+ */
+function questMarker(kind: "available" | "ready" | "active"): Image {
+  const img = createImage(22, 34);
+  const [base, light] = kind === "active" ? [0x8f9aa2, 0xc8d0d5] : [0xf2c14e, 0xffe9a8];
+  const inShape = (x: number, y: number): boolean => {
+    // 底下的圆点两种标记共用
+    if (Math.hypot(x - 11, y - 28.5) < 3.2) return true;
+    if (kind === "available") {
+      // 上宽下窄的竖条，两端圆头
+      if (y < 3 || y > 22) return Math.hypot(x - 11, y - (y < 3 ? 3 : 22)) < (y < 3 ? 3.4 : 2.2);
+      const half = 3.4 - ((y - 3) / 19) * 1.2;
+      return Math.abs(x - 11) < half;
+    }
+    // "?"：上半圆环（去掉左下四分之一），接一段竖杆
+    const d = Math.hypot(x - 11, y - 10);
+    const ring = d > 4 && d < 8 && !(y > 10 && x < 11);
+    const stem = Math.abs(x - 12) < 2.2 && y >= 16 && y <= 23;
+    return ring || stem;
+  };
+  for (let y = 0; y < 34; y++)
+    for (let x = 0; x < 22; x++) {
+      const px = x + 0.5;
+      const py = y + 0.5;
+      if (inShape(px, py)) put(img, x, y, py < 14 && px < 12 ? light : base, 1);
+    }
+  outline(img, 0x17212a);
+  return img;
+}
+
 function noise(x: number, y: number, s: number): number {
   const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
   return v - Math.floor(v);
@@ -660,7 +692,15 @@ for (const job of SPRITES) {
   ]) {
     frames.push({ name: id, img: icon(id) });
   }
-  writeAtlas("fx", frames, "粒子贴图、弹道与技能图标；tools/assets/procgen/generate.ts 程序生成");
+  // NPC 头顶的任务标记（M1-20）
+  for (const kind of ["available", "ready", "active"] as const) {
+    frames.push({ name: `ui/quest-${kind}`, img: questMarker(kind) });
+  }
+  writeAtlas(
+    "fx",
+    frames,
+    "粒子贴图、弹道、技能图标与 NPC 任务标记；tools/assets/procgen/generate.ts 程序生成",
+  );
 }
 
 // 装备图标（M1-11）：每件装备定义一张，三个品质共用

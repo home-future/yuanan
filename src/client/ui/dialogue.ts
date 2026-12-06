@@ -21,9 +21,10 @@ export interface DialogueModel {
   text: string;
   choices: { id: string; text: string; opensShop: boolean }[];
   /**
-   * 这个 NPC 的任务（M1-16 先放在对话窗口里，任务界面是 M1-20）：可接取的（accept，给发布人）、
+   * 这个 NPC 的任务（M1-16）：可接取的（accept，给发布人）、
    * 可交付的（turnIn，给交付人）和进行中的（progress，给发布人，只显示文字）。
    * text 是任务的 offer / complete / progress 文字，button 是按钮上的字（progress 没有按钮）。
+   * 点交付按钮先显示奖励，确认后才交付（M1-20，dialogueWindow.ts）。
    */
   quests: DialogueQuest[];
 }
@@ -109,7 +110,7 @@ export function npcQuests(content: ContentDb, state: GameState, npcDefId: string
 
 /**
  * 任务事件的提示文字（接取、目标完成、交付、失败）；其余事件返回 null。
- * 进度推进（status 仍是 active）不提示，留给任务追踪（M1-20）。
+ * 进度推进（status 仍是 active）不提示，显示在右侧任务追踪里（M1-20，quests.ts）。
  */
 export function questEventText(
   content: ContentDb,

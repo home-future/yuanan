@@ -32,10 +32,19 @@ import {
   soldText,
 } from "../ui/loot";
 import { dialogueModel, nearestNpc, npcLabel, questEventText, shopModel } from "../ui/dialogue";
-import { NpcPanel } from "../ui/dialogueWindow";
+import { NpcPanel, type DialogueQuestInfo } from "../ui/dialogueWindow";
 import { inventoryModel, type InventoryModel } from "../ui/inventory";
 import { InventoryWindow } from "../ui/inventoryWindow";
-import { hudRegions, type UiFrame } from "../ui/UiScene";
+import { QuestLogWindow } from "../ui/questLogWindow";
+import {
+  npcQuestMarker,
+  QUEST_MARKER_FRAME,
+  questLog,
+  questRewards,
+  questTracker,
+  type QuestMarker,
+} from "../ui/quests";
+import { hudRegions, UiScene, type UiFrame } from "../ui/UiScene";
 import { EntityView, registerSpriteAnims } from "../view/EntityView";
 import { Vfx } from "../view/Vfx";
 import { GROUND_TEXTURE, TILEMAP_KEY, type WorldInit } from "./BootScene";
@@ -119,6 +128,16 @@ export class WorldScene extends Phaser.Scene {
   private inventoryWindow: InventoryWindow | null = null;
   /** B 键打开的背包；在商人处打开出售界面时也会打开。 */
   private bagOpen = false;
+  /** 任务日志（M1-20），L 键打开；和背包（装备栏在同一位置）不同时打开。 */
+  private questLogWindow: QuestLogWindow | null = null;
+  private questLogOpen = false;
+  /** 点了"交付任务"、还没确认：对话窗口显示奖励和"确认交付"（M1-20）。 */
+  private turnInPreview: { npcId: number; questId: string } | null = null;
+  /** NPC 头顶的任务标记：NPC 的 EntityId -> 图片。 */
+  private readonly questMarkers = new Map<
+    number,
+    { img: Phaser.GameObjects.Image; marker: QuestMarker | null }
+  >();
 
   constructor() {
     super("World");
@@ -156,14 +175,22 @@ export class WorldScene extends Phaser.Scene {
     this.overlay = this.add.graphics().setDepth(9500);
     this.vfx = new Vfx(this, this.view);
     this.input_ = new InputController(this, ACTION_BAR_SLOTS);
-    this.npcPanel = new NpcPanel(this.content, {
+    this.npcPanel = new NpcPanel(this.content, this.view, {
       onChoice: (npcId, choiceId) => this.pending.push({ type: "dialogueChoice", npcId, choiceId }),
-      onQuest: (npcId, questId, action) =>
-        this.pending.push({
-          type: action === "accept" ? "acceptQuest" : "turnInQuest",
-          questId,
-          npcId,
-        }),
+      onQuest: (npcId, questId, action) => {
+        // 交付先显示奖励，确认后才发指令（M1-20）
+        if (action === "turnIn") this.turnInPreview = { npcId, questId };
+        else this.pending.push({ type: "acceptQuest", questId, npcId });
+        this.syncPanels();
+      },
+      onConfirmTurnIn: (npcId, questId) => {
+        this.turnInPreview = null;
+        this.pending.push({ type: "turnInQuest", questId, npcId });
+      },
+      onCancelTurnIn: () => {
+        this.turnInPreview = null;
+        this.syncPanels();
+      },
       onCloseDialogue: () => this.pending.push({ type: "closeDialogue" }),
       onCloseShop: () => {
         this.shopNpcId = null;
@@ -181,6 +208,10 @@ export class WorldScene extends Phaser.Scene {
       },
     });
     this.cleanup.push(() => this.inventoryWindow?.destroy());
+    this.questLogWindow = new QuestLogWindow(this.content, this.view, this.game.canvas, () => {
+      this.questLogOpen = false;
+    });
+    this.cleanup.push(() => this.questLogWindow?.destroy());
     this.input.on("pointerdown", (pointer: Phaser.Input.Pointer) => this.onPointerDown(pointer));
     this.snapshotPositions();
     this.syncViews(1, 0);
@@ -228,6 +259,7 @@ export class WorldScene extends Phaser.Scene {
           prompt: this.currentPrompt(),
           levelUp: this.levelUp && this.levelUp.untilMs > this.time.now ? this.levelUp : null,
           bag: bagSummary(this.content, this.state),
+          quests: questTracker(this.content, this.state),
           dialogue: dialogueModel(this.content, this.state),
           shop: shopModel(this.content, this.state, this.shopNpcId),
           inventory: this.currentInventory(),
@@ -261,6 +293,30 @@ export class WorldScene extends Phaser.Scene {
           this.syncPanels();
           return index;
         },
+        /** 右侧任务追踪当前画在画面上的文字（UiScene 的 Phaser 文字对象）。 */
+        trackerText: (): string[] => (this.scene.get("UiOverlay") as UiScene).trackerLines(),
+        /** NPC 头顶的任务标记：画面上的图片帧和是否显示（M1-20）。 */
+        questMarkers: () =>
+          this.state.npcs.map((npc) => {
+            const m = this.questMarkers.get(npc.id);
+            return {
+              npcId: npc.id,
+              defId: npc.defId,
+              marker: m?.marker ?? null,
+              frame: m?.img.visible ? m.img.frame.name : null,
+            };
+          }),
+        /**
+         * 测试布置（M1-20）：把这些任务记为已交付，用来满足前置任务。
+         * 存档 schemaVersion 1 还不存任务进度，冒烟测试用它代替把前面的任务线走一遍。
+         */
+        completeQuests: (ids: string[]): void => {
+          for (const id of ids) {
+            if (!this.state.quests.completed.includes(id)) this.state.quests.completed.push(id);
+          }
+          this.syncPanels();
+          this.syncViews(1, this.time.now);
+        },
         /** 界面层各组件的画面矩形（UiScene 的 hudRegions）。 */
         hudRegions: () => hudRegions(this.scale.width, this.scale.height),
         /** 已从键盘收集、还没被逻辑步消费的指令。 */
@@ -276,7 +332,10 @@ export class WorldScene extends Phaser.Scene {
     // 数字键对应技能栏上的技能（只有已解锁的），与界面上看到的顺序一致
     const slotSkills = this.lastHud?.slots.map((s) => s.skillId) ?? [];
     const panelOpen =
-      dialogueModel(this.content, this.state) !== null || this.shopNpcId !== null || this.bagOpen;
+      dialogueModel(this.content, this.state) !== null ||
+      this.shopNpcId !== null ||
+      this.bagOpen ||
+      this.questLogOpen;
     const skillCommands = this.input_.collect(
       slotSkills,
       this.state.player.cast !== null,
@@ -286,12 +345,22 @@ export class WorldScene extends Phaser.Scene {
     if (skillCommands.some((c) => c.type === "closeDialogue")) {
       this.shopNpcId = null;
       this.bagOpen = false;
+      this.questLogOpen = false;
     }
     this.pending.push(...skillCommands);
     // B：打开或关闭背包；在商人处关背包也就离开了出售界面
     if (this.input_.bagPressed()) {
       this.bagOpen = !this.bagOpen;
       if (!this.bagOpen) this.shopNpcId = null;
+      else this.questLogOpen = false;
+    }
+    // L：打开或关闭任务日志；它和装备栏在同一位置，打开时关掉背包
+    if (this.input_.questLogPressed()) {
+      this.questLogOpen = !this.questLogOpen;
+      if (this.questLogOpen) {
+        this.bagOpen = false;
+        this.shopNpcId = null;
+      }
     }
     // F：和最近的掉落物或 NPC 交互（拾取 / 对话）；太远或背包已满由规则层拒绝并提示
     if (this.input_.interactPressed()) {
@@ -344,7 +413,28 @@ export class WorldScene extends Phaser.Scene {
     const shop = shopModel(this.content, this.state, this.shopNpcId);
     if (!shop) this.shopNpcId = null;
     const dialogue = dialogueModel(this.content, this.state);
-    this.npcPanel?.update(dialogue, shop);
+    // 交付确认只在和同一位 NPC 的对话里、这个任务仍可交付时有效
+    const preview = this.turnInPreview;
+    if (
+      preview &&
+      (dialogue?.npcId !== preview.npcId ||
+        !dialogue.quests.some((q) => q.questId === preview.questId && q.action === "turnIn"))
+    ) {
+      this.turnInPreview = null;
+    }
+    const info: DialogueQuestInfo = { rewards: {}, preview: null };
+    for (const q of dialogue?.quests ?? [])
+      info.rewards[q.questId] = questRewards(this.content, q.questId);
+    if (this.turnInPreview) {
+      const questId = this.turnInPreview.questId;
+      info.preview = { questId, name: this.content.text(this.content.getQuest(questId).nameKey) };
+    }
+    this.npcPanel?.update(dialogue, shop, info);
+    // 背包或出售界面打开时任务日志关闭（同一位置）
+    if (this.bagOpen || shop) this.questLogOpen = false;
+    this.questLogWindow?.update(
+      this.questLogOpen && !dialogue ? questLog(this.content, this.state) : null,
+    );
     const player = this.state.player;
     this.inventoryWindow?.update(dialogue ? null : this.currentInventory(), {
       name: player.name,
@@ -697,6 +787,11 @@ export class WorldScene extends Phaser.Scene {
       this.shadows
         .fillStyle(0x0b1418, 0.35)
         .fillEllipse(view.screenX, view.screenY, rx * 2, ry * 2);
+      this.syncQuestMarker(npc.id, npc.defId, view, time);
+    }
+    // 正在被护送的 NPC 不画，头顶标记也隐藏
+    for (const [id, m] of this.questMarkers) {
+      if (!alive.has(id)) m.img.setVisible(false);
     }
     for (const [id, view] of this.entities) {
       if (!alive.has(id)) {
@@ -733,6 +828,40 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.lastHud = buildHudModel(state, this.content, alpha);
+  }
+
+  /**
+   * NPC 头顶的任务标记（M1-20）：画在名字和头衔上方，缓慢上下浮动。
+   * 可接取"!"、可交付"?"（暖黄），进行中"?"（灰）；没有任务时隐藏。
+   */
+  private syncQuestMarker(npcId: number, defId: string, view: EntityView, time: number): void {
+    const marker = npcQuestMarker(this.content, this.state, defId);
+    let entry = this.questMarkers.get(npcId);
+    if (!marker) {
+      if (entry) {
+        entry.marker = null;
+        entry.img.setVisible(false);
+      }
+      return;
+    }
+    const frame = QUEST_MARKER_FRAME[marker];
+    const atlas = this.view.frameAtlas[frame];
+    if (!atlas) {
+      if (!this.missingFrames.includes(frame)) this.missingFrames.push(frame);
+      return;
+    }
+    if (!entry) {
+      entry = { img: this.add.image(0, 0, atlas, frame).setOrigin(0.5, 1), marker };
+      this.questMarkers.set(npcId, entry);
+    }
+    if (entry.img.frame.name !== frame) entry.img.setTexture(atlas, frame);
+    entry.marker = marker;
+    // 名字两行（约 34 像素）画在 hitArea 顶上 14 像素处，标记再往上
+    const bob = Math.round(2 * Math.sin(time / 320 + npcId));
+    entry.img
+      .setPosition(view.screenX, view.screenY - view.def.hitArea.h - 52 + bob)
+      .setDepth(9001)
+      .setVisible(true);
   }
 
   /** 陷阱画在贴花层（地面之上、阴影之下）；触发或到期后从状态里消失，标记随之销毁。 */
@@ -818,6 +947,7 @@ export class WorldScene extends Phaser.Scene {
       nowMs: this.time.now,
       zoneName: this.content.text(`zone.${MAP_ID}.name`),
       bag: bagSummary(this.content, this.state),
+      quests: questTracker(this.content, this.state),
     };
   }
 
