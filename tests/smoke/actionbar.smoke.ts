@@ -112,10 +112,28 @@ test("技能栏：无目标提示；公共冷却中按另一个技能键会闪�
   const gcd = await hook<State>(page, "getState");
   expect(gcd.player.gcdUntil).toBeGreaterThan(gcd.tick);
 
-  // 公共冷却期间按 1 号键：被拒（onGcd），雾弹那一格闪烁，雾弹没有开始施法
+  // 公共冷却期间按 1 号键：被拒（onGcd），雾弹那一格闪烁，雾弹没有开始施法。
+  // 按键要等到下一个逻辑步才变成 commandRejected，闪烁只持续 500 ms；帧率低时（CI 上约 15 fps）
+  // 松开按键后立刻去读可能还没处理，多等几次往返又可能错过窗口。所以在按键前就开始在页面里逐帧检查，
+  // 在出现 onGcd 拒绝的那一帧同时取界面和规则层状态。
+  const firstRejectFrame = page.waitForFunction(
+    () => {
+      const h = (window as unknown as Record<string, Record<string, () => unknown>>)[
+        "__yuananSmoke"
+      ];
+      if (!h?.["getHud"] || !h["getState"] || !h["getRejects"]) return null;
+      const rejects = h["getRejects"]() as { reason: string }[];
+      if (!rejects.some((r) => r.reason === "onGcd")) return null;
+      return { hud: h["getHud"](), state: h["getState"]() };
+    },
+    undefined,
+    { polling: "raf", timeout: 5_000 },
+  );
   await tap(page, "1");
-  const flashing = await hook<Hud>(page, "getHud");
-  const after = await hook<State>(page, "getState");
+  const { hud: flashing, state: after } = (await (await firstRejectFrame).jsonValue()) as {
+    hud: Hud;
+    state: State;
+  };
   expect(after.tick).toBeLessThan(gcd.player.gcdUntil);
   expect(after.player.cast).toBeNull();
   expect(after.player.gcdUntil).toBe(gcd.player.gcdUntil);
