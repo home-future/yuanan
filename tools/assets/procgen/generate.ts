@@ -16,6 +16,7 @@ import { ANIM_NAMES, MIRRORED_DIRS, DIR8, type AnimName, type Dir8 } from "../..
 import { createImage, encodePng, packAtlas, type Image } from "./image";
 import {
   ANIM_SPECS,
+  bayProp,
   COLORS,
   mistMage,
   rockWall,
@@ -509,10 +510,20 @@ for (const job of SPRITES) {
   frames.push({ name: "shore/decal-shell", img: decal("shell") });
   frames.push({ name: "shore/decal-weed", img: decal("weed") });
   frames.push({ name: "shore/decal-puddle", img: decal("puddle") });
+  // 灯塔湾（M1-07）：港口小镇与潮洞入口的道具
+  frames.push({ name: "shore/house-wall", img: render(bayProp("house-wall", 5), PROP) });
+  frames.push({ name: "shore/fence", img: render(bayProp("fence", 6), PROP) });
+  frames.push({ name: "shore/crate", img: render(bayProp("crate", 7), PROP) });
+  frames.push({ name: "shore/barrel", img: render(bayProp("barrel", 8), PROP) });
+  frames.push({ name: "shore/lamp-post", img: render(bayProp("lamp-post", 9), PROP) });
+  frames.push({ name: "shore/lighthouse", img: render(bayProp("lighthouse", 10), PROP) });
+  frames.push({ name: "shore/cave-wall-a", img: render(bayProp("cave-wall", 11), PROP) });
+  frames.push({ name: "shore/cave-wall-b", img: render(bayProp("cave-wall", 12), PROP) });
+  frames.push({ name: "shore/cave-pillar", img: render(bayProp("cave-pillar", 13), PROP) });
   writeAtlas(
     "shore",
     frames,
-    "礁石墙与贴地装饰；tools/assets/procgen/models.ts 与 generate.ts 渲染",
+    "礁石墙、港口与潮洞道具、贴地装饰；tools/assets/procgen/models.ts 与 generate.ts 渲染",
   );
 }
 
@@ -568,13 +579,17 @@ for (const job of SPRITES) {
   writeAtlas("items", frames, "装备图标；tools/assets/procgen/generate.ts 程序生成");
 }
 
-// 地面图块集：4 张 64×32 横排
+// 地面图块集：8 张 64×32 横排（顺序即 Tiled 图块 id，地图依赖它，只能在末尾追加）
 {
   const tiles = [
     groundTile(0xd8c9a3, 0xb9a881, 1),
     groundTile(0xd0c09a, 0xf0e6cc, 2),
     groundTile(0xbfb08e, 0x8f826a, 3, true),
     groundTile(0x8aa1a6, 0xb5c7c9, 4),
+    groundTile(0x9a7a52, 0x6e5538, 5), // 木栈道
+    groundTile(0x8f8d86, 0x6f6d68, 6), // 石板路
+    groundTile(0x3d7891, 0x8fc3d4, 7), // 海水（不可走）
+    groundTile(0x4a5357, 0x2f3639, 8), // 潮洞地面
   ];
   const sheet = createImage(64 * tiles.length, 32);
   tiles.forEach((t, i) => {
@@ -585,7 +600,8 @@ for (const job of SPRITES) {
   write("assets/game/tiles/shore-ground.png", png);
   ledger.push({
     path: "assets/game/tiles/shore-ground.png",
-    notes: "地面图块集（干沙、沙、湿沙、礁石滩）；generate.ts 程序生成",
+    notes:
+      "地面图块集（干沙、沙、湿沙、礁石滩、木栈道、石板路、海水、潮洞地面）；generate.ts 程序生成",
   });
   report.push(`shore-ground: ${sheet.w}×${sheet.h}，PNG ${(png.length / 1024).toFixed(1)} KB`);
 }

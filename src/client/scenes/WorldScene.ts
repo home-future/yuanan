@@ -40,6 +40,8 @@ const SCHOOL_COLOR: Record<string, string> = {
 
 interface PropView {
   img: Phaser.GameObjects.Image;
+  cell: { x: number; y: number };
+  frame: string;
   depth: number;
   rect: { x: number; y: number; w: number; h: number };
 }
@@ -48,6 +50,8 @@ export interface RenderSnapshot {
   entities: { id: number; spriteId: string; anim: string; dir: string; depth: number }[];
   liveParticles: number;
   missingFrames: string[];
+  /** 当前因遮挡淡出（alpha < 1）的墙和道具。 */
+  fadedProps: { cell: { x: number; y: number }; frame: string; alpha: number }[];
 }
 
 export class WorldScene extends Phaser.Scene {
@@ -231,7 +235,13 @@ export class WorldScene extends Phaser.Scene {
       const depth = depthKey("prop", prop.cell, i);
       img.setDepth(depth);
       const b = img.getBounds();
-      this.props.push({ img, depth, rect: { x: b.x, y: b.y, w: b.width, h: b.height } });
+      this.props.push({
+        img,
+        cell: prop.cell,
+        frame: prop.frame,
+        depth,
+        rect: { x: b.x, y: b.y, w: b.width, h: b.height },
+      });
     });
   }
 
@@ -528,6 +538,9 @@ export class WorldScene extends Phaser.Scene {
       })),
       liveParticles: this.vfx.liveParticles(),
       missingFrames: [...this.missingFrames],
+      fadedProps: this.props
+        .filter((p) => p.img.alpha < 1)
+        .map((p) => ({ cell: p.cell, frame: p.frame, alpha: p.img.alpha })),
     };
   }
 }

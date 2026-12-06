@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { continueCharacter } from "./startPage";
+import { continueCharacter, walkOutOfTown } from "./startPage";
 
 /**
  * 技能栏 1–6 与战斗反馈（M1-21）：8 级雾术师的技能栏按解锁顺序排 5 个技能；
@@ -92,6 +92,7 @@ test("技能栏：无目标提示；公共冷却中按另一个技能键会闪�
   expect(noTarget).toMatchObject({ skillId: "mist-bolt", text: "请先选中一个目标" });
   expect((await hook<State>(page, "getState")).player.cast).toBeNull();
 
+  await walkOutOfTown(page); // 出生点在安全区里，最后放雾弹时怪要在射程内
   const before = await hook<State>(page, "getState");
   await tap(page, "Tab");
   await expect

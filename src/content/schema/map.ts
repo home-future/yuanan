@@ -1,6 +1,14 @@
 import { z } from "zod";
 import { contentId, vec2 } from "./common";
 
+/** 矩形区域，单位为格：左上角 (x, y)，宽 w、高 h。 */
+const rect = z.strictObject({
+  x: z.number(),
+  y: z.number(),
+  w: z.number().positive(),
+  h: z.number().positive(),
+});
+
 /**
  * 规则层使用的地图。由 tiled.ts 从 Tiled 导出的 JSON 转换而来；
  * tiles 用字符行表示格子（"#" 不可走，"." 可走），转换后不再变。
@@ -15,6 +23,12 @@ export const mapSchema = z
     monsterSpawns: z.array(
       z.strictObject({ spawnId: z.string().min(1), monsterId: contentId, pos: vec2 }),
     ),
+    /** 安全区（程序设计 §2.5），玩家复活与存档用。 */
+    safeZones: z.array(rect),
+    /** NPC 的位置；npcId 指向 content/npcs/（M1-14 起做引用检查）。 */
+    npcPlacements: z.array(z.strictObject({ npcId: contentId, pos: vec2 })),
+    /** 采集点；itemId 指向物品（M1-11 起做引用检查）。 */
+    gatherPoints: z.array(z.strictObject({ id: contentId, itemId: contentId, pos: vec2 })),
   })
   .superRefine((map, ctx) => {
     if (map.tiles.length !== map.height) {

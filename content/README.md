@@ -4,7 +4,7 @@
 
 JSON 不能写注释，字段含义看 Schema。
 
-- `maps/`：地图。骨架阶段用字符行（`#` 不可走，`.` 可走），正式地图按 ADR 0004 改用 Tiled 导出。
+- `maps/`：Tiled 导出的 isometric 地图（64×32 图块，图层约定见 `src/content/tiled.ts` 和程序设计 §4.3）。`lighthouse-bay` 是游戏里的灯塔湾；`landing-beach` 是一屏的切片地图，留给单元测试和数值模拟。
 - `monsters/`：怪物。骨架里只有一只训练木桩。
 - `items/`：装备。每件写部位（`slot`）、图标（`iconId`）和各品质的属性加成（`qualities`）；品质越高属性越高，5 个部位 × 3 个品质都要有装备（`pnpm content:check` 检查）。
 - `traps/`：陷阱（`placeTrap` 效果引用），敌人进入触发范围时结算一次。

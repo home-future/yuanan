@@ -1,6 +1,6 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { pngLumaVariance } from "./pngStats";
-import { createCharacter } from "./startPage";
+import { createCharacter, walkOutOfTown } from "./startPage";
 
 /** 画面冒烟（ADR 0009、程序设计 §8 "客户端画面"）：动画状态、粒子预算、截图非空。 */
 
@@ -43,6 +43,8 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
 }
 
 test("等距画面：待机、施法、击杀后的动画与截图", async ({ page }, info) => {
+  // 击杀循环自己最多等 40 秒；CI 机器只有约 7 fps，默认的 30 秒测试超时不够
+  test.setTimeout(90_000);
   const problems: string[] = [];
   page.on("console", (m) => {
     if (m.type() === "error") problems.push(m.text());
@@ -56,11 +58,16 @@ test("等距画面：待机、施法、击杀后的动画与截图", async ({ pa
 
   const first = await snapshot(page);
   expect(first.missingFrames).toEqual([]);
-  expect(first.entities.map((e) => e.spriteId).sort()).toEqual(["mist-mage", "tide-crawler"]);
+  // 灯塔湾有多个刷新点（M1-07）：玩家一个，其余都是潮裔爬行者
+  expect([...new Set(first.entities.map((e) => e.spriteId))].sort()).toEqual([
+    "mist-mage",
+    "tide-crawler",
+  ]);
   expect(first.entities.every((e) => e.anim === "idle")).toBe(true);
   await shot(page, info, "1-idle");
 
   await page.locator("canvas").click({ position: { x: 640, y: 40 } });
+  await walkOutOfTown(page); // 出生点在安全区里，打不到怪
   const s0 = await state(page);
   const playerId = s0.player.id;
   const monsterId = s0.monsters[0]?.id;

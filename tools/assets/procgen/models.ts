@@ -397,3 +397,89 @@ export function rockWall(height: number, seed: number): Model {
   }
   return { prims, yaw: 0 };
 }
+
+/** 灯塔湾的港口与潮洞道具（M1-07）。都是 1×1 格，height 单位为格，不超过 2.3 格（帧高 128 像素）。 */
+export type BayPropKind =
+  | "house-wall"
+  | "fence"
+  | "crate"
+  | "barrel"
+  | "lamp-post"
+  | "lighthouse"
+  | "cave-wall"
+  | "cave-pillar";
+
+const BAY = {
+  plank: 0x9a7a52,
+  plankTop: 0xb89668,
+  plankDark: 0x6e5538,
+  roof: 0x7d4434,
+  roofTop: 0x9a5a44,
+  stone: 0xc9c3b4,
+  stoneTop: 0xe0dacb,
+  lamp: 0xffd27a,
+  cave: 0x3e464d,
+  caveTop: 0x56616a,
+  caveDark: 0x2c3338,
+} as const;
+
+export function bayProp(kind: BayPropKind, seed: number): Model {
+  const box = (min: V3, max: V3, color: number, top: number): Box => ({
+    kind: "box",
+    min,
+    max,
+    color,
+    top,
+  });
+  const rnd = (n: number): number => {
+    const x = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const prims: Prim[] = [];
+  switch (kind) {
+    case "house-wall":
+      // 木板墙加一层红褐色屋檐
+      prims.push(box([-0.5, -0.5, 0], [0.5, 0.5, 1.35], BAY.plank, BAY.plankTop));
+      prims.push(box([-0.5, -0.5, 0.55], [0.5, 0.5, 0.62], BAY.plankDark, BAY.plankDark));
+      prims.push(box([-0.5, -0.5, 1.35], [0.5, 0.5, 1.6], BAY.roof, BAY.roofTop));
+      break;
+    case "fence":
+      prims.push(box([-0.45, -0.08, 0], [-0.3, 0.08, 0.55], BAY.plankDark, BAY.plank));
+      prims.push(box([0.3, -0.08, 0], [0.45, 0.08, 0.55], BAY.plankDark, BAY.plank));
+      prims.push(box([-0.5, -0.06, 0.3], [0.5, 0.06, 0.45], BAY.plank, BAY.plankTop));
+      break;
+    case "crate":
+      prims.push(box([-0.36, -0.36, 0], [0.36, 0.36, 0.68], BAY.plank, BAY.plankTop));
+      prims.push(box([-0.37, -0.37, 0.3], [0.37, 0.37, 0.38], BAY.plankDark, BAY.plankDark));
+      break;
+    case "barrel":
+      prims.push(ball([0, 0, 0.38], [0.3, 0.3, 0.4], BAY.plankDark));
+      prims.push(ball([0, 0, 0.38], [0.31, 0.31, 0.06], COLORS.rockDark));
+      break;
+    case "lamp-post":
+      prims.push(box([-0.07, -0.07, 0], [0.07, 0.07, 1.45], COLORS.rockDark, COLORS.rock));
+      prims.push(ball([0, 0, 1.58], 0.16, BAY.lamp, 0.9));
+      break;
+    case "lighthouse":
+      prims.push(box([-0.48, -0.48, 0], [0.48, 0.48, 1.8], BAY.stone, BAY.stoneTop));
+      prims.push(box([-0.5, -0.5, 0.9], [0.5, 0.5, 1.02], BAY.roof, BAY.roofTop));
+      prims.push(ball([0, 0, 1.98], 0.22, BAY.lamp, 1));
+      break;
+    case "cave-wall":
+      prims.push(box([-0.5, -0.5, 0], [0.5, 0.5, 1.7 + rnd(1) * 0.3], BAY.cave, BAY.caveTop));
+      prims.push(
+        box(
+          [-0.4 + rnd(2) * 0.1, -0.42, 1.6],
+          [0.1 + rnd(3) * 0.2, 0.1 + rnd(4) * 0.2, 1.95 + rnd(5) * 0.2],
+          BAY.caveDark,
+          BAY.caveTop,
+        ),
+      );
+      break;
+    case "cave-pillar":
+      prims.push(ball([0, 0, 0.55], [0.32, 0.32, 0.6], BAY.cave));
+      prims.push(ball([0.05, 0.02, 1.15], [0.18, 0.18, 0.35], BAY.caveTop));
+      break;
+  }
+  return { prims, yaw: 0 };
+}
