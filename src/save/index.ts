@@ -1,6 +1,12 @@
 export { SaveError, type SaveErrorKind } from "./errors";
 export { fromSaveFile, toSaveFile, type LoadParams } from "./codec";
 export { applyMigrations, migrate } from "./migrate";
+export {
+  damagedExportFileName,
+  exportFileName,
+  exportSaveText,
+  importSaveText,
+} from "./exportImport";
 export type { Migration } from "./migrations";
 export {
   LATEST_SCHEMA_VERSION,
