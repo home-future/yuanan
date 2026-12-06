@@ -16,6 +16,7 @@ import { depthKey, occluderAlpha, project, unproject } from "../iso/iso";
 import { MAP_ID } from "../layout";
 import { GameLoop } from "../loop/GameLoop";
 import { SaveScheduler } from "../save/SaveScheduler";
+import { REJECT_FLASH_MS, rejectText } from "../ui/feedback";
 import { ACTION_BAR_SLOTS, buildHudModel, type HudModel } from "../ui/hudModel";
 import { levelUpNotice } from "../ui/levelUp";
 import type { UiFrame } from "../ui/UiScene";
@@ -25,7 +26,6 @@ import { GROUND_TEXTURE, TILEMAP_KEY, type WorldInit } from "./BootScene";
 
 const PROMPT_MS = 1600;
 const INTERRUPT_MS = 900;
-const REJECT_FLASH_MS = 300;
 /** 升级提示和新技能在技能栏上的高亮持续多久。 */
 const LEVEL_UP_MS = 4000;
 
@@ -72,6 +72,8 @@ export class WorldScene extends Phaser.Scene {
   private prompt: { text: string; until: number } | null = null;
   private interrupted: UiFrame["interrupted"] = null;
   private rejectFlash: Record<string, number> = {};
+  /** 只在冒烟测试构建里记录：玩家指令被拒的原因、技能和提示文字。 */
+  private readonly rejectLog: { reason: string; skillId: string | null; text: string }[] = [];
   private levelUp: UiFrame["levelUp"] = null;
   /** 技能 id -> 新解锁高亮到这个时刻（ms）。 */
   private newSkillGlow: Record<string, number> = {};
@@ -160,7 +162,11 @@ export class WorldScene extends Phaser.Scene {
           hud: this.lastHud,
           prompt: this.currentPrompt(),
           levelUp: this.levelUp && this.levelUp.untilMs > this.time.now ? this.levelUp : null,
+          flashing: Object.keys(this.rejectFlash).filter(
+            (id) => (this.rejectFlash[id] ?? 0) > this.time.now,
+          ),
         }),
+        getRejects: () => [...this.rejectLog],
         renderSnapshot: (): RenderSnapshot => this.renderSnapshot(),
         fps: (): number => this.game.loop.actualFps,
       };
@@ -245,10 +251,15 @@ export class WorldScene extends Phaser.Scene {
             this.interrupted = { text, untilMs: time + INTERRUPT_MS };
           }
           break;
-        case "commandRejected":
-          this.setPrompt(this.rejectText(event.reason), time);
+        case "commandRejected": {
+          const text = rejectText(this.content, event.reason, player.resource?.kind ?? null);
+          this.setPrompt(text, time);
           if (event.skillId) this.rejectFlash[event.skillId] = time + REJECT_FLASH_MS;
+          if (SMOKE_HOOKS) {
+            this.rejectLog.push({ reason: event.reason, skillId: event.skillId ?? null, text });
+          }
           break;
+        }
         default:
           break;
       }
@@ -292,16 +303,6 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     this.vfx.launch(vfx, source.chest(), () => target.chest(), time, arrive);
-  }
-
-  /** 被拒提示；资源不足时按职业资源说"法力不足"或"怒意不足"。 */
-  private rejectText(reason: string): string {
-    const kind = this.state.player.resource?.kind;
-    if (reason === "noResource" && kind) {
-      const key = `ui.reject.noResource.${kind}`;
-      if (key in this.content.strings) return this.content.text(key);
-    }
-    return this.content.text(`ui.reject.${reason}`);
   }
 
   private setPrompt(text: string, time: number): void {
