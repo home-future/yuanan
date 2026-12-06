@@ -6,6 +6,7 @@ import { aiSystem } from "./systems/ai";
 import { castingSystem } from "./systems/casting";
 import { commandsSystem } from "./systems/commands";
 import { deathSystem } from "./systems/deaths";
+import { emptyInventory } from "./systems/loot";
 import { moveSystem } from "./systems/movement";
 import { resourceSystem } from "./systems/resources";
 import { spawnSystem } from "./systems/spawn";
@@ -94,6 +95,8 @@ export function createNewGame(content: ContentDb, params: NewGameParams): GameSt
       level,
       xp: params.xp ?? 0,
       equipment: {},
+      inventory: emptyInventory(),
+      gold: 0,
       targetId: null,
       moveDir: null,
     },
@@ -112,7 +115,7 @@ export function canSave(state: GameState): boolean {
 /**
  * 主循环入口：每次推进一个 tick（50 ms）。就地修改 state 并返回事件（程序设计 §2.4、§3.3）。
  * 时间推进由调用方控制，接口里没有 dt，也不读系统时钟。
- * 顺序固定（§3.2）：指令、移动、陷阱触发、施法、AI、状态、资源、死亡、刷新。
+ * 顺序固定（§3.2）：指令、移动、陷阱触发、施法、AI、状态、资源、死亡（经验、掉落）、刷新。
  * 陷阱触发紧跟移动：怪物这个 tick 走进触发范围，这个 tick 就生效。
  */
 export function step(
@@ -129,7 +132,7 @@ export function step(
   aiSystem(state, content, events); // 4. 怪物 AI
   statusSystem(state, content, events); // 5. 状态
   resourceSystem(state, content); // 6. 资源
-  deathSystem(state, content, events); // 7. 死亡、经验
+  deathSystem(state, content, events); // 7. 死亡、经验、掉落
   spawnSystem(state, content); // 8. 重生
 
   state.tick += 1;

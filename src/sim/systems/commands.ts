@@ -3,6 +3,7 @@ import { distance } from "../geometry";
 import { getMonster } from "../combatants";
 import type { Command, GameState, SimEvent } from "../types";
 import { beginSkill, cancelCast, checkUseSkill } from "./casting";
+import { pickUp, sellItem } from "./loot";
 
 function isFiniteNumber(n: unknown): n is number {
   return typeof n === "number" && Number.isFinite(n);
@@ -78,6 +79,25 @@ export function commandsSystem(
       case "cancelCast":
         cancelCast(player, events);
         break;
+
+      case "interact": {
+        const reason = pickUp(state, content, player, command.targetId, events);
+        if (reason) events.push({ type: "commandRejected", reason });
+        break;
+      }
+
+      case "sell": {
+        const reason = sellItem(
+          state,
+          content,
+          player,
+          command.inventoryIndex,
+          command.npcId,
+          events,
+        );
+        if (reason) events.push({ type: "commandRejected", reason });
+        break;
+      }
     }
   }
 }

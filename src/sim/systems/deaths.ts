@@ -1,11 +1,12 @@
 import { bossDefeatedFlag, type ContentDb } from "../../content";
 import type { GameState, SimEvent } from "../types";
 import { clearForcedTarget } from "../threat";
+import { dropLoot } from "./loot";
 import { addXp, xpForKill } from "./progression";
 
 /**
  * step 第 7 步：统一处理本 tick 内标记为 dead 的战斗者（respawnAt 为 null 表示还没处理）。
- * 怪物：发经验、清空施法和状态、安排重生。首领不重生：respawnAt 保持 null，写入世界标记 boss.<id>.defeated，
+ * 怪物：发经验、掷掉落表（M1-12）、清空施法和状态、安排重生。首领不重生：respawnAt 保持 null，写入世界标记 boss.<id>.defeated，
  * 之后靠这个标记跳过（M1-09）。玩家：清空施法和状态、安排复活。
  */
 export function deathSystem(state: GameState, content: ContentDb, events: SimEvent[]): void {
@@ -30,6 +31,7 @@ export function deathSystem(state: GameState, content: ContentDb, events: SimEve
     if (!player.dead) {
       addXp(state, content, xpForKill(content, player.level, def.level, def.xpReward), events);
     }
+    dropLoot(state, content, monster, events);
   }
 
   if (player.dead && player.respawnAt === null) {

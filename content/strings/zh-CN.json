@@ -52,7 +52,7 @@
   "ui.level": "等级 {level}",
   "ui.xp": "经验 {xp}/{need}",
   "ui.mana": "法力",
-  "ui.hint.controls": "WASD / 方向键：移动　点击或 Tab：选中目标　数字键：技能　Esc：取消施法",
+  "ui.hint.controls": "WASD / 方向键：移动　点击或 Tab：选中目标　数字键：技能　Esc：取消施法　F 或点击掉落物：拾取",
   "ui.dead": "你被击败了，稍后在出生点复活",
   "ui.interrupted.moved": "施法被打断：移动",
   "ui.interrupted.interrupted": "施法被打断",
@@ -96,5 +96,13 @@
   "skill.anchor-slam.name": "沉锚重砸",
   "skill.rust-chain.name": "锈蚀锁链",
   "status.rusted.name": "锈蚀",
-  "monster.rust-anchor.name": "锈锚"
+  "monster.rust-anchor.name": "锈锚",
+  "ui.reject.inventoryFull": "背包已满，物品留在地上",
+  "ui.reject.notMerchant": "这里没有商人",
+  "ui.quality.common": "普通",
+  "ui.quality.fine": "精良",
+  "ui.quality.rare": "稀有",
+  "ui.loot.picked": "拾取：{item}（{quality}）",
+  "ui.loot.sold": "出售{item}（{quality}），获得 {gold} 金币",
+  "ui.bag.summary": "背包 {used}/{size}　金币 {gold}"
 }

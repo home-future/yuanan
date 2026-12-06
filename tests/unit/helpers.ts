@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { buildContentDb, type ContentDb, type RawContent } from "../../src/content";
 import {
   createNewGame,
+  emptyInventory,
   playerStats,
   step,
   type Command,
@@ -130,6 +131,8 @@ export function addAlly(
     level,
     xp: 0,
     equipment: {},
+    inventory: emptyInventory(),
+    gold: 0,
     targetId: null,
     moveDir: null,
   };

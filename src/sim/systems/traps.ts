@@ -13,6 +13,10 @@ export function trapSystem(state: GameState, content: ContentDb, events: SimEven
   if (state.groundObjects.length === 0) return;
   const remaining: typeof state.groundObjects = [];
   for (const obj of state.groundObjects) {
+    if (obj.kind !== "trap") {
+      remaining.push(obj);
+      continue;
+    }
     if (state.tick >= obj.expiresAt) continue;
     const def = content.getTrap(obj.trapId);
     const owner = getCombatant(state, obj.ownerId);

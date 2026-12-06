@@ -9,3 +9,6 @@ export const MONSTER_HALF_SIZE = 0.4;
 
 /** 玩家 EntityId 固定为 1，怪物从 2 开始。 */
 export const PLAYER_ID = 1;
+
+/** 背包格数（GDD §6、程序设计 §5.2：slots 长度恒为 20）。 */
+export const INVENTORY_SIZE = 20;

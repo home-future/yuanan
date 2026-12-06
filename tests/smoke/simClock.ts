@@ -218,7 +218,7 @@ export async function walk<S = SimState>(
 export async function press(
   page: Page,
   key: string,
-  command: { type: "useSkill"; skillId?: string } | { type: "cycleTarget" },
+  command: { type: "useSkill"; skillId?: string } | { type: "cycleTarget" } | { type: "interact" },
 ): Promise<void> {
   await page.keyboard.down(key);
   try {

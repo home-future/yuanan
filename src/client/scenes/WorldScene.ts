@@ -20,6 +20,14 @@ import { SaveScheduler } from "../save/SaveScheduler";
 import { REJECT_FLASH_MS, rejectText } from "../ui/feedback";
 import { ACTION_BAR_SLOTS, buildHudModel, type HudModel } from "../ui/hudModel";
 import { levelUpNotice } from "../ui/levelUp";
+import {
+  bagSummary,
+  LOOT_GLOW_COLOR,
+  lootObjects,
+  nearestLoot,
+  pickedText,
+  soldText,
+} from "../ui/loot";
 import type { UiFrame } from "../ui/UiScene";
 import { EntityView, registerSpriteAnims } from "../view/EntityView";
 import { Vfx } from "../view/Vfx";
@@ -81,6 +89,8 @@ export class WorldScene extends Phaser.Scene {
   private props: PropView[] = [];
   /** 地上的陷阱：GroundObject id -> 贴地标记（VfxDef.groundMark 的帧）。 */
   private readonly groundMarks = new Map<number, Phaser.GameObjects.Image>();
+  /** 地上的掉落物：GroundObject id -> 物品图标（M1-12）。 */
+  private readonly lootIcons = new Map<number, Phaser.GameObjects.Image>();
   private missingFrames: string[] = [];
   private prompt: { text: string; until: number } | null = null;
   private interrupted: UiFrame["interrupted"] = null;
@@ -177,6 +187,7 @@ export class WorldScene extends Phaser.Scene {
           hud: this.lastHud,
           prompt: this.currentPrompt(),
           levelUp: this.levelUp && this.levelUp.untilMs > this.time.now ? this.levelUp : null,
+          bag: bagSummary(this.content, this.state),
           flashing: Object.keys(this.rejectFlash).filter(
             (id) => (this.rejectFlash[id] ?? 0) > this.time.now,
           ),
@@ -211,6 +222,11 @@ export class WorldScene extends Phaser.Scene {
     const slotSkills = this.lastHud?.slots.map((s) => s.skillId) ?? [];
     const skillCommands = this.input_.collect(slotSkills, this.state.player.cast !== null);
     this.pending.push(...skillCommands);
+    // F：拾取最近的掉落物；太远或背包已满由规则层拒绝并提示
+    if (this.input_.interactPressed()) {
+      const loot = nearestLoot(this.state);
+      if (loot) this.pending.push({ type: "interact", targetId: loot.id });
+    }
 
     // 规则层按真实时间推进（程序设计 §3.1），用未平滑的帧间隔 rawDelta，上限由 GameLoop 管：
     // Phaser 平滑后的 delta 在启动和切回标签页后的 120 帧内被压到 16.7 ms，单帧超过 200 ms 时
@@ -324,6 +340,12 @@ export class WorldScene extends Phaser.Scene {
             this.interrupted = { text, untilMs: time + INTERRUPT_MS };
           }
           break;
+        case "loot":
+          this.setPrompt(pickedText(this.content, event.item), time);
+          break;
+        case "itemSold":
+          this.setPrompt(soldText(this.content, event.item, event.gold), time);
+          break;
         case "commandRejected": {
           const text = rejectText(this.content, event.reason, player.resource?.kind ?? null);
           this.setPrompt(text, time);
@@ -409,6 +431,16 @@ export class WorldScene extends Phaser.Scene {
     }
     if (best) {
       this.pending.push({ type: "selectTarget", targetId: best.id });
+      return;
+    }
+    // 点地上的掉落物：拾取（取画在最前面的那个）
+    let picked: { id: number; depth: number } | null = null;
+    for (const [id, icon] of this.lootIcons) {
+      if (!icon.getBounds().contains(pointer.worldX, pointer.worldY)) continue;
+      if (!picked || icon.depth > picked.depth) picked = { id, depth: icon.depth };
+    }
+    if (picked) {
+      this.pending.push({ type: "interact", targetId: picked.id });
       return;
     }
     // 地面格坐标留给地面目标技能（M1 切片没有）
@@ -515,6 +547,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.syncGroundMarks();
+    this.syncLoot(time);
 
     // 施法时在施法者身上播放 castLoop 粒子（每 100 ms 一次）
     for (const { c } of this.combatants()) {
@@ -547,6 +580,7 @@ export class WorldScene extends Phaser.Scene {
   private syncGroundMarks(): void {
     const present = new Set<number>();
     for (const obj of this.state.groundObjects) {
+      if (obj.kind !== "trap") continue;
       present.add(obj.id);
       if (this.groundMarks.has(obj.id)) continue;
       const frame = this.view.vfx[obj.skillId]?.groundMark?.frame;
@@ -560,6 +594,43 @@ export class WorldScene extends Phaser.Scene {
       if (present.has(id)) continue;
       img.destroy();
       this.groundMarks.delete(id);
+    }
+  }
+
+  /**
+   * 掉落物：物品图标立在倒下的位置稍靠前（画在尸体前面），脚下按品质画一圈微光。
+   * 拾取后从状态里消失，图标随之销毁。
+   */
+  private syncLoot(time: number): void {
+    const present = new Set<number>();
+    for (const obj of lootObjects(this.state)) {
+      present.add(obj.id);
+      const at = { x: obj.pos.x + 0.35, y: obj.pos.y + 0.35 };
+      const { sx, sy } = project(at);
+      const pulse = 1 + 0.12 * Math.sin(time / 220 + obj.id);
+      this.shadows
+        .fillStyle(LOOT_GLOW_COLOR[obj.item.quality], 0.45)
+        .fillEllipse(sx, sy, 34 * pulse, 16 * pulse);
+      if (this.lootIcons.has(obj.id)) continue;
+      const frame = this.content.items[obj.item.defId]?.iconId;
+      const atlas = frame === undefined ? undefined : this.view.frameAtlas[frame];
+      if (frame === undefined || !atlas) {
+        if (frame !== undefined && !this.missingFrames.includes(frame)) {
+          this.missingFrames.push(frame);
+        }
+        continue;
+      }
+      const img = this.add
+        .image(sx, sy, atlas, frame)
+        .setOrigin(0.5, 0.85)
+        .setScale(0.6)
+        .setDepth(depthKey("entity", at, obj.id));
+      this.lootIcons.set(obj.id, img);
+    }
+    for (const [id, img] of this.lootIcons) {
+      if (present.has(id)) continue;
+      img.destroy();
+      this.lootIcons.delete(id);
     }
   }
 
@@ -587,6 +658,7 @@ export class WorldScene extends Phaser.Scene {
       newSkillGlow: this.newSkillGlow,
       nowMs: this.time.now,
       zoneName: this.content.text(`zone.${MAP_ID}.name`),
+      bag: bagSummary(this.content, this.state),
     };
   }
 

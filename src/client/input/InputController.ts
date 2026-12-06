@@ -6,13 +6,14 @@ type KeyList = Phaser.Input.Keyboard.Key[];
 
 /**
  * 键盘到 Command 的映射：移动（WASD 按屏幕方向，经 screenDirToSim 换成规则层方向）、
- * 技能栏 1–6 号键、Tab 切换目标、Esc 取消施法。
+ * 技能栏 1–6 号键、Tab 切换目标、Esc 取消施法、F 拾取（拾取哪一个由场景决定，见 interactPressed）。
  */
 export class InputController {
   private readonly move: { up: KeyList; down: KeyList; left: KeyList; right: KeyList };
   private readonly skillKeys: Phaser.Input.Keyboard.Key[];
   private readonly tab: Phaser.Input.Keyboard.Key;
   private readonly esc: Phaser.Input.Keyboard.Key;
+  private readonly interact: Phaser.Input.Keyboard.Key;
   private lastDirKey = "0,0";
 
   constructor(scene: Phaser.Scene, slotCount: number) {
@@ -29,6 +30,7 @@ export class InputController {
     this.skillKeys = digits.slice(0, slotCount).map((code) => kb.addKey(code));
     this.tab = kb.addKey(K.TAB);
     this.esc = kb.addKey(K.ESC);
+    this.interact = kb.addKey(K.F);
     kb.addCapture([K.TAB, K.UP, K.DOWN, K.LEFT, K.RIGHT]); // 不让浏览器抢走这些键
   }
 
@@ -58,5 +60,10 @@ export class InputController {
       );
     }
     return commands;
+  }
+
+  /** 本帧是否按下了交互键 F（每次按下只返回一次 true）。 */
+  interactPressed(): boolean {
+    return Phaser.Input.Keyboard.JustDown(this.interact);
   }
 }

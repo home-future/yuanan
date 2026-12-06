@@ -8,5 +8,11 @@
   "xpToNext": [50, 100, 150, 200, 250, 300, 350, 400, 450],
   "xpLevelDiffStep": 0.1,
   "xpScaleMax": 1.5,
-  "playerRespawnTicks": 60
+  "playerRespawnTicks": 60,
+  "interactRange": 2,
+  "sellPrice": {
+    "common": 5,
+    "fine": 15,
+    "rare": 40
+  }
 }
