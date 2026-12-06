@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { ContentDb, PresentationDb } from "../../content";
 import { FALLBACK_ICON_COLOR, ICON_COLORS, PALETTE } from "../view/placeholderArt";
+import { rejectFlashOn } from "./feedback";
 import { ACTION_BAR_SLOTS, type HudModel } from "./hudModel";
 
 /** WorldScene 每帧交给界面的数据。 */
@@ -34,6 +35,8 @@ const RES_COLOR = { mana: PALETTE.mana, rage: 0xc4473a, focus: 0xf2c14e } as con
 /** 界面层（程序设计 §6.6），不随相机移动。全部从 UiFrame 画出，自己不保存游戏状态。 */
 export class UiScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
+  /** 画在技能图标之上（深度 2）：冷却转圈、被拒闪烁的边框。 */
+  private fg!: Phaser.GameObjects.Graphics;
   private source: (() => UiFrame | null) | null = null;
   private content!: ContentDb;
   private view!: PresentationDb;
@@ -56,6 +59,7 @@ export class UiScene extends Phaser.Scene {
 
   create(): void {
     this.g = this.add.graphics();
+    this.fg = this.add.graphics().setDepth(2);
     const base = { fontFamily: "sans-serif", fontSize: "13px", color: PALETTE.text };
     const text = (
       key: string,
@@ -160,6 +164,7 @@ export class UiScene extends Phaser.Scene {
     if (!frame) return;
     const g = this.g;
     g.clear();
+    this.fg.clear();
     this.drawPlayer(frame);
     this.drawTarget(frame);
     this.drawActionBar(frame);
@@ -286,14 +291,17 @@ export class UiScene extends Phaser.Scene {
         const cx = x + SLOT / 2;
         const cy = y + SLOT / 2;
         const start = -Math.PI / 2 + Math.PI * 2 * (1 - slot.sweep);
-        this.g
+        this.fg
           .fillStyle(0x000000, 0.62)
           .slice(cx, cy, SLOT / 2 - 1, start, Math.PI * 1.5, false)
           .fillPath();
       }
-      const flashing = (f.rejectFlash[slot.skillId] ?? 0) > f.nowMs;
+      // 被拒（公共冷却中、冷却中、资源不足、距离不够、无目标）：红框加图标染红，闪两下
+      const flashing = rejectFlashOn(f.rejectFlash[slot.skillId], f.nowMs);
+      if (flashing) icon.setTint(0xff6a5a);
+      else icon.clearTint();
       const edge = flashing ? 0xff5a4a : slot.onGcd ? PALETTE.lamp : 0x6f8796;
-      this.g.lineStyle(flashing ? 3 : 2, edge, 1).strokeRoundedRect(x, y, SLOT, SLOT, 6);
+      this.fg.lineStyle(flashing ? 3 : 2, edge, 1).strokeRoundedRect(x, y, SLOT, SLOT, 6);
       if ((f.newSkillGlow[slot.skillId] ?? 0) > f.nowMs) {
         // 刚解锁的技能：金色外框呼吸闪烁
         const pulse = 0.75 + 0.25 * Math.sin(f.nowMs / 140);
