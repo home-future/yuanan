@@ -22,6 +22,7 @@ import { GameLoop } from "../loop/GameLoop";
 import { SaveScheduler } from "../save/SaveScheduler";
 import { REJECT_FLASH_MS, rejectText } from "../ui/feedback";
 import { ACTION_BAR_SLOTS, buildHudModel, type HudModel } from "../ui/hudModel";
+import { deathNotice } from "../ui/death";
 import { levelUpNotice } from "../ui/levelUp";
 import {
   bagSummary,
@@ -257,6 +258,9 @@ export class WorldScene extends Phaser.Scene {
         getHud: () => ({
           hud: this.lastHud,
           prompt: this.currentPrompt(),
+          death: deathNotice(this.content, this.state),
+          /** 画面正中死亡提示的 Phaser 文字对象当前显示的内容。 */
+          deathText: (this.scene.get("UiOverlay") as UiScene).deathText(),
           levelUp: this.levelUp && this.levelUp.untilMs > this.time.now ? this.levelUp : null,
           bag: bagSummary(this.content, this.state),
           quests: questTracker(this.content, this.state),
@@ -283,6 +287,14 @@ export class WorldScene extends Phaser.Scene {
          */
         placePlayerNear: (entityId: number, dist: number): boolean =>
           this.placePlayerNearForSmoke(entityId, dist),
+        /**
+         * 测试布置（M1-22）：让玩家倒下（生命归零），死亡在下一个逻辑步由规则层统一处理。
+         * 冒烟构建把怪物血量调低了，靠怪打死玩家既慢又不稳定，冒烟测试用它代替。
+         */
+        killPlayer: (): void => {
+          this.state.player.hp = 0;
+          this.state.player.dead = true;
+        },
         /**
          * 测试布置（M1-13）：把一件物品放进背包第一个空格，返回格下标；背包满时返回 -1。
          * 存档 schemaVersion 1 还不存背包，冒烟测试用它代替打怪拾取。
@@ -939,7 +951,7 @@ export class WorldScene extends Phaser.Scene {
       playerSpriteId: this.content.getClass(this.state.player.classId).spriteId,
       targetSpriteId: target ? this.content.getMonster(target.defId).spriteId : null,
       prompt: this.currentPrompt(),
-      playerDead: this.state.player.dead,
+      deathNotice: deathNotice(this.content, this.state),
       interrupted: this.interrupted,
       rejectFlash: this.rejectFlash,
       levelUp: this.levelUp,
