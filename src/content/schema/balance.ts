@@ -19,6 +19,8 @@ export const balanceSchema = z.strictObject({
   playerRespawnTicks: ticks,
   /** 拾取掉落物、与 NPC 交易时，玩家与对象的最大距离（格）。 */
   interactRange: z.number().positive(),
+  /** 采集点被采过之后多久可以再采（M1-15）。 */
+  gatherRespawnTicks: ticks,
   /** 卖给商人的价格（金币），按品质（M1-12）。 */
   sellPrice: z.strictObject({
     common: z.number().int().nonnegative(),

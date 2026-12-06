@@ -1,10 +1,12 @@
-import type { ContentDb } from "../../content";
+import { QUALITIES, type ContentDb } from "../../content";
 import { INVENTORY_SIZE } from "../constants";
 import { distance } from "../geometry";
 import { nextFloat } from "../rng";
 import { equipItem, unequipItem } from "../stats";
 import type {
+  ContentId,
   EntityId,
+  GatherPointState,
   GameState,
   ItemInstance,
   LootObject,
@@ -24,6 +26,8 @@ import type {
  * - 出售：把背包某一格卖给商人（vendor 为 true 的 NPC），按品质得金币（balance.sellPrice），那一格变空。
  * - 穿脱（M1-13）：穿上背包里的装备，换下来的装备放回同一格；卸下装备放进第一个空格，背包满时拒绝。
  *   属性重算在 stats.ts。
+ * - 采集（M1-15）：玩家在 interactRange 格内对采集点 interact，得到一件该点的物品（最低品质），放进第一个空格；
+ *   之后 gatherRespawnTicks 内不能再采（notReady）。背包满时拒绝，采集点不变。
  */
 
 /** 一个空背包。 */
@@ -181,5 +185,52 @@ export function unequipToBag(
   const item = unequipItem(player, content, slot);
   if (!item) return "invalid";
   player.inventory[free] = item;
+  return null;
+}
+
+/** 只按 id 给出的物品（采集、任务奖励）：取物品定义里最低的品质。 */
+export function baseItem(content: ContentDb, itemId: ContentId): ItemInstance {
+  const def = content.getItem(itemId);
+  const quality = QUALITIES.find((q) => def.qualities[q] !== undefined) ?? "common";
+  return { defId: itemId, quality };
+}
+
+/** 按地图的采集点生成采集点实体，从 firstId 开始分配 EntityId。 */
+export function spawnGatherPoints(
+  content: ContentDb,
+  mapId: ContentId,
+  firstId: EntityId,
+): GatherPointState[] {
+  return content.getMap(mapId).gatherPoints.map((point, i) => ({
+    id: firstId + i,
+    pointId: point.id,
+    itemId: point.itemId,
+    pos: { x: point.pos.x, y: point.pos.y },
+    readyAt: 0,
+  }));
+}
+
+export function getGatherPoint(state: GameState, id: EntityId): GatherPointState | undefined {
+  return state.gatherPoints.find((g) => g.id === id);
+}
+
+/** 采集一次。被拒时不改状态（采集点、背包都不动），返回拒绝原因。 */
+export function gather(
+  state: GameState,
+  content: ContentDb,
+  player: PlayerState,
+  point: GatherPointState,
+  events: SimEvent[],
+): RejectReason | null {
+  if (player.dead) return "dead";
+  if (!(point.itemId in content.items)) return "invalid";
+  if (distance(player.pos, point.pos) > content.balance.interactRange) return "outOfRange";
+  if (state.tick < point.readyAt) return "notReady";
+  const slot = firstFreeSlot(player.inventory);
+  if (slot < 0) return "inventoryFull";
+  const item = baseItem(content, point.itemId);
+  player.inventory[slot] = item;
+  point.readyAt = state.tick + content.balance.gatherRespawnTicks;
+  events.push({ type: "gathered", objectId: point.id, item, inventoryIndex: slot });
   return null;
 }

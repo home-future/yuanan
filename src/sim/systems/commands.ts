@@ -3,8 +3,9 @@ import { distance } from "../geometry";
 import { getMonster } from "../combatants";
 import type { Command, GameState, SimEvent } from "../types";
 import { beginSkill, cancelCast, checkUseSkill } from "./casting";
-import { equipFromBag, pickUp, sellItem, unequipToBag } from "./loot";
+import { equipFromBag, gather, getGatherPoint, pickUp, sellItem, unequipToBag } from "./loot";
 import { chooseDialogue, closeDialogue, getNpc, talkTo } from "./npcs";
+import { acceptQuest, turnInQuest } from "./quests";
 
 function isFiniteNumber(n: unknown): n is number {
   return typeof n === "number" && Number.isFinite(n);
@@ -83,9 +84,12 @@ export function commandsSystem(
 
       case "interact": {
         const npc = getNpc(state, command.targetId);
+        const point = npc ? undefined : getGatherPoint(state, command.targetId);
         const reason = npc
           ? talkTo(state, content, player, npc, events)
-          : pickUp(state, content, player, command.targetId, events);
+          : point
+            ? gather(state, content, player, point, events)
+            : pickUp(state, content, player, command.targetId, events);
         if (reason) events.push({ type: "commandRejected", reason });
         break;
       }
@@ -100,6 +104,14 @@ export function commandsSystem(
           events,
         );
         if (reason) events.push({ type: "commandRejected", reason });
+        break;
+      }
+
+      case "acceptQuest":
+      case "turnInQuest": {
+        const apply = command.type === "acceptQuest" ? acceptQuest : turnInQuest;
+        const reason = apply(state, content, player, command.questId, command.npcId, events);
+        if (reason) events.push({ type: "commandRejected", reason, questId: command.questId });
         break;
       }
 

@@ -10,6 +10,7 @@ import {
   mapSchema,
   monsterSchema,
   npcSchema,
+  questSchema,
   skillSchema,
   statusSchema,
   trapSchema,
@@ -20,6 +21,7 @@ import {
   type MapData,
   type MonsterDef,
   type NpcDef,
+  type QuestDef,
   type SkillDef,
   type StatusDef,
   type TrapDef,
@@ -42,6 +44,8 @@ export interface RawContent {
   loot: Record<string, unknown>;
   /** NPC（content/npcs/，M1-14）。 */
   npcs: Record<string, unknown>;
+  /** 任务（content/quests/<任务线>/，M1-15）。 */
+  quests: Record<string, unknown>;
   balance: Record<string, unknown>;
   strings: Record<string, unknown>;
 }
@@ -465,6 +469,49 @@ export function checkNpcRoster(content: Pick<ContentDb, "npcs" | "maps">): strin
   return errors;
 }
 
+/**
+ * 任务 → NPC、怪物、物品、前置任务（程序设计 §4.2 第 3 条），以及文字键。
+ * 前置链无环、交付 NPC 在地图上等可达性检查（§4.2 第 5 条）属于 M1-17。
+ */
+function checkQuests(
+  quests: Record<string, QuestDef>,
+  npcs: Record<string, NpcDef>,
+  monsters: Record<string, MonsterDef>,
+  items: Record<string, ItemDef>,
+  strings: Record<string, string>,
+  errors: string[],
+): void {
+  for (const quest of Object.values(quests)) {
+    const where = `quests/${quest.id}.json`;
+    const keys = [
+      quest.nameKey,
+      quest.dialogueKeys.offer,
+      quest.dialogueKeys.progress,
+      quest.dialogueKeys.complete,
+    ];
+    for (const key of keys) {
+      if (!(key in strings)) errors.push(`${where}: 文字键 "${key}" 不存在`);
+    }
+    for (const npcId of [quest.giverNpcId, quest.turnInNpcId]) {
+      if (!(npcId in npcs)) errors.push(`${where}: 引用了不存在的 NPC "${npcId}"`);
+    }
+    for (const id of quest.requiresQuestIds) {
+      if (!(id in quests)) errors.push(`${where}: 前置任务 "${id}" 不存在`);
+    }
+    for (const objective of quest.objectives) {
+      if (objective.kind === "kill" && !(objective.monsterId in monsters)) {
+        errors.push(`${where}: 击杀目标引用了不存在的怪物 "${objective.monsterId}"`);
+      }
+      if (objective.kind === "collect" && !(objective.itemId in items)) {
+        errors.push(`${where}: 收集目标引用了不存在的物品 "${objective.itemId}"`);
+      }
+    }
+    for (const itemId of quest.rewards.itemIds) {
+      if (!(itemId in items)) errors.push(`${where}: 奖励引用了不存在的物品 "${itemId}"`);
+    }
+  }
+}
+
 /** Schema 校验、文件名与 id 一致、引用完整性、地图可达性。 */
 export function validateContent(raw: RawContent): ValidationResult {
   const errors: string[] = [];
@@ -477,6 +524,7 @@ export function validateContent(raw: RawContent): ValidationResult {
   const items = parseKind<ItemDef>("items", itemSchema, raw.items, errors);
   const loot = parseKind<LootTableDef>("loot", lootTableSchema, raw.loot, errors);
   const npcs = parseKind<NpcDef>("npcs", npcSchema, raw.npcs, errors);
+  const quests = parseKind<QuestDef>("quests", questSchema, raw.quests, errors);
   const balances = parseKind<Balance>("balance", balanceSchema, raw.balance, errors);
 
   const stringsRaw = raw.strings["zh-CN"];
@@ -502,6 +550,7 @@ export function validateContent(raw: RawContent): ValidationResult {
   checkItems(items, strings, errors);
   checkLoot(loot, items, errors);
   checkNpcs(npcs, strings, errors);
+  checkQuests(quests, npcs, monsters, items, strings, errors);
 
   if (errors.length > 0 || !balance) return { ok: false, db: null, errors };
   return {
@@ -516,6 +565,7 @@ export function validateContent(raw: RawContent): ValidationResult {
       items,
       loot,
       npcs,
+      quests,
       balance,
       strings,
     }),

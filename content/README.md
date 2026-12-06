@@ -9,6 +9,7 @@ JSON 不能写注释，字段含义看 Schema。
 - `loot/`：掉落表。每次击杀以 `dropChance` 的概率掉一件，按 `weight` 从 `entries` 里抽（物品 + 品质）；掷骰与背包在 M1-12 实现。
 - `items/`：装备。每件写部位（`slot`）、图标（`iconId`）和各品质的属性加成（`qualities`）；品质越高属性越高，5 个部位 × 3 个品质都要有装备（`pnpm content:check` 检查）。
 - `npcs/`：NPC（M1-14）。名字、头衔和对话文字都写成 `strings/zh-CN.json` 的键；`dialogue` 是对话节点列表，第一个是开场白，每个选项写 `next`（转到另一个节点）或 `opensShop: true`（打开出售界面，只有 `vendor: true` 的商人可以用），都不写就是结束对话。位置在地图的 `npcs` 对象层；`pnpm content:check` 要求正好 8 个 NPC、都在地图上有位置，商人的对话里必须有出售选项。精灵 `npc-<id>` 由 `pnpm assets:render` 生成，只有 idle、walk。
+- `quests/<任务线>/`：任务（M1-15）。`type` 目前为 `kill` 或 `collect`（护送、对话在 M1-16 加入），`objectives` 的每个目标的 `kind` 要与 `type` 一致，按顺序完成；`giverNpcId` / `turnInNpcId` 指向 `npcs/`，`requiresLevel` 与 `requiresQuestIds`（必须已交付）决定能否接取；`rewards` 写经验、金币和物品 id（按物品最低品质发放，每件占一格背包，背包放不下时拒绝交付）。收集目标在交付时从背包收走对应件数。`nameKey` 和 `dialogueKeys` 都是 `strings/zh-CN.json` 的键。地图 `gather` 图层的采集点 interact 一次给一件物品，`balance/global.json` 的 `gatherRespawnTicks` 后才能再采。
 - `traps/`：陷阱（`placeTrap` 效果引用），敌人进入触发范围时结算一次。
 - `sprites/`：精灵定义（ADR 0009），由 `pnpm assets:render` 与图集一起生成。
 - `vfx/skills/`：每个技能一份特效定义；`vfx/particles/`：粒子预设。
