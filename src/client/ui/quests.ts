@@ -1,4 +1,4 @@
-import type { ContentDb, Objective, QuestDef } from "../../content";
+import { UI_FRAMES, type ContentDb, type Objective, type QuestDef } from "../../content";
 import { baseItem, questStatus, type ActiveQuest, type GameState } from "../../sim";
 import { itemView, type ItemView } from "./inventory";
 
@@ -11,11 +11,11 @@ import { itemView, type ItemView } from "./inventory";
 /** NPC 头顶的任务标记：可接取"!"、可交付"?"（暖黄），进行中"?"（灰）。 */
 export type QuestMarker = "available" | "ready" | "active";
 
-/** 标记在 fx 图集里的帧（tools/assets/procgen/generate.ts 生成）。 */
+/** 标记在 fx 图集里的帧（tools/assets/procgen/generate.ts 生成；帧名见 UI_FRAMES，content:check 检查）。 */
 export const QUEST_MARKER_FRAME: Record<QuestMarker, string> = {
-  available: "ui/quest-available",
-  ready: "ui/quest-ready",
-  active: "ui/quest-active",
+  available: UI_FRAMES.questAvailable,
+  ready: UI_FRAMES.questReady,
+  active: UI_FRAMES.questActive,
 };
 
 /** 追踪栏最多显示几个任务（M1 一次能接的任务不多，超出的在任务日志里看）。 */

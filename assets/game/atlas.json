@@ -152,6 +152,14 @@
       "height": 184,
       "frameCount": 41
     },
+    "ui": {
+      "json": "atlas/ui.json",
+      "image": "atlas/ui.png",
+      "imageBytes": 12032,
+      "width": 256,
+      "height": 228,
+      "frameCount": 6
+    },
     "items": {
       "json": "atlas/items.json",
       "image": "atlas/items.png",

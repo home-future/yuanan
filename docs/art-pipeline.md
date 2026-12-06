@@ -27,6 +27,7 @@ ADR 0009 定的管线是"CC0 3D 模型 → Blender 5.2 LTS 无界面渲染 → f
 | `shore`        | 7    | —        | 256×148  | 2.1 KB   | 1.3 KB    |
 | `fx`           | 12   | —        | 256×84   | 5.7 KB   | 2.0 KB    |
 | `shore-ground` | 4    | —        | 256×32   | 1.1 KB   | —         |
+| `ui`（M1-26）  | 6    | —        | 256×228  | 11.8 KB  | 1.1 KB    |
 
 每个精灵 111 帧 = 5 个方向 × 22 帧（idle 4、walk 6、cast 4、hit 3、death 5）+ 1 张头像。
 
@@ -37,3 +38,11 @@ ADR 0009 定的管线是"CC0 3D 模型 → Blender 5.2 LTS 无界面渲染 → f
 冒烟测试（`tests/smoke/iso.smoke.ts`）在打怪全程结束后读取 Phaser 的 `game.loop.actualFps` 并作为测试附件保存。开发机上用本机 Google Chrome 无界面运行（`PW_CHANNEL=chrome pnpm test:smoke`）为 60.3 fps，即达到显示器上限。
 
 这不是"参考机器"上的数字：程序设计没有定义参考机器的配置，无界面浏览器的帧率也不完全代表有界面的情况。请制作人或 tech lead 指定参考机器后，在预览环境里按 F12 → 性能面板或 Phaser 的帧率读数补测，记在 PR 里。
+
+## M1-26 补充：界面框、占位检查与致谢
+
+- 新图集 `ui`（6 帧，256×228，PNG 11.8 KB）：头像座（友方、目标）、等级徽记、九宫格面板、动作条空格、小地图圆框。`UiScene` 改用这些图，不再用 Graphics 画框；技能栏去掉了"找不到图标时画纯色方块"的兜底（`placeholderArt.ts` 的 `ICON_COLORS`），文件改名为 `src/client/view/palette.ts`，只留界面颜色。
+- `content:check` 新增图集清单检查（`src/content/atlasManifest.ts`），规则见 `assets/STYLE.md`"占位图形"一节。
+- 致谢界面（`src/client/ui/creditsWindow.ts`）在启动页打开，内容从台账生成。
+- 全部素材仍是本项目程序生成（`project`），没有 CC0 / CC-BY 第三方素材入库，原因同上一节；致谢界面因此显示"当前版本没有使用 CC-BY 素材"。以后入库 CC-BY 素材时，台账登记即可出现在致谢里。
+- `assets/game/` 合计约 2.0 MB（`pnpm assets:check` 输出），预算 12 MB。

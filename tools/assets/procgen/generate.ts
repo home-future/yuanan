@@ -12,7 +12,15 @@
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ANIM_NAMES, MIRRORED_DIRS, DIR8, type AnimName, type Dir8 } from "../../../src/content";
+import {
+  ANIM_NAMES,
+  MIRRORED_DIRS,
+  DIR8,
+  UI_FRAMES,
+  UI_PANEL_SIZE,
+  type AnimName,
+  type Dir8,
+} from "../../../src/content";
 import { createImage, encodePng, packAtlas, type Image } from "./image";
 import {
   ANIM_SPECS,
@@ -552,6 +560,130 @@ function icon(kind: string): Image {
   return img;
 }
 
+// ---- 界面框（M1-26）：STYLE.md 的界面底色、边框、雾蓝与灯塔暖黄；外缘 1 像素描边 #17212a ----
+
+const UI = {
+  ink: 0x17212a,
+  base: 0x10181d,
+  well: 0x0c1216,
+  edge: 0x6f8796,
+  mist: 0x9fc3d6,
+  mistDeep: 0x41627f,
+  hostile: 0xc4473a,
+  hostileDeep: 0x7a2a22,
+  lamp: 0xf2c14e,
+  lampDeep: 0xb88a2a,
+  reefDark: 0x3a4a54,
+};
+
+/** 圆环与圆盘：按到圆心的距离分层着色，边缘 1 像素做覆盖率抗锯齿。 */
+function disc(
+  size: number,
+  layers: { r: number; color: number | ((x: number, y: number) => number); alpha?: number }[],
+): Image {
+  const img = createImage(size, size);
+  const c = size / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
+      // 从外到内：最内层覆盖外层
+      for (const layer of layers) {
+        const cover = Math.max(0, Math.min(1, layer.r - d + 0.5));
+        if (cover <= 0) continue;
+        const color = typeof layer.color === "number" ? layer.color : layer.color(x - c, y - c);
+        put(img, x, y, color, cover * (layer.alpha ?? 1));
+      }
+    }
+  }
+  return img;
+}
+
+/** 上亮下暗的环：灯光来自左上（STYLE.md），两级明暗。 */
+function litRing(light: number, dark: number): (x: number, y: number) => number {
+  return (x, y) => (x + y < 0 ? light : dark);
+}
+
+function portraitRing(light: number, dark: number): Image {
+  return disc(76, [
+    { r: 37, color: UI.ink },
+    { r: 36, color: litRing(light, dark) },
+    { r: 33, color: UI.ink },
+    { r: 32, color: UI.well },
+  ]);
+}
+
+function levelBadge(): Image {
+  return disc(24, [
+    { r: 12, color: UI.ink },
+    { r: 11, color: litRing(UI.lamp, UI.lampDeep) },
+    { r: 8.5, color: UI.lamp },
+  ]);
+}
+
+function minimapRing(): Image {
+  const img = disc(148, [
+    { r: 74, color: UI.ink },
+    { r: 73, color: litRing(UI.mist, UI.mistDeep) },
+    { r: 70, color: UI.ink },
+    { r: 69, color: UI.well, alpha: 0.8 },
+    { r: 64.5, color: UI.reefDark },
+    { r: 63.5, color: UI.well, alpha: 0.8 },
+  ]);
+  // 正北一个灯塔暖黄的小三角，作为小地图的方向记号
+  for (let y = 0; y < 8; y++) {
+    for (let x = -y; x <= y; x++)
+      put(img, 74 + x, 1 + y, y === 7 || Math.abs(x) === y ? UI.ink : UI.lamp, 1);
+  }
+  return img;
+}
+
+/** 圆角矩形：外缘描边、边框色、内侧暗线、底色。九宫格面板与动作条空格共用。 */
+function roundedBox(
+  w: number,
+  h: number,
+  r: number,
+  colors: { edge: number; inner: number; fill: number; fillAlpha: number },
+): Image {
+  const img = createImage(w, h);
+  const dist = (x: number, y: number): number => {
+    // 到圆角矩形边界的有符号距离（内部为负）
+    const qx = Math.abs(x + 0.5 - w / 2) - (w / 2 - r);
+    const qy = Math.abs(y + 0.5 - h / 2) - (h / 2 - r);
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const d = -dist(x, y); // 到边界的向内距离
+      if (d <= -0.5) continue;
+      const cover = Math.min(1, d + 0.5);
+      let color: number;
+      let alpha = 1;
+      if (d < 1) color = UI.ink;
+      else if (d < 3) color = colors.edge;
+      else if (d < 4) color = colors.inner;
+      else {
+        color = colors.fill;
+        alpha = colors.fillAlpha;
+      }
+      put(img, x, y, color, cover * alpha);
+    }
+  }
+  return img;
+}
+
+function uiPanel(): Image {
+  return roundedBox(UI_PANEL_SIZE, UI_PANEL_SIZE, 8, {
+    edge: UI.edge,
+    inner: UI.mistDeep,
+    fill: UI.base,
+    fillAlpha: 0.9,
+  });
+}
+
+function uiSlot(): Image {
+  return roundedBox(52, 52, 6, { edge: UI.reefDark, inner: UI.ink, fill: UI.well, fillAlpha: 1 });
+}
+
 // ---- 主流程 ----
 
 interface LedgerRow {
@@ -702,6 +834,20 @@ for (const job of SPRITES) {
     "粒子贴图、弹道、技能图标与 NPC 任务标记；tools/assets/procgen/generate.ts 程序生成",
   );
 }
+
+// 界面框（M1-26）：头像座、等级徽记、九宫格面板、动作条空格、小地图圆框
+writeAtlas(
+  "ui",
+  [
+    { name: UI_FRAMES.portraitRing, img: portraitRing(UI.mist, UI.mistDeep) },
+    { name: UI_FRAMES.portraitRingHostile, img: portraitRing(UI.hostile, UI.hostileDeep) },
+    { name: UI_FRAMES.levelBadge, img: levelBadge() },
+    { name: UI_FRAMES.panel, img: uiPanel() },
+    { name: UI_FRAMES.slot, img: uiSlot() },
+    { name: UI_FRAMES.minimapRing, img: minimapRing() },
+  ],
+  "界面框（头像座、等级徽记、九宫格面板、动作条空格、小地图圆框）；tools/assets/procgen/generate.ts 程序生成",
+);
 
 // 装备图标（M1-11）：每件装备定义一张，三个品质共用
 {

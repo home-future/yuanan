@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import type { ContentDb, PresentationDb } from "../../content";
 import type { SaveFile, SaveStore } from "../../save";
 import { ATLAS_IMAGES, ATLAS_JSON, GROUND_TILES_URL } from "../loadContent";
-import { PALETTE } from "../view/placeholderArt";
+import { PALETTE } from "../view/palette";
 
 export interface BootInit {
   content: ContentDb;

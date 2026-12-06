@@ -1,6 +1,6 @@
 import Phaser from "phaser";
-import type { ContentDb, PresentationDb } from "../../content";
-import { FALLBACK_ICON_COLOR, ICON_COLORS, PALETTE } from "../view/placeholderArt";
+import { UI_FRAMES, UI_PANEL_CORNER, type ContentDb, type PresentationDb } from "../../content";
+import { PALETTE } from "../view/palette";
 import { rejectFlashOn } from "./feedback";
 import { ACTION_BAR_SLOTS, type HudModel } from "./hudModel";
 import type { TrackedQuest } from "./quests";
@@ -85,6 +85,15 @@ export class UiScene extends Phaser.Scene {
   private slotCd: Phaser.GameObjects.Text[] = [];
   /** 任务追踪的文字行（按需创建，多余的隐藏）。 */
   private trackerTexts: Phaser.GameObjects.Text[] = [];
+  /** 界面框（图集 ui，M1-26），画在 Graphics 之下。 */
+  private frames!: {
+    playerPlate: Phaser.GameObjects.NineSlice;
+    playerRing: Phaser.GameObjects.Image;
+    playerBadge: Phaser.GameObjects.Image;
+    target: Phaser.GameObjects.GameObject[];
+    castFrame: Phaser.GameObjects.NineSlice;
+    tracker: Phaser.GameObjects.NineSlice;
+  };
 
   constructor() {
     super("UiOverlay");
@@ -97,6 +106,7 @@ export class UiScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.createFrames();
     this.g = this.add.graphics();
     this.fg = this.add.graphics().setDepth(2);
     const base = { fontFamily: "sans-serif", fontSize: "13px", color: PALETTE.text };
@@ -205,6 +215,55 @@ export class UiScene extends Phaser.Scene {
     }
   }
 
+  /** 界面框所在的图集 key（帧名在 UI_FRAMES 里，content:check 检查它们都在图集清单里）。 */
+  private uiAtlas(frame: string): string {
+    const atlas = this.view.frameAtlas[frame];
+    if (!atlas) throw new Error(`界面框 ${frame} 不在任何图集里`);
+    return atlas;
+  }
+
+  private image(x: number, y: number, frame: string): Phaser.GameObjects.Image {
+    return this.add.image(x, y, this.uiAtlas(frame), frame);
+  }
+
+  private panel(x: number, y: number, w: number, h: number): Phaser.GameObjects.NineSlice {
+    const c = UI_PANEL_CORNER;
+    return this.add
+      .nineslice(x, y, this.uiAtlas(UI_FRAMES.panel), UI_FRAMES.panel, w, h, c, c, c, c)
+      .setOrigin(0, 0);
+  }
+
+  /** 静态界面框：位置与 hudRegions 和下面 draw* 里的坐标一致。 */
+  private createFrames(): void {
+    const { width, height } = this.scale;
+    const total = SLOTS * SLOT + (SLOTS - 1) * SLOT_GAP;
+    const barX = (width - total) / 2;
+    const barY = height - 74;
+    // 头像框：名牌（右侧）、头像座、等级徽记
+    const playerPlate = this.panel(38, 8, 250, 70);
+    const playerRing = this.image(44, 44, UI_FRAMES.portraitRing);
+    const playerBadge = this.image(72, 70, UI_FRAMES.levelBadge);
+    const target = [
+      this.panel(328, 8, 230, 70),
+      this.image(334, 44, UI_FRAMES.portraitRingHostile),
+      this.image(362, 70, UI_FRAMES.levelBadge),
+    ];
+    // 动作条底板与 6 个空格
+    this.panel(barX - 10, barY - 8, total + 20, SLOT + 16);
+    for (let i = 0; i < SLOTS; i++) {
+      this.image(barX + i * (SLOT + SLOT_GAP) + SLOT / 2, barY + SLOT / 2, UI_FRAMES.slot);
+    }
+    const castFrame = this.panel((width - CAST_W) / 2 - 4, height - 108, CAST_W + 8, 22);
+    // 小地图圆框与区域名底板
+    const cx = width - 92;
+    this.image(cx, 82, UI_FRAMES.minimapRing);
+    this.panel(cx - 70, 160, 140, 24);
+    const tracker = this.panel(width - 16 - TRACKER.w, TRACKER.top, TRACKER.w, 40).setVisible(
+      false,
+    );
+    this.frames = { playerPlate, playerRing, playerBadge, target, castFrame, tracker };
+  }
+
   override update(): void {
     const frame = this.source?.();
     if (!frame) return;
@@ -237,16 +296,6 @@ export class UiScene extends Phaser.Scene {
       .fillRect(x, y, w * Math.min(1, Math.max(0, f)), Math.ceil(h / 3));
   }
 
-  private frameBox(x: number, w: number): void {
-    // 圆形头像座 + 右侧名牌，雾蓝描边、灯塔暖黄的等级徽记
-    this.g.fillStyle(PALETTE.panel, 0.88).fillRoundedRect(x + 30, 8, w, 70, 8);
-    this.g.lineStyle(2, 0x6f8796, 1).strokeRoundedRect(x + 30, 8, w, 70, 8);
-    this.g.fillStyle(0x0c1216, 1).fillCircle(x + 36, 44, 34);
-    this.g.lineStyle(3, 0x9fc3d6, 1).strokeCircle(x + 36, 44, 34);
-    this.g.fillStyle(PALETTE.lamp, 1).fillCircle(x + 64, 70, 11);
-    this.g.lineStyle(2, 0x1b2630, 1).strokeCircle(x + 64, 70, 11);
-  }
-
   private setPortrait(img: Phaser.GameObjects.Image, spriteId: string | null): void {
     const sprite = spriteId ? this.view.sprites[spriteId] : undefined;
     const frame = sprite?.portraitFrame;
@@ -261,7 +310,6 @@ export class UiScene extends Phaser.Scene {
 
   private drawPlayer(f: UiFrame): void {
     const p = f.hud.player;
-    this.frameBox(8, 250);
     this.setPortrait(this.playerPortrait, f.playerSpriteId);
     this.t("pName").setText(p.name);
     this.t("pLevel").setText(String(p.level));
@@ -282,12 +330,11 @@ export class UiScene extends Phaser.Scene {
     const t = f.hud.target;
     const visible = t !== null;
     for (const k of ["tName", "tLevel", "tCast"]) this.t(k).setVisible(visible);
+    for (const o of this.frames.target) (o as Phaser.GameObjects.Image).setVisible(visible);
     if (!t) {
       this.targetPortrait.setVisible(false);
       return;
     }
-    this.frameBox(298, 230);
-    this.g.lineStyle(3, 0xc4473a, 1).strokeCircle(334, 44, 34);
     this.setPortrait(this.targetPortrait, f.targetSpriteId);
     this.t("tName").setText(t.name);
     this.t("tLevel").setText(String(t.level));
@@ -305,21 +352,15 @@ export class UiScene extends Phaser.Scene {
     const total = SLOTS * SLOT + (SLOTS - 1) * SLOT_GAP;
     const barX = (width - total) / 2;
     const y = height - 74;
-    this.g
-      .fillStyle(PALETTE.panel, 0.9)
-      .fillRoundedRect(barX - 10, y - 8, total + 20, SLOT + 16, 10);
-    this.g.lineStyle(2, 0x6f8796, 1).strokeRoundedRect(barX - 10, y - 8, total + 20, SLOT + 16, 10);
     for (let i = 0; i < SLOTS; i++) {
       const x = barX + i * (SLOT + SLOT_GAP);
       const slot = f.hud.slots[i];
       const icon = this.icons[i];
       const cd = this.slotCd[i];
-      this.g.fillStyle(0x0c1216, 1).fillRoundedRect(x, y, SLOT, SLOT, 6);
       if (!slot || !icon || !cd) {
         icon?.setVisible(false);
         cd?.setText("");
         this.slotKeys[i]?.setAlpha(0.4);
-        this.g.lineStyle(1, PALETTE.panelEdge, 1).strokeRoundedRect(x, y, SLOT, SLOT, 6);
         continue;
       }
       this.slotKeys[i]?.setAlpha(1);
@@ -329,10 +370,8 @@ export class UiScene extends Phaser.Scene {
           icon.setTexture(atlas, slot.iconId).setDisplaySize(SLOT - 4, SLOT - 4);
         icon.setVisible(true);
       } else {
+        // content:check 保证每个 iconId 都在图集里；这里只防止坏数据画出错帧
         icon.setVisible(false);
-        this.g
-          .fillStyle(ICON_COLORS[slot.iconId] ?? FALLBACK_ICON_COLOR, 1)
-          .fillRoundedRect(x + 2, y + 2, SLOT - 4, SLOT - 4, 6);
       }
       icon.setAlpha(slot.usable ? 1 : 0.45);
       if (slot.sweep > 0) {
@@ -365,12 +404,12 @@ export class UiScene extends Phaser.Scene {
     const x = (width - w) / 2;
     const y = height - 104;
     const interrupted = f.interrupted && f.interrupted.untilMs > f.nowMs ? f.interrupted : null;
-    if (!f.hud.cast && !interrupted) {
+    const shown = Boolean(f.hud.cast || interrupted);
+    this.frames.castFrame.setVisible(shown);
+    if (!shown) {
       this.t("cast").setText("");
       return;
     }
-    this.g.fillStyle(PALETTE.panel, 0.9).fillRoundedRect(x - 4, y - 4, w + 8, 22, 5);
-    this.g.lineStyle(1, 0x6f8796, 1).strokeRoundedRect(x - 4, y - 4, w + 8, 22, 5);
     if (interrupted) {
       this.bar(x, y, w, 14, 1, PALETTE.castInterrupt);
       this.t("cast")
@@ -463,20 +502,16 @@ export class UiScene extends Phaser.Scene {
     });
     for (let i = rows.length; i < this.trackerTexts.length; i++)
       this.trackerTexts[i]?.setVisible(false);
+    const tracker = this.frames.tracker;
+    tracker.setVisible(rows.length > 0);
     if (rows.length > 0) {
-      const h = y - TRACKER.top + TRACKER.pad - 4;
-      this.g.fillStyle(PALETTE.panel, 0.85).fillRoundedRect(x, TRACKER.top, TRACKER.w, h, 6);
+      const h = Math.max(UI_PANEL_CORNER * 2, y - TRACKER.top + TRACKER.pad - 4);
+      if (tracker.height !== h) tracker.setSize(TRACKER.w, h);
     }
   }
 
   private drawMinimap(f: UiFrame): void {
-    const { width } = this.scale;
-    const cx = width - 92;
-    // M1 只画空框和区域名（程序设计 §6.6）
-    this.g.fillStyle(0x0c1216, 0.75).fillCircle(cx, 82, 72);
-    this.g.lineStyle(3, 0x9fc3d6, 1).strokeCircle(cx, 82, 72);
-    this.g.lineStyle(1, 0x3a4a54, 1).strokeCircle(cx, 82, 64);
-    this.g.fillStyle(PALETTE.panel, 0.9).fillRoundedRect(cx - 70, 160, 140, 24, 6);
+    // M1 只画空框和区域名（程序设计 §6.6）；圆框和底板是 createFrames 里的图
     this.t("zone").setText(f.zoneName);
     this.t("mini").setText(this.content.text("ui.minimap.pending"));
   }
