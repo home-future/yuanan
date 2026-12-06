@@ -1,9 +1,14 @@
 import type { ContentDb, MapData } from "../../content";
-import { MONSTER_HALF_SIZE, PLAYER_HALF_SIZE, TICKS_PER_SECOND } from "../constants";
+import {
+  ESCORT_FOLLOW_DISTANCE,
+  MONSTER_HALF_SIZE,
+  PLAYER_HALF_SIZE,
+  TICKS_PER_SECOND,
+} from "../constants";
 import { distance, tileSolid } from "../geometry";
 import { getCombatant, isRooted } from "../combatants";
 import { currentTargetId } from "../threat";
-import type { Combatant, EntityId, GameState, MonsterState, Vec2 } from "../types";
+import type { Combatant, EntityId, EscortState, GameState, MonsterState, Vec2 } from "../types";
 
 function boxHitsWall(map: MapData, x: number, y: number, half: number): boolean {
   const x0 = Math.floor(x - half);
@@ -96,7 +101,29 @@ function movePlayer(state: GameState, content: ContentDb, map: MapData): void {
   player.facing = { x: dir.x, y: dir.y };
 }
 
-/** step 第 2 步：玩家按指令移动，怪物按 AI 状态移动。返回本 tick 位置变化了的实体 id。 */
+/**
+ * 护送对象（M1-16）跟着玩家走：离玩家超过 ESCORT_FOLLOW_DISTANCE 格就朝玩家走，速度与玩家相同，
+ * 碰撞盒和玩家一样大，会被墙挡住（沿墙滑行），不被怪物挡。玩家倒下时原地不动。
+ */
+function moveEscort(state: GameState, content: ContentDb, map: MapData, escort: EscortState): void {
+  const player = state.player;
+  if (escort.dead || player.dead || isRooted(state, content, escort)) return;
+  const dx = player.pos.x - escort.pos.x;
+  const dy = player.pos.y - escort.pos.y;
+  const length = Math.hypot(dx, dy);
+  if (length <= ESCORT_FOLLOW_DISTANCE) return;
+  const perTick = content.balance.playerSpeedTilesPerSecond / TICKS_PER_SECOND;
+  const step = Math.min(length - ESCORT_FOLLOW_DISTANCE, perTick);
+  const stepX = (dx / length) * step;
+  const stepY = (dy / length) * step;
+  const next: Vec2 = { x: escort.pos.x, y: escort.pos.y };
+  if (stepX !== 0 && !boxHitsWall(map, next.x + stepX, next.y, PLAYER_HALF_SIZE)) next.x += stepX;
+  if (stepY !== 0 && !boxHitsWall(map, next.x, next.y + stepY, PLAYER_HALF_SIZE)) next.y += stepY;
+  escort.pos = next;
+  escort.facing = { x: dx / length, y: dy / length };
+}
+
+/** step 第 2 步：玩家按指令移动，护送对象跟着玩家，怪物按 AI 状态移动。返回本 tick 位置变化了的实体 id。 */
 export function moveSystem(state: GameState, content: ContentDb): EntityId[] {
   const map = content.getMap(state.mapId);
   const before = new Map<EntityId, Vec2>();
@@ -104,6 +131,7 @@ export function moveSystem(state: GameState, content: ContentDb): EntityId[] {
   for (const m of state.monsters) before.set(m.id, m.pos);
 
   movePlayer(state, content, map);
+  for (const escort of state.escorts) moveEscort(state, content, map, escort);
   for (const monster of state.monsters) moveMonster(state, content, map, monster);
 
   const moved: EntityId[] = [];

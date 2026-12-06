@@ -15,6 +15,11 @@
           "next": "why-dark"
         },
         {
+          "id": "ask-harbormaster",
+          "textKey": "npc.lighthouse-keeper.choice.ask-harbormaster",
+          "next": "harbor-reply"
+        },
+        {
           "id": "bye",
           "textKey": "npc.lighthouse-keeper.choice.bye"
         }
@@ -30,6 +35,21 @@
         },
         {
           "id": "back",
+          "textKey": "npc.lighthouse-keeper.choice.back",
+          "next": "greeting"
+        }
+      ]
+    },
+    {
+      "id": "harbor-reply",
+      "textKey": "npc.lighthouse-keeper.harbor-reply",
+      "choices": [
+        {
+          "id": "carry-reply",
+          "textKey": "npc.lighthouse-keeper.choice.carry-reply"
+        },
+        {
+          "id": "back-harbor",
           "textKey": "npc.lighthouse-keeper.choice.back",
           "next": "greeting"
         }

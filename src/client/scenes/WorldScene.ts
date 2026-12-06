@@ -3,6 +3,8 @@ import type { ContentDb, PresentationDb, RenderMapData } from "../../content";
 import { fromSaveFile, type SaveStore } from "../../save";
 import {
   distance,
+  escortOfNpc,
+  getCombatant,
   getMonster,
   step,
   type Command,
@@ -29,7 +31,7 @@ import {
   pickedText,
   soldText,
 } from "../ui/loot";
-import { dialogueModel, nearestNpc, npcLabel, shopModel } from "../ui/dialogue";
+import { dialogueModel, nearestNpc, npcLabel, questEventText, shopModel } from "../ui/dialogue";
 import { NpcPanel } from "../ui/dialogueWindow";
 import { inventoryModel, type InventoryModel } from "../ui/inventory";
 import { InventoryWindow } from "../ui/inventoryWindow";
@@ -156,6 +158,12 @@ export class WorldScene extends Phaser.Scene {
     this.input_ = new InputController(this, ACTION_BAR_SLOTS);
     this.npcPanel = new NpcPanel(this.content, {
       onChoice: (npcId, choiceId) => this.pending.push({ type: "dialogueChoice", npcId, choiceId }),
+      onQuest: (npcId, questId, action) =>
+        this.pending.push({
+          type: action === "accept" ? "acceptQuest" : "turnInQuest",
+          questId,
+          npcId,
+        }),
       onCloseDialogue: () => this.pending.push({ type: "closeDialogue" }),
       onCloseShop: () => {
         this.shopNpcId = null;
@@ -447,6 +455,12 @@ export class WorldScene extends Phaser.Scene {
         case "dialogue":
           this.shopNpcId = null;
           break;
+        case "questUpdated":
+        case "questFailed": {
+          const text = questEventText(this.content, event);
+          if (text) this.setPrompt(text, time);
+          break;
+        }
         case "shopOpened":
           // 出售界面：打开背包，点选物品卖给这个商人
           this.shopNpcId = event.npcId;
@@ -574,6 +588,7 @@ export class WorldScene extends Phaser.Scene {
   private snapshotPositions(): void {
     this.prevPos.set(this.state.player.id, { ...this.state.player.pos });
     for (const m of this.state.monsters) this.prevPos.set(m.id, { ...m.pos });
+    for (const e of this.state.escorts) this.prevPos.set(e.id, { ...e.pos });
   }
 
   private interpolated(id: number, current: Vec2, alpha: number): Vec2 {
@@ -596,6 +611,11 @@ export class WorldScene extends Phaser.Scene {
         spriteId: def.spriteId,
         name: `${this.content.text(def.nameKey)}  ${def.level}`,
       });
+    }
+    // 护送对象（M1-16）：用 NPC 的精灵和名字，有血条
+    for (const e of this.state.escorts) {
+      const def = this.content.getNpc(e.defId);
+      out.push({ c: e, spriteId: def.spriteId, name: this.content.text(def.nameKey) });
     }
     return out;
   }
@@ -661,8 +681,9 @@ export class WorldScene extends Phaser.Scene {
         view.drawBars(this.overlay, shown, c.maxHp, cast);
       }
     }
-    // NPC（M1-14）：只有待机和行走，头顶写名字和头衔，没有血条
+    // NPC（M1-14）：只有待机和行走，头顶写名字和头衔，没有血条。正在被护送的 NPC 离开原位，不画
     for (const npc of state.npcs) {
+      if (escortOfNpc(state, npc.id)) continue;
       alive.add(npc.id);
       let view = this.entities.get(npc.id);
       if (!view) {
@@ -774,7 +795,7 @@ export class WorldScene extends Phaser.Scene {
 
   private positionOf(id: number): Vec2 | null {
     if (id === this.state.player.id) return this.state.player.pos;
-    return getMonster(this.state, id)?.pos ?? null;
+    return getCombatant(this.state, id)?.pos ?? null;
   }
 
   private uiFrame(): UiFrame | null {

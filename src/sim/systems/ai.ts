@@ -45,12 +45,15 @@ export function aiSystem(state: GameState, content: ContentDb, events: SimEvent[
     }
 
     if (monster.ai === "idle") {
-      const seen =
-        !player.dead &&
-        distance(monster.pos, player.pos) <= def.aggroRange &&
-        lineClear(map, monster.pos, player.pos);
+      // 先看玩家，再看护送对象（M1-16）：进入警戒范围且视线通畅的第一个
+      const seen = [player, ...state.escorts].find(
+        (c) =>
+          !c.dead &&
+          distance(monster.pos, c.pos) <= def.aggroRange &&
+          lineClear(map, monster.pos, c.pos),
+      );
       if (!seen) continue;
-      addThreat(monster, player.id, 1);
+      addThreat(monster, seen.id, 1);
       monster.ai = "chase";
     }
 

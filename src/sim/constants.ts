@@ -7,6 +7,9 @@ export const PLAYER_HALF_SIZE = 0.3;
 /** 怪物碰撞盒半宽（格）。 */
 export const MONSTER_HALF_SIZE = 0.4;
 
+/** 护送对象离玩家超过这么多格才跟上去（M1-16）。 */
+export const ESCORT_FOLLOW_DISTANCE = 1.5;
+
 /** 玩家 EntityId 固定为 1，怪物从 2 开始。 */
 export const PLAYER_ID = 1;
 

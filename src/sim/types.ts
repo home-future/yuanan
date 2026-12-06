@@ -2,7 +2,7 @@
  * 规则层核心类型（程序设计 §2）。
  * GameState 是纯数据：可 JSON.stringify，不含函数、类实例、Map、Set。
  * M1-01 只含雾术师打一只怪需要的字段，M1-03 补了嘲讽与减伤，M1-04 补了陷阱（groundObjects）；
- * M1-12 补了背包、金币和地上的掉落物；M1-13 补了穿脱装备的指令；M1-14 补了 NPC 与对话；M1-15 补了任务日志与采集点。
+ * M1-12 补了背包、金币和地上的掉落物；M1-13 补了穿脱装备的指令；M1-14 补了 NPC 与对话；M1-15 补了任务日志与采集点；M1-16 补了护送对象。
  */
 
 /** 非负整数。20 Hz，1 tick = 50 ms。 */
@@ -153,6 +153,20 @@ export interface GatherPointState {
   readyAt: Tick;
 }
 
+/**
+ * 护送对象（M1-16）：护送目标开始时由 NPC 变成的战斗者，与玩家同一阵营，跟着玩家走，怪物会攻击它。
+ * 存在期间原来的 NPC（npcEntityId）离开原位：不画、不能对话。到达目的地或死亡后移除，NPC 回到原位。
+ * 不进存档：读档后进行中的护送目标会在 NPC 原位重新生成护送对象。
+ */
+export interface EscortState extends Combatant {
+  /** NPC 定义 id（content/npcs/），画面用它的精灵和名字。 */
+  defId: ContentId;
+  /** 原来那个 NPC 的 EntityId。 */
+  npcEntityId: EntityId;
+  /** 正在做的护送任务。 */
+  questId: ContentId;
+}
+
 /** 进行中的任务：当前在做第 objectiveIndex 个目标，已完成 count 次（程序设计 §5.2）。 */
 export interface ActiveQuest {
   questId: ContentId;
@@ -197,6 +211,8 @@ export interface GameState {
   groundObjects: GroundObject[];
   /** 按 id 升序，跟在 NPC 之后分配（M1-15）。不进存档。 */
   gatherPoints: GatherPointState[];
+  /** 护送对象（M1-16），按 id 升序（生成先后）。不进存档。 */
+  escorts: EscortState[];
   /** 任务日志（M1-15）。 */
   quests: QuestLogState;
   /** 世界标记（程序设计 §2.2、§5.2），例如已击杀的首领 boss.<id>.defeated。按写入先后排列，不重复。 */
@@ -305,4 +321,6 @@ export type SimEvent =
   | { type: "gathered"; objectId: EntityId; item: ItemInstance; inventoryIndex: number }
   /** 任务状态或进度变了（接取、目标推进、目标完成、交付），status 是变化后的状态。 */
   | { type: "questUpdated"; questId: ContentId; status: QuestStatus }
+  /** 任务失败（M1-16：护送对象死亡），已从任务日志移除，可以重新接取。 */
+  | { type: "questFailed"; questId: ContentId; reason: "escortDied" }
   | { type: "saveRequested"; reason: "levelUp" | "kill" | "turnIn" };

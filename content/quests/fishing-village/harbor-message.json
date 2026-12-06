@@ -1,0 +1,17 @@
+{
+  "id": "harbor-message",
+  "nameKey": "quest.harbor-message.name",
+  "line": "fishing-village",
+  "type": "talk",
+  "giverNpcId": "harbormaster",
+  "turnInNpcId": "harbormaster",
+  "requiresLevel": 1,
+  "requiresQuestIds": [],
+  "objectives": [{ "kind": "talk", "npcId": "lighthouse-keeper", "choiceId": "carry-reply" }],
+  "rewards": { "xp": 40, "gold": 8, "itemIds": [] },
+  "dialogueKeys": {
+    "offer": "quest.harbor-message.offer",
+    "progress": "quest.harbor-message.progress",
+    "complete": "quest.harbor-message.complete"
+  }
+}

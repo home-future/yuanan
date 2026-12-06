@@ -1,0 +1,25 @@
+{
+  "id": "escort-scout",
+  "nameKey": "quest.escort-scout.name",
+  "line": "tide-kin",
+  "type": "escort",
+  "giverNpcId": "tide-scout",
+  "turnInNpcId": "town-guard",
+  "requiresLevel": 4,
+  "requiresQuestIds": [],
+  "objectives": [
+    {
+      "kind": "escort",
+      "npcId": "tide-scout",
+      "destination": { "x": 19.5, "y": 16.5 },
+      "radius": 2,
+      "maxHp": 60
+    }
+  ],
+  "rewards": { "xp": 60, "gold": 12, "itemIds": [] },
+  "dialogueKeys": {
+    "offer": "quest.escort-scout.offer",
+    "progress": "quest.escort-scout.progress",
+    "complete": "quest.escort-scout.complete"
+  }
+}

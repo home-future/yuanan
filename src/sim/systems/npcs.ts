@@ -55,6 +55,8 @@ export function talkTo(
   events: SimEvent[],
 ): RejectReason | null {
   if (player.dead) return "dead";
+  // 正在被护送的 NPC 离开了原位（M1-16），不能对话
+  if (state.escorts.some((e) => e.npcEntityId === npc.id)) return "invalid";
   if (distance(player.pos, npc.pos) > content.balance.interactRange) return "outOfRange";
   const current = talkingNpc(state, player);
   if (current && current.id !== npc.id) close(current, "replaced", events);
