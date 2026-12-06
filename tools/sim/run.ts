@@ -16,7 +16,9 @@ import { BOTS } from "./bots";
 import { estimateLeveling, type LevelingParams } from "./leveling";
 import {
   evaluate,
+  evaluateChainSurvival,
   evaluateLeveling,
+  evaluateQuestXpShare,
   evaluateRest,
   evaluateSpread,
   formatKillTable,
@@ -34,6 +36,8 @@ import { runScenario, type ScenarioResult, type SimParams } from "./scenario";
 export type RunParams = SimParams & {
   restThresholdHpPercent: number;
   chainKills: number;
+  /** 满血连打 chainKills 只途中倒下的比例上限。 */
+  maxChainDeathRate: number;
   levels: number[];
   sameLevelNormal: SameLevelParams;
   leveling: LevelingParams;
@@ -71,6 +75,7 @@ for (const level of params.levels) {
     cells.set(`${bot.classId}:${level}`, r);
     row.push(r);
     assertions.push(...evaluate(r, params));
+    assertions.push(evaluateChainSurvival(r, params.maxChainDeathRate));
     assertions.push(evaluateRest(r, params.restThresholdHpPercent));
   }
   assertions.push(evaluateSpread(level, row));
@@ -93,6 +98,13 @@ const leveling = BOTS.map((bot) =>
 for (const lv of leveling) assertions.push(...evaluateLeveling(lv));
 const questXp = Object.values(content.quests).reduce((sum, q) => sum + q.rewards.xp, 0);
 const totalXp = content.balance.xpToNext.reduce((a, b) => a + b, 0);
+assertions.push(
+  evaluateQuestXpShare(
+    params.leveling.questXpShare,
+    questXp / totalXp,
+    params.leveling.questXpShareTolerance,
+  ),
+);
 console.log(
   [
     "",

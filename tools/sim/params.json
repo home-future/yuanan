@@ -7,6 +7,7 @@
   "travelTicksBetweenMobs": 160,
   "restThresholdHpPercent": 30,
   "chainKills": 3,
+  "maxChainDeathRate": 0.05,
   "levels": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
   "sameLevelNormal": {
     "perLevel": {
@@ -20,6 +21,7 @@
     "runsPerScenario": 50,
     "restRegenTicks": 600,
     "questXpShare": 0.12,
+    "questXpShareTolerance": 0.02,
     "farmLevelWindow": {
       "below": 3,
       "above": 2

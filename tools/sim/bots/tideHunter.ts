@@ -11,6 +11,7 @@ import type { Bot } from "./types";
  */
 export const tideHunterBot: Bot = {
   classId: "tide-hunter",
+  openingRangeTiles: 7.4,
   decide(state: Readonly<GameState>, content: ContentDb): Command[] {
     const player = state.player;
     const target = state.monsters.find((m) => !m.dead);

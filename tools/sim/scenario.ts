@@ -35,8 +35,10 @@ export interface RunResult {
   hpLeftPercent: number;
   /** 连打时每只怪的击杀 tick（只含打死的）。 */
   killTicksEach: number[];
-  /** 连打时打完第 1..N 只后的剩余血量百分比；中途倒下时，之后各只记 0。 */
+  /** 连打时打完第 1..N 只后的剩余血量百分比（只含打完的；中途倒下时比 N 短）。 */
   hpLeftPercentEach: number[];
+  /** 连打的 N 只全部打完，玩家没有倒下。 */
+  chainCompleted: boolean;
 }
 
 export interface ScenarioResult {
@@ -48,8 +50,16 @@ export interface ScenarioResult {
   playerDeaths: number;
   killTicks: { mean: number; p10: number; p90: number; min: number; max: number };
   hpLeftPercentMean: number;
-  /** 连续击杀 1..N 只后的平均剩余血量百分比（程序设计 §7.1 的 hpLeftAfterNKills）。 */
+  /** 连打 N 只没打完就倒下的次数。 */
+  chainDeaths: number;
+  /**
+   * 连续击杀 1..N 只后的平均剩余血量百分比（程序设计 §7.1 的 hpLeftAfterNKills）。
+   * 只统计 N 只全部打完的运行：中途倒下不算"打完要休息"，单独记在 chainDeaths。
+   */
   hpLeftAfterNKills: number[];
+  /** 同上，打完第 1..N 只后剩余血量的 P10 / P90。 */
+  hpLeftAfterNKillsP10: number[];
+  hpLeftAfterNKillsP90: number[];
 }
 
 const GOLDEN = 0x9e3779b9;
@@ -57,6 +67,31 @@ const GOLDEN = 0x9e3779b9;
 const START_MAX_DISTANCE = 7.6;
 /** 起点四角离墙至少这么远（格），比玩家碰撞盒的半边长大一点。 */
 const START_CLEARANCE = 0.5;
+
+/** 碰撞盒（半边长 START_CLEARANCE）在 pos 处四角都不压墙。 */
+function boxClear(tiles: readonly string[], pos: { x: number; y: number }): boolean {
+  return [-START_CLEARANCE, START_CLEARANCE].every((dy) =>
+    [-START_CLEARANCE, START_CLEARANCE].every(
+      (dx) => tiles[Math.floor(pos.y + dy)]?.[Math.floor(pos.x + dx)] === ".",
+    ),
+  );
+}
+
+/** 从 from 直线走到 to，每 0.1 格检查一次碰撞盒不压墙（终点也查）。 */
+function pathClear(
+  tiles: readonly string[],
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): boolean {
+  const steps = Math.max(1, Math.ceil(distance(from, to) / 0.1));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    if (!boxClear(tiles, { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t })) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /** 一次模拟：机器人打地图上的第一只怪；fights > 1 时怪死后过 travelTicksBetweenMobs 再出现一只，接着打。 */
 export function runOne(
@@ -89,13 +124,19 @@ export function runOne(
   for (let attempt = 0; attempt < 20; attempt++) {
     const ox = (nextFloat(jitter) * 2 - 1) * params.startOffsetTiles;
     const oy = (nextFloat(jitter) * 2 - 1) * params.startOffsetTiles;
-    const start = { x: state.player.pos.x + ox, y: state.player.pos.y + oy };
-    // 玩家的碰撞盒不能压到墙，否则一步也走不动（近战职业要走到怪身边）
-    const walkable = [-START_CLEARANCE, START_CLEARANCE].every((dy) =>
-      [-START_CLEARANCE, START_CLEARANCE].every(
-        (dx) => map.tiles[Math.floor(start.y + dy)]?.[Math.floor(start.x + dx)] === ".",
-      ),
-    );
+    let start = { x: state.player.pos.x + ox, y: state.player.pos.y + oy };
+    if (bot.openingRangeTiles !== undefined) {
+      const d = distance(start, monster.pos);
+      if (d === 0) continue;
+      const k = bot.openingRangeTiles / d;
+      start = {
+        x: monster.pos.x + (start.x - monster.pos.x) * k,
+        y: monster.pos.y + (start.y - monster.pos.y) * k,
+      };
+    }
+    // 玩家的碰撞盒不能压到墙，否则一步也走不动（近战职业要走到怪身边）；
+    // 怪走直线过来，路上也不能被墙挡住，否则远程职业站在墙后白打（怪没有寻路）
+    const walkable = pathClear(map.tiles, monster.pos, start);
     const inRange = distance(start, monster.pos) <= START_MAX_DISTANCE;
     if (walkable && inRange) {
       state.player.pos = start;
@@ -141,8 +182,6 @@ export function runOne(
     }
     if (state.player.dead) break;
   }
-  while (hpLeftPercentEach.length < fights && state.player.dead) hpLeftPercentEach.push(0);
-
   const firstKilled = killTicksEach.length > 0;
   return {
     seed,
@@ -151,6 +190,7 @@ export function runOne(
     hpLeftPercent: firstKilled ? (hpLeftPercentEach[0] as number) : hpPercent(),
     killTicksEach,
     hpLeftPercentEach,
+    chainCompleted: killTicksEach.length >= fights,
   };
 }
 
@@ -178,12 +218,17 @@ export function runScenario(
   const mean = times.reduce((a, b) => a + b, 0) / (times.length || 1);
   const monsterId =
     scenario.monsterId ?? content.getMap(scenario.mapId).monsterSpawns[0]?.monsterId ?? "";
+  const completed = results.filter((r) => r.chainCompleted);
   const hpLeftAfterNKills: number[] = [];
+  const hpLeftAfterNKillsP10: number[] = [];
+  const hpLeftAfterNKillsP90: number[] = [];
   for (let k = 0; k < fights; k++) {
-    const values = results
-      .map((r) => r.hpLeftPercentEach[k])
-      .filter((v): v is number => v !== undefined);
-    hpLeftAfterNKills.push(values.reduce((a, b) => a + b, 0) / (values.length || 1));
+    const values = completed.map((r) => r.hpLeftPercentEach[k] as number).sort((a, b) => a - b);
+    hpLeftAfterNKills.push(
+      values.length > 0 ? values.reduce((a, b) => a + b, 0) / values.length : Number.NaN,
+    );
+    hpLeftAfterNKillsP10.push(percentile(values, 0.1));
+    hpLeftAfterNKillsP90.push(percentile(values, 0.9));
   }
   return {
     classId: bot.classId,
@@ -200,6 +245,9 @@ export function runScenario(
       max: times[times.length - 1] ?? Number.NaN,
     },
     hpLeftPercentMean: results.reduce((sum, r) => sum + r.hpLeftPercent, 0) / (results.length || 1),
+    chainDeaths: results.length - completed.length,
     hpLeftAfterNKills,
+    hpLeftAfterNKillsP10,
+    hpLeftAfterNKillsP90,
   };
 }

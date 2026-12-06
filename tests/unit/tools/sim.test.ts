@@ -10,8 +10,11 @@ import { BOTS } from "../../../tools/sim/bots";
 import { mistMageBot } from "../../../tools/sim/bots/mistMage";
 import { estimateLeveling, type ClassLeveling } from "../../../tools/sim/leveling";
 import {
+  cumulativeDemandMinutes,
   evaluate,
+  evaluateChainSurvival,
   evaluateLeveling,
+  evaluateQuestXpShare,
   evaluateRest,
   evaluateSpread,
   MIN_RUNS,
@@ -70,7 +73,10 @@ describe("tools/sim: 断言", () => {
     playerDeaths: 0,
     killTicks: { mean: 200, p10: 190, p90: 210, min: 180, max: 220 },
     hpLeftPercentMean: 70,
+    chainDeaths: 0,
     hpLeftAfterNKills: [75, 50, 25],
+    hpLeftAfterNKillsP10: [75, 50, 25],
+    hpLeftAfterNKillsP90: [75, 50, 25],
   };
 
   it("范围内全部通过", () => {
@@ -109,6 +115,22 @@ describe("tools/sim: 三职业机器人与同级普通怪", () => {
     }
   });
 
+  it("起点不在墙后：近战怪每次都能走到远程职业身边，连打的每只都会掉血", () => {
+    for (const bot of BOTS.filter((b) => b.openingRangeTiles !== undefined)) {
+      const s = { mapId: "landing-beach", level: 1, monsterId: "sim-normal-1", fights: 3 };
+      for (let seed = 1000; seed < 1100; seed++) {
+        const r = runOne(simContent, bot, params as SimParams, s, seed);
+        const lost = r.hpLeftPercentEach.map(
+          (hp, i) => (i === 0 ? 100 : r.hpLeftPercentEach[i - 1]!) - hp,
+        );
+        expect(
+          lost.every((v) => v > 0),
+          `${bot.classId} seed ${seed}`,
+        ).toBe(true);
+      }
+    }
+  });
+
   it("有同级普通怪时用内容里的定义，没有时按模板与每级成长外推", () => {
     expect(sameLevelMonster(content, params.sameLevelNormal, 4).id).toBe("tide-crawler");
     const crawler = content.getMonster("tide-crawler");
@@ -133,12 +155,23 @@ describe("tools/sim: 职业差距、休息阈值、升级时间的断言", () =>
     playerDeaths: 0,
     killTicks: { mean, p10: mean, p90: mean, min: mean, max: mean },
     hpLeftPercentMean: 70,
+    chainDeaths: 0,
     hpLeftAfterNKills: [70, 45, 20],
+    hpLeftAfterNKillsP10: [70, 45, 20],
+    hpLeftAfterNKillsP90: [70, 45, 20],
   });
 
   it("(max − min) / min 为 0.20 时通过，超过时失败", () => {
     expect(evaluateSpread(3, [cell("a", 200), cell("b", 240), cell("c", 220)]).ok).toBe(true);
     expect(evaluateSpread(3, [cell("a", 200), cell("b", 241), cell("c", 220)]).ok).toBe(false);
+  });
+
+  it("连打途中倒下的比例不超过上限才通过", () => {
+    const at = (chainDeaths: number) =>
+      evaluateChainSurvival({ ...cell("a", 200), chainDeaths }, 0.05).ok;
+    expect(at(0)).toBe(true);
+    expect(at(10)).toBe(true);
+    expect(at(11)).toBe(false);
   });
 
   it("第 3 只后 <= 阈值且第 2 只后 > 阈值才通过", () => {
@@ -185,6 +218,16 @@ describe("tools/sim: 职业差距、休息阈值、升级时间的断言", () =>
     expect(fails(leveling([...good.slice(0, 4), Number.POSITIVE_INFINITY, ...good.slice(5)]))).toBe(
       true,
     );
+  });
+
+  it("跨等级累计需求按怪种把每一级的需求加起来", () => {
+    expect(cumulativeDemandMinutes(leveling(good, 2))).toEqual([{ monsterId: "m", minutes: 18 }]);
+  });
+
+  it("questXpShare 和内容里的占比相差超过上限时失败", () => {
+    expect(evaluateQuestXpShare(0.12, 0.119, 0.02).ok).toBe(true);
+    expect(evaluateQuestXpShare(0.12, 0.139, 0.02).ok).toBe(true);
+    expect(evaluateQuestXpShare(0.12, 0.15, 0.02).ok).toBe(false);
   });
 
   it("升级估算对真实内容：每级都有可刷的怪，结果可复现", () => {

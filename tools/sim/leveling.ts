@@ -18,6 +18,8 @@ export interface LevelingParams {
   runsPerScenario: number;
   restRegenTicks: number;
   questXpShare: number;
+  /** questXpShare 与内容里任务经验实际占比允许相差多少（改任务奖励时提醒同步参数）。 */
+  questXpShareTolerance: number;
   farmLevelWindow: { below: number; above: number };
   farmTiers: string[];
 }

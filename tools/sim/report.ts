@@ -66,16 +66,37 @@ export function evaluateSpread(level: number, results: readonly ScenarioResult[]
   };
 }
 
-/** 满血连打：第 N 只后低于休息阈值，第 N−1 只后仍高于阈值。 */
+/**
+ * 满血连打 N 只途中倒下的比例不超过上限。没有这条，"第 N 只后血量低于阈值"
+ * 可以靠中途阵亡达成，而 GDD §7 要的是"打完 3 只后需要休息"。
+ */
+export function evaluateChainSurvival(result: ScenarioResult, maxDeathRate: number): Assertion {
+  const rate = result.chainDeaths / (result.runs || 1);
+  const n = result.hpLeftAfterNKills.length;
+  return {
+    name: `[${result.classId} ${result.level} 级] 满血连打 ${n} 只途中倒下的比例 <= ${(maxDeathRate * 100).toFixed(0)}%`,
+    ok: result.runs > 0 && rate <= maxDeathRate,
+    detail: `${result.chainDeaths}/${result.runs} 次（${(rate * 100).toFixed(1)}%）`,
+  };
+}
+
+/** 满血连打：第 N 只后低于休息阈值，第 N−1 只后仍高于阈值（只统计 N 只全部打完的运行）。 */
 export function evaluateRest(result: ScenarioResult, thresholdPercent: number): Assertion {
   const hp = result.hpLeftAfterNKills;
   const n = hp.length;
   const last = hp[n - 1] ?? Number.NaN;
   const prev = hp[n - 2] ?? Number.NaN;
+  const p10 = result.hpLeftAfterNKillsP10;
+  const p90 = result.hpLeftAfterNKillsP90;
   return {
     name: `[${result.classId} ${result.level} 级] 连打第 ${n} 只后血量 <= ${thresholdPercent}%，第 ${n - 1} 只后 > ${thresholdPercent}%`,
     ok: last <= thresholdPercent && prev > thresholdPercent,
-    detail: hp.map((v, i) => `第 ${i + 1} 只后 ${v.toFixed(1)}%`).join("，"),
+    detail: `打完 ${result.runs - result.chainDeaths}/${result.runs} 次的平均（P10–P90）：${hp
+      .map(
+        (v, i) =>
+          `第 ${i + 1} 只后 ${v.toFixed(1)}%（${(p10[i] ?? Number.NaN).toFixed(0)}–${(p90[i] ?? Number.NaN).toFixed(0)}）`,
+      )
+      .join("，")}`,
   };
 }
 
@@ -124,6 +145,39 @@ export function evaluateLeveling(lv: ClassLeveling): Assertion[] {
   ];
 }
 
+/**
+ * 跨等级累计：每种怪在 1→10 级里的刷怪需求之和（分钟），从多到少。
+ * 验收 4 字面写的是"累计"，上面的断言按单个等级统计；这里只输出不断言，口径待制作人决定。
+ */
+export function cumulativeDemandMinutes(
+  lv: ClassLeveling,
+): { monsterId: string; minutes: number }[] {
+  const sums = new Map<string, number>();
+  for (const l of lv.levels) {
+    for (const f of l.farm) {
+      if (f.excluded) continue;
+      sums.set(f.monsterId, (sums.get(f.monsterId) ?? 0) + f.demandTicks);
+    }
+  }
+  return [...sums.entries()]
+    .map(([monsterId, ticks]) => ({ monsterId, minutes: minutes(ticks) }))
+    .sort((a, b) => b.minutes - a.minutes);
+}
+
+/** params.json 里的任务经验占比和内容里算出来的比例相差不超过 tolerance。 */
+export function evaluateQuestXpShare(
+  paramShare: number,
+  contentShare: number,
+  tolerance: number,
+): Assertion {
+  const gap = Math.abs(paramShare - contentShare);
+  return {
+    name: `questXpShare 与内容里任务经验的占比相差 <= ${tolerance}`,
+    ok: Number.isFinite(contentShare) && gap <= tolerance,
+    detail: `参数 ${paramShare}，内容 ${contentShare.toFixed(3)}，相差 ${gap.toFixed(3)}`,
+  };
+}
+
 export function formatKillTable(
   levels: readonly number[],
   classIds: readonly string[],
@@ -131,13 +185,13 @@ export function formatKillTable(
 ): string {
   const sec = (ticks: number): string => (ticks / TICKS_PER_SECOND).toFixed(2);
   const lines = [
-    `等级 | 怪物 | ${classIds.map((c) => `${c} 击杀秒（P10–P90）/ 连打后血量%`).join(" | ")}`,
+    `等级 | 怪物 | ${classIds.map((c) => `${c} 击杀秒（P10–P90）/ 连打后血量%（打完的平均）/ 连打途中倒下`).join(" | ")}`,
   ];
   for (const level of levels) {
     const row = classIds.map((c) => {
       const r = cells.get(`${c}:${level}`);
       if (!r) return "-";
-      return `${sec(r.killTicks.mean)}（${sec(r.killTicks.p10)}–${sec(r.killTicks.p90)}）/ ${r.hpLeftAfterNKills.map((v) => v.toFixed(0)).join("→")}`;
+      return `${sec(r.killTicks.mean)}（${sec(r.killTicks.p10)}–${sec(r.killTicks.p90)}）/ ${r.hpLeftAfterNKills.map((v) => v.toFixed(0)).join("→")} / ${r.chainDeaths}`;
     });
     const monsterId = cells.get(`${classIds[0]}:${level}`)?.monsterId ?? "";
     lines.push(`${level} | ${monsterId} | ${row.join(" | ")}`);
@@ -157,5 +211,9 @@ export function formatLeveling(lv: ClassLeveling): string {
       .join("；");
     lines.push(`  ${l.level}→${l.level + 1}：${minutes(l.ticks).toFixed(2)} 分钟；${farm}`);
   }
+  const cumulative = cumulativeDemandMinutes(lv)
+    .map((c) => `${c.monsterId} ${c.minutes.toFixed(2)}分`)
+    .join("；");
+  lines.push(`  跨等级累计需求（只输出，不断言）：${cumulative}`);
   return lines.join("\n");
 }
