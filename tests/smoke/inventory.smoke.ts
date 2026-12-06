@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { press, setManualClock, stepTicks, type SimState } from "./simClock";
+import { press, setManualClock, stepTicks, type SimState, type StepResult } from "./simClock";
 import { continueCharacter } from "./startPage";
 
 /**
@@ -44,8 +44,8 @@ function smoke<T>(page: Page, fn: string, ...args: unknown[]): Promise<T> {
   ) as Promise<T>;
 }
 
-/** 点界面上的按钮，等指令进队列后推进一步。 */
-async function click(page: Page, target: Locator): Promise<State> {
+/** 点界面上的按钮，等指令进队列后推进一步；返回这一步的规则层状态和同一时刻的界面数据。 */
+async function clickStep(page: Page, target: Locator): Promise<StepResult<State>> {
   await target.click();
   await page.waitForFunction(
     () => {
@@ -57,7 +57,11 @@ async function click(page: Page, target: Locator): Promise<State> {
     undefined,
     { polling: "raf", timeout: 10_000 },
   );
-  return (await stepTicks<State>(page, 1)).state;
+  return stepTicks<State>(page, 1);
+}
+
+async function click(page: Page, target: Locator): Promise<State> {
+  return (await clickStep(page, target)).state;
 }
 
 /** 按住 B 直到背包的可见状态变成 visible（Phaser 在同一帧里先后收到按下和松开时不算按过）。 */
@@ -72,22 +76,46 @@ async function toggleBag(page: Page, visible: boolean): Promise<void> {
   }
 }
 
-/** 元素在画面坐标（1280×720，和 UiScene 同一坐标系）里的矩形。 */
-async function gameRect(page: Page, target: Locator): Promise<Rect> {
-  const canvas = await page.locator("canvas").boundingBox();
-  const box = await target.boundingBox();
-  if (!canvas || !box) throw new Error("取不到元素位置");
-  const k = 1280 / canvas.width;
-  return {
-    x: (box.x - canvas.x) * k,
-    y: (box.y - canvas.y) * k,
-    w: box.width * k,
-    h: box.height * k,
-  };
+/**
+ * 几个元素（按 data-testid）在画面坐标（1280×720，和 UiScene 同一坐标系）里的矩形。
+ * 在页面里一次取完：CI 约 7 fps，每次往返页面都要等主线程，逐个 boundingBox 会拖慢整个测试。
+ */
+async function gameRects(page: Page, testIds: string[]): Promise<Record<string, Rect>> {
+  return page.evaluate((ids) => {
+    const canvas = document.querySelector("canvas")?.getBoundingClientRect();
+    if (!canvas) throw new Error("取不到画布位置");
+    const k = 1280 / canvas.width;
+    const out: Record<string, { x: number; y: number; w: number; h: number }> = {};
+    for (const id of ids) {
+      const box = document.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect();
+      if (!box || box.width === 0) throw new Error(`取不到 ${id} 的位置`);
+      out[id] = {
+        x: (box.x - canvas.x) * k,
+        y: (box.y - canvas.y) * k,
+        w: box.width * k,
+        h: box.height * k,
+      };
+    }
+    return out;
+  }, testIds);
 }
 
 function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+/** 这些元素都不压住 hudRegions 里的任何一块。 */
+async function expectClearOf(
+  page: Page,
+  testIds: string[],
+  regions: Record<string, Rect>,
+): Promise<void> {
+  const rects = await gameRects(page, testIds);
+  for (const [id, rect] of Object.entries(rects)) {
+    for (const [name, region] of Object.entries(regions)) {
+      expect(overlaps(rect, region), `${id} 不挡 ${name}`).toBe(false);
+    }
+  }
 }
 
 async function statValue(page: Page, key: string): Promise<number> {
@@ -97,7 +125,8 @@ async function statValue(page: Page, key: string): Promise<number> {
 test("背包与装备界面：穿上装备后装备栏显示它、属性变化；品质有颜色和文字；在商人处点选出售", async ({
   page,
 }, info) => {
-  test.setTimeout(120_000);
+  // 本机约 3 秒；CI 软件渲染约 7 fps，每次页面往返和截图都慢很多。本机 CPU 降速 90 倍（约 5 fps）实测约 3 分钟内跑完
+  test.setTimeout(300_000);
   const problems: string[] = [];
   page.on("console", (msg) => {
     if (msg.type() === "error") problems.push(`console.error: ${msg.text()}`);
@@ -153,12 +182,7 @@ test("背包与装备界面：穿上装备后装备栏显示它、属性变化�
 
     // 不挡头像框、目标框、动作条、施法条、小地图（对着 UiScene 的 hudRegions 比）
     const regions = await smoke<Record<string, Rect>>(page, "hudRegions");
-    const panels = { bag: await gameRect(page, bag), equipment: await gameRect(page, equipment) };
-    for (const [panel, rect] of Object.entries(panels)) {
-      for (const [name, region] of Object.entries(regions)) {
-        expect(overlaps(rect, region), `${panel} 不挡 ${name}`).toBe(false);
-      }
-    }
+    await expectClearOf(page, ["inventory", "equipment"], regions);
 
     // 2. 三个品质：格子边框和品质文字的颜色不同，文字写明品质
     const colors = new Set<string>();
@@ -182,16 +206,16 @@ test("背包与装备界面：穿上装备后装备栏显示它、属性变化�
       [2, "贝壳盔", "普通 · 头部"],
     ] as const) {
       await page.getByTestId(`bag-slot-${i}`).hover();
-      await expect(tooltip).toBeVisible();
+      // 按状态等：提示框换成这件物品的名字后，再一次读出它的文字和名称颜色
       await expect(page.getByTestId("item-tooltip-name")).toHaveText(name);
-      await expect(tooltip).toContainText(meta);
-      await expect(tooltip).toContainText("出售价");
-      for (const region of Object.values(regions)) {
-        expect(overlaps(await gameRect(page, tooltip), region), "提示框不挡界面").toBe(false);
-      }
-      nameColors.add(
-        await page.getByTestId("item-tooltip-name").evaluate((el) => getComputedStyle(el).color),
-      );
+      const tip = await tooltip.evaluate((el) => ({
+        text: el.textContent ?? "",
+        nameColor: getComputedStyle(el.querySelector('[data-testid="item-tooltip-name"]')!).color,
+      }));
+      expect(tip.text).toContain(meta);
+      expect(tip.text).toContain("出售价");
+      await expectClearOf(page, ["item-tooltip"], regions);
+      nameColors.add(tip.nameColor);
     }
     expect(nameColors.size, "提示框里三个品质的名称颜色不同").toBe(3);
     await page.getByTestId(`bag-slot-0`).hover();
@@ -250,20 +274,20 @@ test("背包与装备界面：穿上装备后装备栏显示它、属性变化�
     await expect(bag).toBeVisible();
     await expect(bag).toHaveAttribute("data-mode", "sell");
     await expect(page.getByTestId("inventory-hint")).toHaveText("点选物品卖给祁铁");
-    for (const region of Object.values(regions)) {
-      expect(overlaps(await gameRect(page, page.getByTestId("shop")), region)).toBe(false);
-    }
+    await expectClearOf(page, ["shop"], regions);
 
     // 出售第 2 格的普通贝壳盔：金币增加，格子变空，界面上的金币同步
     const goldBefore = state.player.gold;
     const helmCell = page.getByTestId("bag-slot-2");
     await expect(helmCell).toContainText("普通");
-    state = await click(page, helmCell);
+    // 出售提示只显示 1.6 秒真实时间（CI 低帧率下几次页面往返就过期），所以和出售同一步读界面数据
+    const sale = await clickStep(page, helmCell);
+    state = sale.state;
+    const summary = sale.hud as { bag: string; prompt: string | null };
     expect(state.player.inventory[2]).toBeNull();
     expect(state.player.gold).toBeGreaterThan(goldBefore);
     await expect(page.getByTestId("inventory-gold")).toHaveText(`金币 ${state.player.gold}`);
     await expect(helmCell).not.toContainText("普通");
-    const summary = (await stepTicks(page, 1)).hud as { bag: string; prompt: string | null };
     // 礁刃和海藻甲穿在身上，卖掉贝壳盔后只剩踏潮护腿
     expect(summary.bag).toBe(`背包 1/20\u3000金币 ${state.player.gold}`);
     expect(summary.prompt).toBe(`出售贝壳盔（普通），获得 ${state.player.gold - goldBefore} 金币`);
