@@ -6,13 +6,16 @@ export {
   checkPickUp,
   emptyInventory,
   equipFromBag,
+  baseItem,
   firstFreeSlot,
+  getGatherPoint,
   rollLoot,
   sellPrice,
   unequipToBag,
 } from "./systems/loot";
 export { INVENTORY_SIZE } from "./constants";
 export { getNpc, talkingNpc } from "./systems/npcs";
+export { questStatus } from "./systems/quests";
 export { getCombatant, getMonster } from "./combatants";
 export {
   canEquip,
@@ -32,8 +35,10 @@ export type {
   DialogueCloseReason,
   Combatant,
   Command,
+  ActiveQuest,
   ContentId,
   EntityId,
+  GatherPointState,
   GameState,
   GroundObject,
   ItemInstance,
@@ -43,6 +48,8 @@ export type {
   NpcState,
   PlayerState,
   Quality,
+  QuestLogState,
+  QuestStatus,
   RejectReason,
   ResourceKind,
   SimEvent,

@@ -13,6 +13,7 @@ export {
 } from "./skill";
 export { balanceSchema, type Balance } from "./balance";
 export { lootTableSchema, type LootTableDef } from "./loot";
+export { objectiveSchema, questSchema, type Objective, type QuestDef } from "./quest";
 export { npcSchema, type DialogueChoice, type DialogueNode, type NpcDef } from "./npc";
 export {
   QUALITIES,

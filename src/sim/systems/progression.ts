@@ -29,12 +29,14 @@ export function applyLevelStats(state: GameState, content: ContentDb): void {
 /**
  * 加经验并处理升级（可连升多级）。满级后不再涨经验。
  * 升级产生 levelUp 事件，列出本级新解锁的技能，并请求存档。
+ * requestSave 为 false 时不发 saveRequested（交任务时由调用方发 turnIn）。
  */
 export function addXp(
   state: GameState,
   content: ContentDb,
   amount: number,
   events: SimEvent[],
+  requestSave = true,
 ): void {
   const player = state.player;
   const { maxLevel, xpToNext } = content.balance;
@@ -60,5 +62,5 @@ export function addXp(
   if (player.level >= maxLevel) player.xp = 0;
 
   if (leveled) applyLevelStats(state, content);
-  events.push({ type: "saveRequested", reason: leveled ? "levelUp" : "kill" });
+  if (requestSave) events.push({ type: "saveRequested", reason: leveled ? "levelUp" : "kill" });
 }

@@ -46,6 +46,9 @@ export function loadContentFromBundle(): ContentDb {
     npcs: byFileName(
       import.meta.glob("../../content/npcs/*.json", { eager: true, import: "default" }),
     ),
+    quests: byFileName(
+      import.meta.glob("../../content/quests/**/*.json", { eager: true, import: "default" }),
+    ),
     balance: byFileName(
       import.meta.glob("../../content/balance/*.json", { eager: true, import: "default" }),
     ),

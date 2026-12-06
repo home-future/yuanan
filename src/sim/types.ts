@@ -2,7 +2,7 @@
  * 规则层核心类型（程序设计 §2）。
  * GameState 是纯数据：可 JSON.stringify，不含函数、类实例、Map、Set。
  * M1-01 只含雾术师打一只怪需要的字段，M1-03 补了嘲讽与减伤，M1-04 补了陷阱（groundObjects）；
- * M1-12 补了背包、金币和地上的掉落物；M1-13 补了穿脱装备的指令；M1-14 补了 NPC 与对话；任务等在后续工作项按程序设计补入。
+ * M1-12 补了背包、金币和地上的掉落物；M1-13 补了穿脱装备的指令；M1-14 补了 NPC 与对话；M1-15 补了任务日志与采集点。
  */
 
 /** 非负整数。20 Hz，1 tick = 50 ms。 */
@@ -139,6 +139,41 @@ export interface NpcState {
   dialogue: { withId: EntityId; nodeId: ContentId } | null;
 }
 
+/**
+ * 采集点（M1-15）：由地图的 gatherPoints 生成，EntityId 跟在 NPC 之后。玩家 interact 一次得到一件 itemId 物品，
+ * 之后到 readyAt 之前不能再采。不进存档，读档后按内容重建。
+ */
+export interface GatherPointState {
+  id: EntityId;
+  /** 地图里的采集点 id（Tiled 对象名）。 */
+  pointId: string;
+  itemId: ContentId;
+  pos: Vec2;
+  /** 到这个 tick 才能再采；0 表示一开始就能采。 */
+  readyAt: Tick;
+}
+
+/** 进行中的任务：当前在做第 objectiveIndex 个目标，已完成 count 次（程序设计 §5.2）。 */
+export interface ActiveQuest {
+  questId: ContentId;
+  /** objectiveIndex 等于目标个数时，全部目标已完成，可以交付。 */
+  progress: { objectiveIndex: number; count: number };
+}
+
+/** 任务日志（程序设计 §2.2 的 QuestLogState）。 */
+export interface QuestLogState {
+  /** 已接取、未交付的任务，按接取先后。 */
+  active: ActiveQuest[];
+  /** 已交付的任务 id，按交付先后，不重复。 */
+  completed: ContentId[];
+}
+
+/**
+ * 任务对玩家的状态：locked 前置任务没交付或等级不够；available 可以接取；active 进行中；
+ * ready 目标全部完成、可以交付；turnedIn 已交付（不能再接、再交）。
+ */
+export type QuestStatus = "locked" | "available" | "active" | "ready" | "turnedIn";
+
 /** 地面物体：陷阱（M1-04）与掉落物（M1-12）。 */
 export type GroundObject = TrapObject | LootObject;
 
@@ -160,6 +195,10 @@ export interface GameState {
   npcs: NpcState[];
   /** 按 id 升序（放下的先后）。不进存档。 */
   groundObjects: GroundObject[];
+  /** 按 id 升序，跟在 NPC 之后分配（M1-15）。不进存档。 */
+  gatherPoints: GatherPointState[];
+  /** 任务日志（M1-15）。 */
+  quests: QuestLogState;
   /** 世界标记（程序设计 §2.2、§5.2），例如已击杀的首领 boss.<id>.defeated。按写入先后排列，不重复。 */
   world: WorldFlags;
 }
@@ -176,7 +215,7 @@ export type Command =
   | { type: "cycleTarget" }
   /** 主动取消施法（Esc）。不触发 2 秒冷却（程序设计 §3.4 的 4.3）。 */
   | { type: "cancelCast" }
-  /** 交互：对掉落物是拾取（M1-12），对 NPC 是开始对话（M1-14）；采集点在 M1-15 加入。 */
+  /** 交互：对掉落物是拾取（M1-12），对 NPC 是开始对话（M1-14），对采集点是采集（M1-15）。 */
   | { type: "interact"; targetId: EntityId }
   /** 把背包第 inventoryIndex 格卖给商人（vendor 为 true 的 NPC）。 */
   | { type: "sell"; inventoryIndex: number; npcId: EntityId }
@@ -187,7 +226,9 @@ export type Command =
   /** 在和 npcId 的对话里选当前节点上的 choiceId 选项。 */
   | { type: "dialogueChoice"; npcId: EntityId; choiceId: ContentId }
   /** 关掉当前的对话窗口（关闭按钮、Esc）。 */
-  | { type: "closeDialogue" };
+  | { type: "closeDialogue" }
+  /** 在 npcId（NPC 的 EntityId）处接取或交付任务（M1-15）。 */
+  | { type: "acceptQuest" | "turnInQuest"; questId: ContentId; npcId: EntityId };
 
 export type RejectReason =
   | "onGcd"
@@ -204,6 +245,20 @@ export type RejectReason =
   | "inventoryFull"
   /** 出售对象不是商人（不是 NPC，或 NPC 的 vendor 为 false）。 */
   | "notMerchant"
+  /** 采集点刚被采过，还没长回来。 */
+  | "notReady"
+  /** 接取任务：等级低于 requiresLevel。 */
+  | "levelTooLow"
+  /** 接取任务：前置任务没有全部交付。 */
+  | "questLocked"
+  /** 接取任务：任务已在进行中或已交付。 */
+  | "questTaken"
+  /** 交付任务：任务没接、目标没完成或已交付过。 */
+  | "questNotReady"
+  /** 交付收集任务：背包里的任务物品不够（例如卖掉了）。 */
+  | "missingItems"
+  /** 接取或交付对象不是这个任务的发布人或交付人。 */
+  | "wrongNpc"
   | "invalid";
 
 export type DialogueCloseReason = "choice" | "shop" | "closed" | "replaced" | "outOfRange" | "dead";
@@ -227,7 +282,7 @@ export type SimEvent =
       skillId: ContentId;
       reason: CastInterruptReason;
     }
-  | { type: "commandRejected"; reason: RejectReason; skillId?: ContentId }
+  | { type: "commandRejected"; reason: RejectReason; skillId?: ContentId; questId?: ContentId }
   | { type: "death"; entityId: EntityId }
   | { type: "levelUp"; level: number; unlockedSkills: ContentId[] }
   /** 怪物死亡时掷出了掉落物，放在地上。 */
@@ -246,4 +301,8 @@ export type SimEvent =
   | { type: "dialogueClosed"; npcId: EntityId; reason: DialogueCloseReason }
   /** 打开商人的出售界面（界面本身是 M1-13）。 */
   | { type: "shopOpened"; npcId: EntityId }
-  | { type: "saveRequested"; reason: "levelUp" | "kill" };
+  /** 采集：物品进了背包第 inventoryIndex 格（M1-15）。 */
+  | { type: "gathered"; objectId: EntityId; item: ItemInstance; inventoryIndex: number }
+  /** 任务状态或进度变了（接取、目标推进、目标完成、交付），status 是变化后的状态。 */
+  | { type: "questUpdated"; questId: ContentId; status: QuestStatus }
+  | { type: "saveRequested"; reason: "levelUp" | "kill" | "turnIn" };

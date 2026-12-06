@@ -6,6 +6,7 @@ import type {
   MapData,
   MonsterDef,
   NpcDef,
+  QuestDef,
   SkillDef,
   StatusDef,
   TrapDef,
@@ -22,6 +23,7 @@ export interface ContentDb {
   readonly items: Readonly<Record<string, ItemDef>>;
   readonly loot: Readonly<Record<string, LootTableDef>>;
   readonly npcs: Readonly<Record<string, NpcDef>>;
+  readonly quests: Readonly<Record<string, QuestDef>>;
   readonly balance: Balance;
   readonly strings: Readonly<Record<string, string>>;
   getMap(id: string): MapData;
@@ -33,6 +35,7 @@ export interface ContentDb {
   getItem(id: string): ItemDef;
   getLootTable(id: string): LootTableDef;
   getNpc(id: string): NpcDef;
+  getQuest(id: string): QuestDef;
   /** 取界面文字；键不存在时返回键本身，不抛错（界面不该因为缺字白屏）。 */
   text(key: string): string;
 }
@@ -47,6 +50,7 @@ export interface ContentTables {
   items: Record<string, ItemDef>;
   loot: Record<string, LootTableDef>;
   npcs: Record<string, NpcDef>;
+  quests: Record<string, QuestDef>;
   balance: Balance;
   strings: Record<string, string>;
 }
@@ -69,6 +73,7 @@ export function createContentDb(tables: ContentTables): ContentDb {
     getItem: (id) => lookup(tables.items, "物品", id),
     getLootTable: (id) => lookup(tables.loot, "掉落表", id),
     getNpc: (id) => lookup(tables.npcs, "NPC", id),
+    getQuest: (id) => lookup(tables.quests, "任务", id),
     text: (key) => tables.strings[key] ?? key,
   };
 }

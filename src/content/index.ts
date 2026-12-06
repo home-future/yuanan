@@ -37,6 +37,8 @@ export type {
   LootTableDef,
   MapData,
   NpcDef,
+  Objective,
+  QuestDef,
   DialogueChoice,
   DialogueNode,
   Quality,

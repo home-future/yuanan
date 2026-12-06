@@ -10,6 +10,7 @@
   "xpScaleMax": 1.5,
   "playerRespawnTicks": 60,
   "interactRange": 2,
+  "gatherRespawnTicks": 600,
   "sellPrice": {
     "common": 5,
     "fine": 15,
