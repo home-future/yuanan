@@ -222,7 +222,10 @@ test("正式构建产物不含测试开关", () => {
   };
   walk(dist);
   expect(files.length).toBeGreaterThan(0);
+  // 测试构建挂到 window 上的两个钩子，以及没被 define 替换掉的开关本身（程序设计 §6、ADR 0006）
+  const switches = ["__yuananSmoke", "__yuananTest", "__SMOKE_HOOKS__"];
   for (const file of files) {
-    expect(readFileSync(file, "utf8"), file).not.toContain("__yuananSmoke");
+    const text = readFileSync(file, "utf8");
+    for (const s of switches) expect(text, `${file} 含 ${s}`).not.toContain(s);
   }
 });
