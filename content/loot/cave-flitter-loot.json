@@ -1,0 +1,21 @@
+{
+  "id": "cave-flitter-loot",
+  "dropChance": 0.15,
+  "entries": [
+    {
+      "itemId": "tidewalker-greaves",
+      "quality": "common",
+      "weight": 2
+    },
+    {
+      "itemId": "lighthouse-charm",
+      "quality": "common",
+      "weight": 2
+    },
+    {
+      "itemId": "reef-blade",
+      "quality": "fine",
+      "weight": 1
+    }
+  ]
+}

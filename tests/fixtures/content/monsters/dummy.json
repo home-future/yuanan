@@ -9,6 +9,7 @@
   "leashRange": 10,
   "attackRange": 1.2,
   "skills": [{ "skillId": "bite", "weight": 1 }],
+  "lootTableId": "dummy-loot",
   "xpReward": 30,
   "respawnTicks": 60,
   "spriteId": "dummy"

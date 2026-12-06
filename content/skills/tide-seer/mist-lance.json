@@ -1,0 +1,21 @@
+{
+  "id": "mist-lance",
+  "nameKey": "skill.mist-lance.name",
+  "iconId": "icon.mist-lance",
+  "castTicks": 30,
+  "cooldownTicks": 40,
+  "triggersGcd": true,
+  "cost": null,
+  "range": 7,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "frost",
+      "base": 2,
+      "powerCoef": 0.4
+    }
+  ]
+}

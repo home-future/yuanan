@@ -1,0 +1,21 @@
+{
+  "id": "flitter-bite",
+  "nameKey": "skill.flitter-bite.name",
+  "iconId": "icon.flitter-bite",
+  "castTicks": 0,
+  "cooldownTicks": 24,
+  "triggersGcd": false,
+  "cost": null,
+  "range": 1.6,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "physical",
+      "base": 1,
+      "powerCoef": 0.25
+    }
+  ]
+}

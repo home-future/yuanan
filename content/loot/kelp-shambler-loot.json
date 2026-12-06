@@ -1,0 +1,16 @@
+{
+  "id": "kelp-shambler-loot",
+  "dropChance": 0.12,
+  "entries": [
+    {
+      "itemId": "kelp-vest",
+      "quality": "common",
+      "weight": 3
+    },
+    {
+      "itemId": "tidewalker-greaves",
+      "quality": "common",
+      "weight": 2
+    }
+  ]
+}

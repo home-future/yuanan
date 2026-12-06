@@ -1,0 +1,21 @@
+{
+  "id": "drowning-hex",
+  "nameKey": "skill.drowning-hex.name",
+  "iconId": "icon.drowning-hex",
+  "castTicks": 50,
+  "cooldownTicks": 200,
+  "triggersGcd": true,
+  "cost": null,
+  "range": 7,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "frost",
+      "base": 6,
+      "powerCoef": 1.0
+    }
+  ]
+}

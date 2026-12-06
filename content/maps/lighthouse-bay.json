@@ -11,7 +11,7 @@
   "tilewidth": 64,
   "tileheight": 32,
   "nextlayerid": 10,
-  "nextobjectid": 24,
+  "nextobjectid": 32,
   "tilesets": [
     {
       "firstgid": 1,
@@ -763,6 +763,158 @@
               "name": "monsterId",
               "type": "string",
               "value": "tide-crawler"
+            }
+          ]
+        },
+        {
+          "id": 24,
+          "name": "beach-shambler-1",
+          "type": "monster",
+          "point": true,
+          "x": 944.0,
+          "y": 208.0,
+          "rotation": 0,
+          "visible": true,
+          "width": 0,
+          "height": 0,
+          "properties": [
+            {
+              "name": "monsterId",
+              "type": "string",
+              "value": "kelp-shambler"
+            }
+          ]
+        },
+        {
+          "id": 25,
+          "name": "beach-shambler-2",
+          "type": "monster",
+          "point": true,
+          "x": 1200.0,
+          "y": 752.0,
+          "rotation": 0,
+          "visible": true,
+          "width": 0,
+          "height": 0,
+          "properties": [
+            {
+              "name": "monsterId",
+              "type": "string",
+              "value": "kelp-shambler"
+            }
+          ]
+        },
+        {
+          "id": 26,
+          "name": "beach-shambler-3",
+          "type": "monster",
+          "point": true,
+          "x": 944.0,
+          "y": 976.0,
+          "rotation": 0,
+          "visible": true,
+          "width": 0,
+          "height": 0,
+          "properties": [
+            {
+              "name": "monsterId",
+              "type": "string",
+              "value": "kelp-shambler"
+            }
+          ]
+        },
+        {
+          "id": 27,
+          "name": "beach-brute-1",
+          "type": "monster",
+          "point": true,
+          "x": 1200.0,
+          "y": 1008.0,
+          "rotation": 0,
+          "visible": true,
+          "width": 0,
+          "height": 0,
+          "properties": [
+            {
+              "name": "monsterId",
+              "type": "string",
+              "value": "barnacle-brute"
+            }
+          ]
+        },
+        {
+          "id": 28,
+          "name": "cave-flitter-1",
+          "type": "monster",
+          "point": true,
+          "x": 1520.0,
+          "y": 176.0,
+          "rotation": 0,
+          "visible": true,
+          "width": 0,
+          "height": 0,
+          "properties": [
+            {
+              "name": "monsterId",
+              "type": "string",
+              "value": "cave-flitter"
+            }
+          ]
+        },
+        {
+          "id": 29,
+          "name": "cave-flitter-2",
+          "type": "monster",
+          "point": true,
+          "x": 1840.0,
+          "y": 400.0,
+          "rotation": 0,
+          "visible": true,
+          "width": 0,
+          "height": 0,
+          "properties": [
+            {
+              "name": "monsterId",
+              "type": "string",
+              "value": "cave-flitter"
+            }
+          ]
+        },
+        {
+          "id": 30,
+          "name": "cave-flitter-3",
+          "type": "monster",
+          "point": true,
+          "x": 1488.0,
+          "y": 1040.0,
+          "rotation": 0,
+          "visible": true,
+          "width": 0,
+          "height": 0,
+          "properties": [
+            {
+              "name": "monsterId",
+              "type": "string",
+              "value": "cave-flitter"
+            }
+          ]
+        },
+        {
+          "id": 31,
+          "name": "cave-seer-1",
+          "type": "monster",
+          "point": true,
+          "x": 1840.0,
+          "y": 784.0,
+          "rotation": 0,
+          "visible": true,
+          "width": 0,
+          "height": 0,
+          "properties": [
+            {
+              "name": "monsterId",
+              "type": "string",
+              "value": "tide-seer"
             }
           ]
         }

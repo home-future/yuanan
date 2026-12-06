@@ -44,6 +44,7 @@ export function fixtureRaw(): RawContent {
     statuses: readKind("statuses"),
     traps: readKind("traps"),
     items: readKind("items"),
+    loot: readKind("loot"),
     balance: readKind("balance"),
     strings: readKind("strings"),
   };

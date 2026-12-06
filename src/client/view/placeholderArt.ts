@@ -46,6 +46,12 @@ export const ICON_COLORS: Readonly<Record<string, number>> = {
   "icon.tripwire-trap": 0xa8804a,
   "icon.leap-back": 0x5aa0a0,
   "icon.tidal-breath": 0x7ac4a0,
+  "icon.kelp-lash": 0x5f8a4e,
+  "icon.flitter-bite": 0x6a5f7a,
+  "icon.brute-pincer": 0x9a7660,
+  "icon.shell-crush": 0xb07a52,
+  "icon.mist-lance": 0x6ab0c4,
+  "icon.drowning-hex": 0x3f8a80,
 };
 
 export const FALLBACK_ICON_COLOR = 0x888888;

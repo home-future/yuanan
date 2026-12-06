@@ -1,0 +1,24 @@
+{
+  "id": "shell-crush",
+  "nameKey": "skill.shell-crush.name",
+  "iconId": "icon.shell-crush",
+  "castTicks": 40,
+  "cooldownTicks": 160,
+  "triggersGcd": true,
+  "cost": null,
+  "range": 2.2,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "physical",
+      "base": 5,
+      "powerCoef": 0.8
+    },
+    {
+      "kind": "interrupt"
+    }
+  ]
+}

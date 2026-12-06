@@ -1,6 +1,11 @@
 import { loadContentFromFs, loadPresentationFromFs } from "./content/loadFs";
 import { fileURLToPath } from "node:url";
-import { checkItemCoverage, validateContent, validatePresentation } from "../src/content";
+import {
+  checkItemCoverage,
+  checkMonsterRoster,
+  validateContent,
+  validatePresentation,
+} from "../src/content";
 import { checkRepoAssets } from "./check-assets/checkAssets";
 
 const root = new URL("../content/", import.meta.url);
@@ -19,6 +24,14 @@ const coverage = checkItemCoverage(db);
 if (coverage.length > 0) {
   console.error(`装备覆盖检查失败（${coverage.length} 个问题）：`);
   for (const error of coverage) console.error(`  - ${error}`);
+  process.exit(1);
+}
+
+// GDD §6 / M1-08：3 种普通怪、2 种精英怪，都有刷新点，精英比同级普通怪强并带读条技能
+const roster = checkMonsterRoster(db);
+if (roster.length > 0) {
+  console.error(`怪物名册检查失败（${roster.length} 个问题）：`);
+  for (const error of roster) console.error(`  - ${error}`);
   process.exit(1);
 }
 
@@ -43,7 +56,7 @@ if (assetResult.errors.length > 0) {
 console.log(
   `内容校验通过：${Object.keys(db.maps).length} 张地图，${Object.keys(db.classes).length} 个职业，` +
     `${Object.keys(db.skills).length} 个技能，${Object.keys(db.statuses).length} 个状态，${Object.keys(db.traps).length} 个陷阱，` +
-    `${Object.keys(db.monsters).length} 种怪物，${Object.keys(db.items).length} 件装备，${Object.keys(db.strings).length} 条文字；` +
+    `${Object.keys(db.monsters).length} 种怪物（${Object.values(db.monsters).filter((m) => m.tier === "normal").length} 普通、${Object.values(db.monsters).filter((m) => m.tier === "elite").length} 精英），${Object.keys(db.loot).length} 张掉落表，${Object.keys(db.items).length} 件装备，${Object.keys(db.strings).length} 条文字；` +
     `${Object.keys(view.db.sprites).length} 个精灵，${Object.keys(view.db.vfx).length} 份技能特效，` +
     `${Object.keys(view.db.particles).length} 个粒子预设。`,
 );

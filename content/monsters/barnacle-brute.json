@@ -1,0 +1,30 @@
+{
+  "id": "barnacle-brute",
+  "nameKey": "monster.barnacle-brute.name",
+  "tier": "elite",
+  "level": 6,
+  "stats": {
+    "maxHp": 380,
+    "power": 15,
+    "armor": 14,
+    "resist": 8
+  },
+  "speedTilesPerSecond": 2.0,
+  "aggroRange": 6,
+  "leashRange": 12,
+  "attackRange": 1.4,
+  "skills": [
+    {
+      "skillId": "brute-pincer",
+      "weight": 3
+    },
+    {
+      "skillId": "shell-crush",
+      "weight": 2
+    }
+  ],
+  "lootTableId": "barnacle-brute-loot",
+  "xpReward": 140,
+  "respawnTicks": 600,
+  "spriteId": "barnacle-brute"
+}

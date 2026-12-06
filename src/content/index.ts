@@ -3,6 +3,7 @@ export { createContentDb } from "./ContentDb";
 export {
   buildContentDb,
   checkItemCoverage,
+  checkMonsterRoster,
   validateContent,
   type RawContent,
   type ValidationResult,
@@ -31,6 +32,7 @@ export type {
   ClassDef,
   Effect,
   ItemDef,
+  LootTableDef,
   MapData,
   Quality,
   Slot,

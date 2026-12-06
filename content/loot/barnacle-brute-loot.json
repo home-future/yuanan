@@ -1,0 +1,21 @@
+{
+  "id": "barnacle-brute-loot",
+  "dropChance": 0.6,
+  "entries": [
+    {
+      "itemId": "shell-helm",
+      "quality": "fine",
+      "weight": 3
+    },
+    {
+      "itemId": "reef-blade",
+      "quality": "fine",
+      "weight": 2
+    },
+    {
+      "itemId": "kelp-vest",
+      "quality": "rare",
+      "weight": 1
+    }
+  ]
+}

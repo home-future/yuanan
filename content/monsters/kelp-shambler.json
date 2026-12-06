@@ -1,0 +1,26 @@
+{
+  "id": "kelp-shambler",
+  "nameKey": "monster.kelp-shambler.name",
+  "tier": "normal",
+  "level": 3,
+  "stats": {
+    "maxHp": 130,
+    "power": 8,
+    "armor": 4,
+    "resist": 10
+  },
+  "speedTilesPerSecond": 2.0,
+  "aggroRange": 6,
+  "leashRange": 14,
+  "attackRange": 1.2,
+  "skills": [
+    {
+      "skillId": "kelp-lash",
+      "weight": 1
+    }
+  ],
+  "lootTableId": "kelp-shambler-loot",
+  "xpReward": 30,
+  "respawnTicks": 200,
+  "spriteId": "kelp-shambler"
+}

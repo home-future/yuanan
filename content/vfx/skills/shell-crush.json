@@ -1,0 +1,8 @@
+{
+  "id": "shell-crush",
+  "castLoop": "brine-swirl",
+  "impact": {
+    "particles": "brine-burst",
+    "flash": true
+  }
+}
