@@ -52,6 +52,10 @@ export const ICON_COLORS: Readonly<Record<string, number>> = {
   "icon.shell-crush": 0xb07a52,
   "icon.mist-lance": 0x6ab0c4,
   "icon.drowning-hex": 0x3f8a80,
+  // 首领技能（M1-09）
+  "icon.anchor-swing": 0x8a5a3e,
+  "icon.anchor-slam": 0xc0703f,
+  "icon.rust-chain": 0x9a4f2e,
 };
 
 export const FALLBACK_ICON_COLOR = 0x888888;

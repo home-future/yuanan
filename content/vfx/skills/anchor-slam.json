@@ -1,0 +1,8 @@
+{
+  "id": "anchor-slam",
+  "castLoop": "brine-swirl",
+  "impact": {
+    "particles": "brine-burst",
+    "flash": true
+  }
+}

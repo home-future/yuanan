@@ -1,0 +1,24 @@
+{
+  "id": "anchor-slam",
+  "nameKey": "skill.anchor-slam.name",
+  "iconId": "icon.anchor-slam",
+  "castTicks": 50,
+  "cooldownTicks": 200,
+  "triggersGcd": true,
+  "cost": null,
+  "range": 2.4,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "physical",
+      "base": 15,
+      "powerCoef": 0.8
+    },
+    {
+      "kind": "interrupt"
+    }
+  ]
+}

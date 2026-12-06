@@ -64,6 +64,14 @@
       "height": 468,
       "frameCount": 111
     },
+    "rust-anchor": {
+      "json": "atlas/rust-anchor.json",
+      "image": "atlas/rust-anchor.png",
+      "imageBytes": 254933,
+      "width": 2048,
+      "height": 504,
+      "frameCount": 111
+    },
     "shore": {
       "json": "atlas/shore.json",
       "image": "atlas/shore.png",
@@ -75,10 +83,10 @@
     "fx": {
       "json": "atlas/fx.json",
       "image": "atlas/fx.png",
-      "imageBytes": 21272,
+      "imageBytes": 23133,
       "width": 512,
-      "height": 164,
-      "frameCount": 35
+      "height": 180,
+      "frameCount": 38
     },
     "items": {
       "json": "atlas/items.json",

@@ -5,7 +5,7 @@
 JSON 不能写注释，字段含义看 Schema。
 
 - `maps/`：Tiled 导出的 isometric 地图（64×32 图块，图层约定见 `src/content/tiled.ts` 和程序设计 §4.3）。`lighthouse-bay` 是游戏里的灯塔湾；`landing-beach` 是一屏的切片地图，留给单元测试和数值模拟。
-- `monsters/`：怪物。`tier` 为 normal / elite / boss；`lootTableId` 指向 `loot/` 里的掉落表。`pnpm content:check` 要求至少 3 种普通怪、2 种精英怪，非首领都有刷新点，精英怪的 maxHp 和 power 高于同级及以下的普通怪并至少有一个读条技能。
+- `monsters/`：怪物。`tier` 为 normal / elite / boss；`lootTableId` 指向 `loot/` 里的掉落表。`pnpm content:check` 要求至少 3 种普通怪、2 种精英怪，非首领都有刷新点；首领的 `respawnTicks` 写 `null`（不重生，死后写入世界标记 `boss.<id>.defeated`），非首领必须写重生时间；精英怪的 maxHp 和 power 高于同级及以下的普通怪并至少有一个读条技能。
 - `loot/`：掉落表。每次击杀以 `dropChance` 的概率掉一件，按 `weight` 从 `entries` 里抽（物品 + 品质）；掷骰与背包在 M1-12 实现。
 - `items/`：装备。每件写部位（`slot`）、图标（`iconId`）和各品质的属性加成（`qualities`）；品质越高属性越高，5 个部位 × 3 个品质都要有装备（`pnpm content:check` 检查）。
 - `traps/`：陷阱（`placeTrap` 效果引用），敌人进入触发范围时结算一次。

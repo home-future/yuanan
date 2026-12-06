@@ -11,7 +11,7 @@
   "tilewidth": 64,
   "tileheight": 32,
   "nextlayerid": 10,
-  "nextobjectid": 32,
+  "nextobjectid": 33,
   "tilesets": [
     {
       "firstgid": 1,
@@ -915,6 +915,25 @@
               "name": "monsterId",
               "type": "string",
               "value": "tide-seer"
+            }
+          ]
+        },
+        {
+          "id": 32,
+          "name": "cave-boss-rust-anchor",
+          "type": "monster",
+          "point": true,
+          "x": 1680.0,
+          "y": 560.0,
+          "rotation": 0,
+          "visible": true,
+          "width": 0,
+          "height": 0,
+          "properties": [
+            {
+              "name": "monsterId",
+              "type": "string",
+              "value": "rust-anchor"
             }
           ]
         }

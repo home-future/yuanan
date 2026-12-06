@@ -505,6 +505,12 @@ const MONSTER_COLORS = {
   seerSkin: 0x8fb8a8,
   coral: 0xd86a5a,
   pearl: 0xe8f4f0,
+  rust: 0x9a4f2e,
+  rustLight: 0xc0703f,
+  rustDark: 0x6a3420,
+  iron: 0x5a5f63,
+  ironDark: 0x3a3e42,
+  drowned: 0x7d9a8e,
 } as const;
 
 /** 把模型里每个基本体按原点缩放（脚底点不动）。 */
@@ -705,4 +711,40 @@ export function tideSeer(anim: AnimName, t: number, yaw: number): Model {
     );
   }
   return { ...base, pitch: (base.pitch ?? 0) + 0.12 };
+}
+
+/**
+ * 锈锚（首领，M1-09）：沉船上的锚与锚链被潮雾附身，拼成的高大人形。全身锈红铁甲，
+ * 背上竖着一只铁锚，右手拖着锚链。比潮卫高约一半。
+ */
+export function rustAnchor(anim: AnimName, t: number, yaw: number): Model {
+  const C = COLORS;
+  const M = MONSTER_COLORS;
+  const base = recolored(tideWarden(anim, t, yaw), {
+    [C.armor]: M.rust,
+    [C.armorLight]: M.rustLight,
+    [C.armorDark]: M.rustDark,
+    [C.shield]: M.ironDark,
+    [C.shieldRim]: M.rust,
+    [C.blade]: M.iron,
+    [C.skin]: M.drowned,
+    [C.leather]: M.ironDark,
+    [C.leatherDark]: M.ironDark,
+  });
+  // 背上的锚：锚杆、横杆、顶环、两只锚爪
+  const x = -0.3;
+  base.prims.push(
+    limb([x, 0, 0.45], [x, 0, 1.75], 0.06, M.iron),
+    limb([x, -0.32, 1.5], [x, 0.32, 1.5], 0.05, M.iron),
+    ball([x, 0, 1.82], [0.05, 0.09, 0.09], M.rust),
+    limb([x, 0, 0.45], [x, -0.38, 0.75], 0.05, M.iron),
+    limb([x, 0, 0.45], [x, 0.38, 0.75], 0.05, M.iron),
+    ball([x, -0.4, 0.8], 0.07, M.rustLight),
+    ball([x, 0.4, 0.8], 0.07, M.rustLight),
+  );
+  // 锚链：从右手垂到地上的一串链环
+  for (let i = 0; i < 5; i++) {
+    base.prims.push(ball([0.1 + i * 0.05, -0.42, 0.72 - i * 0.15], 0.045, M.ironDark));
+  }
+  return scaled(base, 1.45);
 }

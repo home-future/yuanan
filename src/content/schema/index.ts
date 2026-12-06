@@ -1,5 +1,5 @@
 export { mapSchema, type MapData } from "./map";
-export { monsterSchema, type MonsterDef } from "./monster";
+export { bossDefeatedFlag, monsterSchema, type MonsterDef } from "./monster";
 export { classSchema, type ClassDef } from "./class";
 export {
   skillSchema,

@@ -60,7 +60,7 @@ function placeNear(state: GameState, monster: MonsterState, dist: number): void 
 }
 
 describe("M1-08 怪物名册", () => {
-  it("真实内容：3 种普通怪、2 种精英怪，等级 1–10，都有刷新点，名册检查无错误", () => {
+  it("真实内容：3 种普通怪、2 种精英怪（另有 1 个首领），等级 1–10，都有刷新点，名册检查无错误", () => {
     const tiers = Object.values(real.monsters).map((m) => m.tier);
     expect(tiers.filter((t) => t === "normal")).toHaveLength(3);
     expect(tiers.filter((t) => t === "elite")).toHaveLength(2);
@@ -70,7 +70,8 @@ describe("M1-08 怪物名册", () => {
       expect(m.lootTableId in real.loot).toBe(true);
     }
     const spawned = new Set(real.getMap(MAP).monsterSpawns.map((s) => s.monsterId));
-    expect([...spawned].sort()).toEqual([...MONSTER_IDS].sort());
+    // 另有首领「锈锚」（M1-09）的刷新点
+    expect([...spawned].sort()).toEqual([...MONSTER_IDS, "rust-anchor"].sort());
     expect(checkMonsterRoster(real)).toEqual([]);
   });
 
@@ -107,6 +108,7 @@ describe("M1-08 重生", () => {
   it.each(MONSTER_IDS)("%s 死后正好在 respawnTicks 后于刷新点满血重生", (defId) => {
     const { state, monster } = soloGame(defId);
     const def = real.getMonster(defId);
+    const respawnTicks = def.respawnTicks ?? Number.NaN;
     placeNear(state, monster, 4);
     monster.hp = 1;
     const xpBefore = state.player.xp;
@@ -122,9 +124,9 @@ describe("M1-08 重生", () => {
     expect(all.some((e) => e.type === "death" && e.entityId === monster.id)).toBe(true);
     expect(state.player.xp).toBeGreaterThan(xpBefore); // 发放经验
     const diedAt = state.tick - 1;
-    expect(monster.respawnAt).toBe(diedAt + def.respawnTicks);
+    expect(monster.respawnAt).toBe(diedAt + respawnTicks);
 
-    while (state.tick < diedAt + def.respawnTicks) step(state, [], real);
+    while (state.tick < diedAt + respawnTicks) step(state, [], real);
     expect(monster.dead).toBe(true); // 到点之前一直是死的
     step(state, [], real);
     expect(monster.dead).toBe(false);

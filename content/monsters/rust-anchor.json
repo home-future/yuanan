@@ -1,0 +1,35 @@
+{
+  "id": "rust-anchor",
+  "nameKey": "monster.rust-anchor.name",
+  "tier": "boss",
+  "level": 9,
+  "stats": {
+    "maxHp": 800,
+    "power": 20,
+    "armor": 18,
+    "resist": 10
+  },
+  "speedTilesPerSecond": 1.6,
+  "aggroRange": 6,
+  "leashRange": 18,
+  "attackRange": 1.6,
+  "skills": [
+    {
+      "skillId": "anchor-swing",
+      "weight": 3
+    },
+    {
+      "skillId": "anchor-slam",
+      "weight": 3
+    },
+    {
+      "skillId": "rust-chain",
+      "weight": 3,
+      "minRange": 3
+    }
+  ],
+  "lootTableId": "rust-anchor-loot",
+  "xpReward": 400,
+  "respawnTicks": null,
+  "spriteId": "rust-anchor"
+}

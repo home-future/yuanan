@@ -1,0 +1,13 @@
+{
+  "id": "rust-chain",
+  "castLoop": "brine-swirl",
+  "projectile": {
+    "frame": "fx/mist-orb",
+    "flightMs": 260,
+    "arcPx": 12
+  },
+  "impact": {
+    "particles": "ember-burst",
+    "flash": true
+  }
+}

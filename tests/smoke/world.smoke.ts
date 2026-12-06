@@ -106,10 +106,17 @@ test("页面加载无控制台错误，且显示地图、角色和怪物", async
     .toBeGreaterThan(0);
 
   const state = await getState(page);
-  // 灯塔湾有多个刷新点（M1-07），放着 3 种普通怪和 2 种精英怪（M1-08）
+  // 灯塔湾有多个刷新点（M1-07），放着 3 种普通怪和 2 种精英怪（M1-08），潮洞里还有首领锈锚（M1-09）
   expect(state.monsters.length).toBeGreaterThan(1);
   expect(new Set(state.monsters.map((m) => m.defId))).toEqual(
-    new Set(["kelp-shambler", "tide-crawler", "cave-flitter", "barnacle-brute", "tide-seer"]),
+    new Set([
+      "kelp-shambler",
+      "tide-crawler",
+      "cave-flitter",
+      "barnacle-brute",
+      "tide-seer",
+      "rust-anchor",
+    ]),
   );
 
   // 给浏览器一点时间发出 favicon 等自动请求

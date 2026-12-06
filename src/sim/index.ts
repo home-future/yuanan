@@ -38,4 +38,5 @@ export type {
   Tick,
   TrapObject,
   Vec2,
+  WorldFlags,
 } from "./types";

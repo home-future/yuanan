@@ -50,4 +50,12 @@ export type {
   SpriteDef,
   VfxDef,
 } from "./schema";
-export { ANIM_NAMES, DIR8, MAX_FLIGHT_MS, MIRRORED_DIRS, QUALITIES, SLOTS } from "./schema";
+export {
+  ANIM_NAMES,
+  bossDefeatedFlag,
+  DIR8,
+  MAX_FLIGHT_MS,
+  MIRRORED_DIRS,
+  QUALITIES,
+  SLOTS,
+} from "./schema";

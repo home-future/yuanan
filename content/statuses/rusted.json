@@ -1,0 +1,9 @@
+{
+  "id": "rusted",
+  "nameKey": "status.rusted.name",
+  "kind": "dot",
+  "school": "physical",
+  "tickTicks": 20,
+  "base": 2,
+  "powerCoef": 0.1
+}

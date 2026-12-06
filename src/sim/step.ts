@@ -1,4 +1,4 @@
-import type { ContentDb } from "../content";
+import { bossDefeatedFlag, type ContentDb } from "../content";
 import { PLAYER_ID } from "./constants";
 import { playerStats } from "./stats";
 import { createRng } from "./rng";
@@ -22,6 +22,8 @@ export interface NewGameParams {
   level?: number;
   /** 当前等级内已有的经验，默认 0。 */
   xp?: number;
+  /** 世界标记（读档时传入）。已击杀的首领（boss.<id>.defeated）不再生成。 */
+  worldFlags?: readonly string[];
 }
 
 export function createNewGame(content: ContentDb, params: NewGameParams): GameState {
@@ -33,8 +35,12 @@ export function createNewGame(content: ContentDb, params: NewGameParams): GameSt
   }
   const stats = playerStats(content, cls.id, level);
   let nextEntityId = PLAYER_ID + 1;
+  const flags = [...new Set(params.worldFlags ?? [])];
 
-  const monsters: MonsterState[] = map.monsterSpawns.map((spawn) => {
+  const spawns = map.monsterSpawns.filter(
+    (spawn) => !flags.includes(bossDefeatedFlag(spawn.monsterId)),
+  );
+  const monsters: MonsterState[] = spawns.map((spawn) => {
     const def = content.getMonster(spawn.monsterId);
     return {
       id: nextEntityId++,
@@ -93,6 +99,7 @@ export function createNewGame(content: ContentDb, params: NewGameParams): GameSt
     },
     monsters,
     groundObjects: [],
+    world: { flags },
   };
 }
 

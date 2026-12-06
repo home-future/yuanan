@@ -130,6 +130,12 @@ export interface GameState {
   monsters: MonsterState[];
   /** 按 id 升序（放下的先后）。不进存档。 */
   groundObjects: GroundObject[];
+  /** 世界标记（程序设计 §2.2、§5.2），例如已击杀的首领 boss.<id>.defeated。按写入先后排列，不重复。 */
+  world: WorldFlags;
+}
+
+export interface WorldFlags {
+  flags: string[];
 }
 
 /** 渲染层不直接改状态，只提交指令。 */
