@@ -1,0 +1,17 @@
+{
+  "id": "seer-rites",
+  "nameKey": "quest.seer-rites.name",
+  "line": "tide-kin",
+  "type": "kill",
+  "giverNpcId": "town-guard",
+  "turnInNpcId": "tide-scout",
+  "requiresLevel": 7,
+  "requiresQuestIds": ["brute-shells"],
+  "objectives": [{ "kind": "kill", "monsterId": "tide-seer", "count": 1 }],
+  "rewards": { "xp": 140, "gold": 20, "itemIds": [] },
+  "dialogueKeys": {
+    "offer": "quest.seer-rites.offer",
+    "progress": "quest.seer-rites.progress",
+    "complete": "quest.seer-rites.complete"
+  }
+}

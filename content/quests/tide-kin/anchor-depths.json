@@ -1,0 +1,17 @@
+{
+  "id": "anchor-depths",
+  "nameKey": "quest.anchor-depths.name",
+  "line": "tide-kin",
+  "type": "kill",
+  "giverNpcId": "tide-scout",
+  "turnInNpcId": "tide-scout",
+  "requiresLevel": 9,
+  "requiresQuestIds": ["seer-rites"],
+  "objectives": [{ "kind": "kill", "monsterId": "rust-anchor", "count": 1 }],
+  "rewards": { "xp": 200, "gold": 40, "itemIds": [] },
+  "dialogueKeys": {
+    "offer": "quest.anchor-depths.offer",
+    "progress": "quest.anchor-depths.progress",
+    "complete": "quest.anchor-depths.complete"
+  }
+}
