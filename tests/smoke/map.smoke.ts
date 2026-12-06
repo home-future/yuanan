@@ -29,14 +29,15 @@ const getState = (page: Page): Promise<State> =>
     return h.getState();
   }) as Promise<State>;
 
-/** 创建角色进入世界，打开手动时钟，让画布获得焦点。 */
+/**
+ * 创建角色进入世界，打开手动时钟，让画布获得焦点。
+ * 世界场景一出现测试开关就切到手动时钟，不按真实时间等规则层走几步（CI 帧率低时等不到）；
+ * 出生点断言要的是初始位置，镇门外的怪离得远，开局不推进也没有关系。
+ */
 async function enter(page: Page): Promise<void> {
   await page.goto("/");
   await createCharacter(page);
-  await page.waitForFunction(() => "__yuananSmoke" in window, undefined, { timeout: 10_000 });
-  await expect
-    .poll(async () => (await getState(page)).tick, { timeout: 10_000 })
-    .toBeGreaterThan(20);
+  await page.waitForFunction(() => "__yuananSmoke" in window, undefined, { timeout: 30_000 });
   await setManualClock(page, true);
   await page.locator("canvas").click({ position: { x: 640, y: 40 } }); // 让画布获得焦点
 }

@@ -35,6 +35,8 @@ function hook<T>(page: Page, name: "getState" | "getHud"): Promise<T> {
 }
 
 test("技能栏：无目标提示；公共冷却中按另一个技能键会闪烁且不触发", async ({ page }, info) => {
+  // 每次按键都要等渲染帧把指令收进队列；CI 约 7 fps，默认的 30 秒测试超时不够
+  test.setTimeout(90_000);
   const problems: string[] = [];
   page.on("console", (msg) => {
     if (msg.type() === "error") problems.push(`console.error: ${msg.text()}`);
@@ -54,9 +56,9 @@ test("技能栏：无目标提示；公共冷却中按另一个技能键会闪�
   });
   await page.reload();
   await continueCharacter(page);
-  await page.waitForFunction(() => "__yuananSmoke" in window, undefined, { timeout: 10_000 });
+  await page.waitForFunction(() => "__yuananSmoke" in window, undefined, { timeout: 30_000 });
   await expect
-    .poll(async () => (await hook<State>(page, "getState")).tick, { timeout: 10_000 })
+    .poll(async () => (await hook<State>(page, "getState")).tick, { timeout: 30_000 })
     .toBeGreaterThan(0);
 
   // 1–5 号键依次对应已解锁的 5 个技能

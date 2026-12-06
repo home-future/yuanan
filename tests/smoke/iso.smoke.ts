@@ -1,11 +1,23 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { pngLumaVariance } from "./pngStats";
+import { press, setManualClock, stepTicks, stepUntil } from "./simClock";
 import { createCharacter, walkOutOfTown } from "./startPage";
 
-/** 画面冒烟（ADR 0009、程序设计 §8 "客户端画面"）：动画状态、粒子预算、截图非空。 */
+/**
+ * 画面冒烟（ADR 0009、程序设计 §8 "客户端画面"）：动画状态、粒子预算、截图非空。
+ * 规则层用手动时钟逐步推进（simClock.ts），结果和帧率无关；动画、弹道和粒子仍按渲染帧播放，
+ * 所以动画相关的断言都是按画面快照的状态轮询，不按固定时间等待。
+ */
 
 interface Snapshot {
-  entities: { id: number; spriteId: string; anim: string; dir: string; depth: number }[];
+  entities: {
+    id: number;
+    spriteId: string;
+    anim: string;
+    dir: string;
+    depth: number;
+    playing: boolean;
+  }[];
   liveParticles: number;
   missingFrames: string[];
 }
@@ -29,12 +41,6 @@ const snapshot = (page: Page): Promise<Snapshot> =>
   hooks(page, "renderSnapshot") as Promise<Snapshot>;
 const state = (page: Page): Promise<State> => hooks(page, "getState") as Promise<State>;
 
-async function tap(page: Page, key: string): Promise<void> {
-  await page.keyboard.down(key);
-  await page.waitForTimeout(80);
-  await page.keyboard.up(key);
-}
-
 /** 截图，作为测试产物保存，并检查画面非空（灰度方差超过阈值）。 */
 async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
   const png = await page.screenshot({ path: info.outputPath(`${name}.png`) });
@@ -43,8 +49,8 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
 }
 
 test("等距画面：待机、施法、击杀后的动画与截图", async ({ page }, info) => {
-  // 击杀循环自己最多等 40 秒；CI 机器只有约 7 fps，默认的 30 秒测试超时不够
-  test.setTimeout(90_000);
+  // CI 机器只有约 7 fps，每次按键都要等渲染帧把指令收进队列，默认的 30 秒测试超时不够
+  test.setTimeout(120_000);
   const problems: string[] = [];
   page.on("console", (m) => {
     if (m.type() === "error") problems.push(m.text());
@@ -53,8 +59,8 @@ test("等距画面：待机、施法、击杀后的动画与截图", async ({ pa
 
   await page.goto("/");
   await createCharacter(page);
-  await page.waitForFunction(() => "__yuananSmoke" in window, undefined, { timeout: 10_000 });
-  await expect.poll(async () => (await state(page)).tick, { timeout: 10_000 }).toBeGreaterThan(20);
+  await page.waitForFunction(() => "__yuananSmoke" in window, undefined, { timeout: 30_000 });
+  await setManualClock(page, true);
 
   const first = await snapshot(page);
   expect(first.missingFrames).toEqual([]);
@@ -71,41 +77,42 @@ test("等距画面：待机、施法、击杀后的动画与截图", async ({ pa
   const s0 = await state(page);
   const playerId = s0.player.id;
   const monsterId = s0.monsters[0]?.id;
-  await tap(page, "Tab");
-  await expect.poll(async () => (await state(page)).player.targetId).toBe(monsterId);
+  await press(page, "Tab", { type: "cycleTarget" });
+  expect((await stepTicks<State>(page, 1)).state.player.targetId).toBe(monsterId);
 
-  // 霜矢有 1.5 秒施法条：施法中玩家动画为 cast
-  await tap(page, "2");
+  // 霜矢有 1.5 秒施法条：施法中玩家动画为 cast。规则层停在施法中，
+  // 渲染帧照常刷新动画（刚挨打时先播 hit，播完回到 cast），按快照轮询
+  await press(page, "2", { type: "useSkill", skillId: "frost-bolt" });
+  expect((await stepTicks<State>(page, 1)).state.player.cast).not.toBeNull();
   await expect
     .poll(async () => (await snapshot(page)).entities.find((e) => e.id === playerId)?.anim, {
-      timeout: 3_000,
-      intervals: [50],
+      timeout: 15_000,
     })
     .toBe("cast");
   await shot(page, info, "2-casting");
 
   let maxParticles = 0;
-  const deadline = Date.now() + 40_000;
-  const keys = ["3", "2", "1"];
-  for (let i = 0; Date.now() < deadline; i++) {
-    const s = await state(page);
-    if (s.monsters.find((m) => m.id === monsterId)?.dead) break;
-    if (!s.player.cast) await tap(page, keys[i % keys.length] ?? "1");
-    for (let j = 0; j < 4; j++) {
-      maxParticles = Math.max(maxParticles, (await snapshot(page)).liveParticles);
-      await page.waitForTimeout(60);
-    }
+  let dead = false;
+  const keys = ["3", "2", "1"] as const;
+  for (let i = 0; i < 40 && !dead; i++) {
+    const s = (await stepTicks<State>(page, 0)).state;
+    if (!s.player.cast) await press(page, keys[i % keys.length] ?? "1", { type: "useSkill" });
+    const r = await stepUntil<State>(page, { kind: "idle", targetId: monsterId ?? null }, 200);
+    maxParticles = Math.max(maxParticles, (await snapshot(page)).liveParticles);
+    dead = r.state.monsters.find((m) => m.id === monsterId)?.dead ?? false;
   }
-  expect((await state(page)).monsters.find((m) => m.id === monsterId)?.dead, "40 秒内打死怪").toBe(
-    true,
-  );
+  expect(dead, "打死怪").toBe(true);
 
+  // 弹道到达后才播死亡；死亡动画不循环，播完再截图
   await expect
-    .poll(async () => (await snapshot(page)).entities.find((e) => e.id === monsterId)?.anim, {
-      timeout: 3_000,
-    })
-    .toBe("death");
-  await page.waitForTimeout(700); // 死亡动画播完
+    .poll(
+      async () => {
+        const e = (await snapshot(page)).entities.find((v) => v.id === monsterId);
+        return e ? `${e.anim}${e.playing ? "" : ":done"}` : null;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe("death:done");
   await shot(page, info, "3-killed");
 
   const last = await snapshot(page);

@@ -47,7 +47,15 @@ interface PropView {
 }
 
 export interface RenderSnapshot {
-  entities: { id: number; spriteId: string; anim: string; dir: string; depth: number }[];
+  entities: {
+    id: number;
+    spriteId: string;
+    anim: string;
+    dir: string;
+    depth: number;
+    /** 当前动画还在播（不循环的动画播完后为 false）。 */
+    playing: boolean;
+  }[];
   liveParticles: number;
   missingFrames: string[];
   /** 当前因遮挡淡出（alpha < 1）的墙和道具。 */
@@ -191,14 +199,17 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  override update(time: number, delta: number): void {
+  override update(time: number): void {
     // 数字键对应技能栏上的技能（只有已解锁的），与界面上看到的顺序一致
     const slotSkills = this.lastHud?.slots.map((s) => s.skillId) ?? [];
     const skillCommands = this.input_.collect(slotSkills, this.state.player.cast !== null);
     this.pending.push(...skillCommands);
 
+    // 规则层按真实时间推进（程序设计 §3.1），用未平滑的帧间隔 rawDelta，上限由 GameLoop 管：
+    // Phaser 平滑后的 delta 在启动和切回标签页后的 120 帧内被压到 16.7 ms，单帧超过 200 ms 时
+    // 也会换成历史值。帧率低（CI 约 7 fps）时规则层会变成慢动作，开局十几秒只走几个逻辑步。
     // 手动时钟（只在冒烟测试构建里会打开）：渲染帧照常收集输入、画画面，但不推进规则层
-    const ticks = this.manualClock ? 0 : this.loop.advance(delta);
+    const ticks = this.manualClock ? 0 : this.loop.advance(this.game.loop.rawDelta);
     for (let i = 0; i < ticks; i++) this.runTick(time);
     void this.scheduler?.flush();
 
@@ -561,6 +572,7 @@ export class WorldScene extends Phaser.Scene {
         anim: v.anim,
         dir: v.dir,
         depth: v.depth,
+        playing: v.sprite.anims.isPlaying,
       })),
       liveParticles: this.vfx.liveParticles(),
       missingFrames: [...this.missingFrames],
