@@ -20,6 +20,11 @@
           "next": "anchor"
         },
         {
+          "id": "ask-lens-frame",
+          "textKey": "npc.blacksmith.choice.ask-lens-frame",
+          "next": "lens-frame"
+        },
+        {
           "id": "bye",
           "textKey": "npc.blacksmith.choice.bye"
         }
@@ -37,6 +42,21 @@
         {
           "id": "bye-anchor",
           "textKey": "npc.blacksmith.choice.bye-anchor"
+        }
+      ]
+    },
+    {
+      "id": "lens-frame",
+      "textKey": "npc.blacksmith.lens-frame",
+      "choices": [
+        {
+          "id": "take-frame",
+          "textKey": "npc.blacksmith.choice.take-frame"
+        },
+        {
+          "id": "back-frame",
+          "textKey": "npc.blacksmith.choice.back",
+          "next": "greeting"
         }
       ]
     }

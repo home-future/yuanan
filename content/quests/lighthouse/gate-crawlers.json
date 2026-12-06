@@ -1,0 +1,17 @@
+{
+  "id": "gate-crawlers",
+  "nameKey": "quest.gate-crawlers.name",
+  "line": "lighthouse",
+  "type": "kill",
+  "giverNpcId": "town-guard",
+  "turnInNpcId": "town-guard",
+  "requiresLevel": 1,
+  "requiresQuestIds": [],
+  "objectives": [{ "kind": "kill", "monsterId": "tide-crawler", "count": 2 }],
+  "rewards": { "xp": 45, "gold": 5, "itemIds": [] },
+  "dialogueKeys": {
+    "offer": "quest.gate-crawlers.offer",
+    "progress": "quest.gate-crawlers.progress",
+    "complete": "quest.gate-crawlers.complete"
+  }
+}

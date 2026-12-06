@@ -155,7 +155,12 @@ describe("灯塔湾的护送任务：护送斥候回镇", () => {
     expect(nearestNpc(state)).not.toBeNull();
 
     talk(state, "town-guard");
-    expect(dialogueModel(content, state)?.quests.map((q) => q.action)).toEqual(["turnIn"]);
+    // 镇门守卫也是灯塔修复线第一个任务的发布人（M1-17），这里只看护送任务
+    expect(
+      dialogueModel(content, state)
+        ?.quests.filter((q) => q.questId === "escort-scout")
+        .map((q) => q.action),
+    ).toEqual(["turnIn"]);
     const turnIn = tick(state, [
       { type: "turnInQuest", questId: "escort-scout", npcId: npc(state, "town-guard").id },
     ]);

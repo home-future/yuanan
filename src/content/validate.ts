@@ -471,7 +471,7 @@ export function checkNpcRoster(content: Pick<ContentDb, "npcs" | "maps">): strin
 
 /**
  * 任务 → NPC、怪物、物品、前置任务（程序设计 §4.2 第 3 条），以及文字键。
- * 前置链无环、交付 NPC 在地图上等可达性检查（§4.2 第 5 条）属于 M1-17。
+ * 前置链无环、交付 NPC 在地图上等可达性检查（§4.2 第 5 条）在 checkQuestReachability。
  */
 function checkQuests(
   quests: Record<string, QuestDef>,
@@ -538,6 +538,79 @@ function checkQuests(
   }
 }
 
+/**
+ * 任务可达性（程序设计 §4.2 第 5 条，M1-17）：
+ * - 前置链无环（每个环只报一次）；
+ * - 交付 NPC 在某张地图上有位置；发布人和对话目标的 NPC 也要在地图上，否则任务接不到或做不完；
+ * - 击杀目标的怪物在某张地图上有刷新点；
+ * - 收集物品有来源：地图上某个刷新点的怪物的掉落表里有它，或者某张地图上有它的采集点。
+ * 引用了不存在的 NPC、怪物、物品时由 checkQuests 报错，这里跳过，不重复报。
+ */
+function checkQuestReachability(
+  quests: Record<string, QuestDef>,
+  maps: Record<string, MapData>,
+  npcs: Record<string, NpcDef>,
+  monsters: Record<string, MonsterDef>,
+  loot: Record<string, LootTableDef>,
+  errors: string[],
+): void {
+  const mapList = Object.values(maps);
+  const placedNpcs = new Set(mapList.flatMap((m) => m.npcPlacements.map((p) => p.npcId)));
+  const spawnedMonsters = new Set(mapList.flatMap((m) => m.monsterSpawns.map((s) => s.monsterId)));
+  const itemSources = new Set(mapList.flatMap((m) => m.gatherPoints.map((g) => g.itemId)));
+  for (const monsterId of spawnedMonsters) {
+    const table = loot[monsters[monsterId]?.lootTableId ?? ""];
+    for (const entry of table?.entries ?? []) itemSources.add(entry.itemId);
+  }
+
+  // 前置链：三色深度优先，遇到灰色节点就是环
+  const color = new Map<string, "gray" | "black">();
+  const reported = new Set<string>();
+  const visit = (id: string, path: string[]): void => {
+    const quest = quests[id];
+    if (!quest || color.get(id) === "black") return;
+    if (color.get(id) === "gray") {
+      const cycle = [...path.slice(path.indexOf(id)), id];
+      const key = [...new Set(cycle)].sort().join(",");
+      if (!reported.has(key)) {
+        reported.add(key);
+        errors.push(`quests/${id}.json: 前置任务成环（箭头指向前置任务）：${cycle.join(" → ")}`);
+      }
+      return;
+    }
+    color.set(id, "gray");
+    for (const next of quest.requiresQuestIds) visit(next, [...path, id]);
+    color.set(id, "black");
+  };
+  for (const id of Object.keys(quests).sort()) visit(id, []);
+
+  for (const quest of Object.values(quests)) {
+    const where = `quests/${quest.id}.json`;
+    const needNpc = (npcId: string, role: string): void => {
+      if (npcId in npcs && !placedNpcs.has(npcId)) {
+        errors.push(`${where}: ${role} "${npcId}" 不在任何地图上`);
+      }
+    };
+    needNpc(quest.turnInNpcId, "交付 NPC");
+    needNpc(quest.giverNpcId, "发布 NPC");
+    for (const objective of quest.objectives) {
+      if (objective.kind === "talk") needNpc(objective.npcId, "对话目标 NPC");
+      if (
+        objective.kind === "kill" &&
+        objective.monsterId in monsters &&
+        !spawnedMonsters.has(objective.monsterId)
+      ) {
+        errors.push(`${where}: 击杀目标 "${objective.monsterId}" 在地图上没有刷新点`);
+      }
+      if (objective.kind === "collect" && !itemSources.has(objective.itemId)) {
+        errors.push(
+          `${where}: 收集物品 "${objective.itemId}" 没有来源（地图上的怪物不掉它，也没有它的采集点）`,
+        );
+      }
+    }
+  }
+}
+
 /** Schema 校验、文件名与 id 一致、引用完整性、地图可达性。 */
 export function validateContent(raw: RawContent): ValidationResult {
   const errors: string[] = [];
@@ -577,6 +650,7 @@ export function validateContent(raw: RawContent): ValidationResult {
   checkLoot(loot, items, errors);
   checkNpcs(npcs, strings, errors);
   checkQuests(quests, maps, npcs, monsters, items, strings, errors);
+  checkQuestReachability(quests, maps, npcs, monsters, loot, errors);
 
   if (errors.length > 0 || !balance) return { ok: false, db: null, errors };
   return {

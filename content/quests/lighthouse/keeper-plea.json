@@ -1,0 +1,17 @@
+{
+  "id": "keeper-plea",
+  "nameKey": "quest.keeper-plea.name",
+  "line": "lighthouse",
+  "type": "talk",
+  "giverNpcId": "town-guard",
+  "turnInNpcId": "lighthouse-keeper",
+  "requiresLevel": 1,
+  "requiresQuestIds": ["gate-crawlers"],
+  "objectives": [{ "kind": "talk", "npcId": "lighthouse-keeper", "choiceId": "promise" }],
+  "rewards": { "xp": 40, "gold": 5, "itemIds": [] },
+  "dialogueKeys": {
+    "offer": "quest.keeper-plea.offer",
+    "progress": "quest.keeper-plea.progress",
+    "complete": "quest.keeper-plea.complete"
+  }
+}

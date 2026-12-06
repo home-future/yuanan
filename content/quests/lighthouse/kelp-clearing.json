@@ -1,0 +1,17 @@
+{
+  "id": "kelp-clearing",
+  "nameKey": "quest.kelp-clearing.name",
+  "line": "lighthouse",
+  "type": "kill",
+  "giverNpcId": "lighthouse-keeper",
+  "turnInNpcId": "lighthouse-keeper",
+  "requiresLevel": 2,
+  "requiresQuestIds": ["keeper-plea"],
+  "objectives": [{ "kind": "kill", "monsterId": "kelp-shambler", "count": 4 }],
+  "rewards": { "xp": 70, "gold": 10, "itemIds": [] },
+  "dialogueKeys": {
+    "offer": "quest.kelp-clearing.offer",
+    "progress": "quest.kelp-clearing.progress",
+    "complete": "quest.kelp-clearing.complete"
+  }
+}
