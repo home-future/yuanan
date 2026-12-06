@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createContentDb, type ContentDb } from "./ContentDb";
+import { safeZoneRespawnPoint } from "./safeZones";
 import {
   QUALITIES,
   SLOTS,
@@ -157,6 +158,15 @@ function checkMaps(
         errors.push(`maps/${map.id}.json: 刷新点 "${spawn.spawnId}" 从玩家出生点走不到`);
       }
     }
+    // 安全区（M1-22）：玩家在这里复活，复活点要可走且从出生点走得到
+    map.safeZones.forEach((zone, i) => {
+      const point = safeZoneRespawnPoint(map, zone);
+      if (!point) {
+        errors.push(`maps/${map.id}.json: 第 ${i + 1} 个安全区里没有可走格，无法复活`);
+      } else if (!reachable.has(`${Math.floor(point.x)},${Math.floor(point.y)}`)) {
+        errors.push(`maps/${map.id}.json: 第 ${i + 1} 个安全区的复活点从玩家出生点走不到`);
+      }
+    });
     // NPC 位置 -> NPC（程序设计 §4.2 第 3 条）；同一张地图上每个 NPC 只放一次
     const placed = new Set<string>();
     for (const placement of map.npcPlacements) {

@@ -150,7 +150,7 @@ export function step(
   deathSystem(state, content, events); // 7. 死亡、经验、掉落
   questSystem(state, content, events); // 7a. 任务进度（订阅本 tick 的事件）
   dialogueSystem(state, content, events); // 7b. 走远或倒下时结束对话
-  spawnSystem(state, content); // 8. 重生
+  spawnSystem(state, content, events); // 8. 重生
 
   state.tick += 1;
   return events;

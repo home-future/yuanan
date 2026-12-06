@@ -323,4 +323,4 @@ export type SimEvent =
   | { type: "questUpdated"; questId: ContentId; status: QuestStatus }
   /** 任务失败（M1-16：护送对象死亡），已从任务日志移除，可以重新接取。 */
   | { type: "questFailed"; questId: ContentId; reason: "escortDied" }
-  | { type: "saveRequested"; reason: "levelUp" | "kill" | "turnIn" };
+  | { type: "saveRequested"; reason: "levelUp" | "kill" | "turnIn" | "safeZone" };

@@ -11,7 +11,10 @@ function isFiniteNumber(n: unknown): n is number {
   return typeof n === "number" && Number.isFinite(n);
 }
 
-/** 校验并应用玩家指令，按到达顺序处理。校验失败产生 commandRejected，不改状态。 */
+/**
+ * 校验并应用玩家指令，按到达顺序处理。校验失败产生 commandRejected，不改状态。
+ * 玩家倒下到复活之前，所有指令都被拒绝（reason: dead，M1-22）。
+ */
 export function commandsSystem(
   state: GameState,
   content: ContentDb,
@@ -20,6 +23,14 @@ export function commandsSystem(
 ): void {
   const player = state.player;
   for (const command of commands) {
+    if (player.dead) {
+      events.push({
+        type: "commandRejected",
+        reason: "dead",
+        ...(command.type === "useSkill" ? { skillId: command.skillId } : {}),
+      });
+      continue;
+    }
     switch (command.type) {
       case "move": {
         const dir = command.dir;

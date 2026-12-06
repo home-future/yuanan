@@ -10,6 +10,7 @@ export {
   type RawContent,
   type ValidationResult,
 } from "./validate";
+export { respawnPosition, safeZoneRespawnPoint } from "./safeZones";
 export {
   checkPlacements,
   convertTiledMap,

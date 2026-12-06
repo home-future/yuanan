@@ -13,7 +13,8 @@ export interface UiFrame {
   playerSpriteId: string;
   targetSpriteId: string | null;
   prompt: string | null;
-  playerDead: boolean;
+  /** 玩家倒下时的提示（含复活倒计时，M1-22）；活着时为 null。 */
+  deathNotice: string | null;
   /** 被打断：原因文字，显示到这个时刻（ms）。 */
   interrupted: { text: string; untilMs: number } | null;
   /** 技能 id -> 被拒闪烁到这个时刻（ms）。 */
@@ -145,6 +146,7 @@ export class UiScene extends Phaser.Scene {
     text("dead", width / 2, height / 2, {
       fontSize: "28px",
       fontStyle: "bold",
+      align: "center",
       stroke: "#10181d",
       strokeThickness: 4,
     }).setOrigin(0.5);
@@ -218,7 +220,7 @@ export class UiScene extends Phaser.Scene {
     this.drawTracker(frame);
     this.t("prompt").setText(frame.prompt ?? "");
     this.t("bag").setText(frame.bag);
-    this.t("dead").setText(frame.playerDead ? this.content.text("ui.dead") : "");
+    this.t("dead").setText(frame.deathNotice ?? "");
   }
 
   private t(key: string): Phaser.GameObjects.Text {
@@ -398,6 +400,11 @@ export class UiScene extends Phaser.Scene {
   }
 
   /** 追踪栏当前显示的文字（冒烟测试读它，确认画面上真的显示了任务和进度）。 */
+  /** 画面正中死亡提示当前的文字（冒烟测试读取）；没有显示时为空串。 */
+  deathText(): string {
+    return this.t("dead").text;
+  }
+
   trackerLines(): string[] {
     return this.trackerTexts.filter((t) => t.visible).map((t) => t.text);
   }
