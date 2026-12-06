@@ -748,3 +748,124 @@ export function rustAnchor(anim: AnimName, t: number, yaw: number): Model {
   }
   return scaled(base, 1.45);
 }
+
+// ---- M1-14：NPC ----
+// 镇上的 8 个 NPC 用三种人形（长袍、鳞甲、短斗篷）换色并加一两件小道具，只渲染 idle 与 walk。
+
+/** NPC 的外观。base 是借用的人形，colors 是换色表，extras 是加在身上的道具（脚底为原点、面朝 +x）。 */
+interface NpcLook {
+  base: (anim: AnimName, t: number, yaw: number) => Model;
+  colors: Readonly<Record<number, number>>;
+  extras?: (bob: number) => Prim[];
+  scale?: number;
+}
+
+const NPC_LOOKS: Record<string, NpcLook> = {
+  // 灯塔守望者：深海军蓝长袍，法杖顶上是一盏暖黄的提灯
+  "lighthouse-keeper": {
+    base: mistMage,
+    colors: {
+      [COLORS.robe]: 0x3a4a6a,
+      [COLORS.robeDark]: 0x2a3650,
+      [COLORS.hood]: 0x1f2a3e,
+      [COLORS.staff]: 0x5a4632,
+      [COLORS.orb]: 0xffd27a,
+    },
+  },
+  // 港务长：藏青外套、皮背带，头戴宽檐帽
+  harbormaster: {
+    base: tideHunter,
+    colors: {
+      [COLORS.cloak]: 0x2f4a66,
+      [COLORS.cloakDark]: 0x223650,
+      [COLORS.bow]: 0x6b4a32,
+      [COLORS.string]: 0x6b4a32,
+    },
+    extras: (z) => [
+      ball([0.02, 0, z + 1.47], [0.3, 0.3, 0.035], 0x223650),
+      ball([0.02, 0, z + 1.53], [0.17, 0.17, 0.08], 0x223650),
+      ball([0.02, 0, z + 1.5], [0.18, 0.18, 0.02], COLORS.trim),
+    ],
+  },
+  // 铁匠：皮围裙、铁色护手，体格更壮
+  blacksmith: {
+    base: tideWarden,
+    colors: {
+      [COLORS.armor]: 0x6b4a32,
+      [COLORS.armorLight]: 0x8a6a48,
+      [COLORS.armorDark]: 0x4a3422,
+      [COLORS.blade]: 0x5a5f63,
+      [COLORS.shield]: 0x3a3e42,
+      [COLORS.shieldRim]: 0x5a5f63,
+      [COLORS.trim]: 0xc0703f,
+    },
+    scale: 1.08,
+  },
+  // 药师：苔绿长袍，杖头是一束草药
+  herbalist: {
+    base: mistMage,
+    colors: {
+      [COLORS.robe]: 0x5f7d5a,
+      [COLORS.robeDark]: 0x41583e,
+      [COLORS.hood]: 0x2f4a33,
+      [COLORS.orb]: 0xbfe6a0,
+      [COLORS.trim]: 0xd8b45a,
+    },
+  },
+  // 杂货商：酒红斗篷，背着一只大包袱
+  merchant: {
+    base: tideHunter,
+    colors: {
+      [COLORS.cloak]: 0x7a3a2e,
+      [COLORS.cloakDark]: 0x5a2a22,
+      [COLORS.bow]: 0x8a6a48,
+      [COLORS.string]: 0x8a6a48,
+    },
+    extras: (z) => [ball([-0.3, 0, z + 1.0], [0.18, 0.24, 0.26], 0xc8a77a)],
+  },
+  // 旅店老板娘：暖棕长裙、米白头巾，杖换成木勺般的浅色
+  innkeeper: {
+    base: mistMage,
+    colors: {
+      [COLORS.robe]: 0xb07a52,
+      [COLORS.robeDark]: 0x8a5a3e,
+      [COLORS.hood]: 0xe8e0cc,
+      [COLORS.staff]: 0xc8a77a,
+      [COLORS.orb]: 0xf0e2c8,
+      [COLORS.trim]: 0xf0e2c8,
+    },
+  },
+  // 镇门守卫：钢灰鳞甲、暖黄饰边
+  "town-guard": {
+    base: tideWarden,
+    colors: {
+      [COLORS.armor]: 0x5a6f7a,
+      [COLORS.armorLight]: 0x7a8f9a,
+      [COLORS.armorDark]: 0x3a4a54,
+    },
+  },
+  // 潮洞斥候：灰绿斗篷，额头一圈布带
+  "tide-scout": {
+    base: tideHunter,
+    colors: {
+      [COLORS.cloak]: 0x3a4a44,
+      [COLORS.cloakDark]: 0x2a3632,
+    },
+    extras: (z) => [ball([0.03, 0, z + 1.36], [0.19, 0.19, 0.035], 0x9a4f2e)],
+  },
+};
+
+/** 8 个 NPC 的 id（content/npcs/ 的文件名），精灵 id 是 `npc-<id>`。 */
+export const NPC_IDS = Object.keys(NPC_LOOKS);
+
+/** 返回某个 NPC 的模型函数。 */
+export function npcModel(id: string): (anim: AnimName, t: number, yaw: number) => Model {
+  const look = NPC_LOOKS[id];
+  if (!look) throw new Error(`没有 NPC ${id} 的外观`);
+  return (anim, t, yaw) => {
+    const base = recolored(look.base(anim, t, yaw), look.colors);
+    const bob = anim === "walk" ? 0.04 * Math.abs(Math.sin(t * TAU)) : 0.015 * Math.sin(t * TAU);
+    if (look.extras) base.prims.push(...look.extras(bob));
+    return look.scale ? scaled(base, look.scale) : base;
+  };
+}

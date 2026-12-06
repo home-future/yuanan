@@ -244,9 +244,10 @@ describe("背包与拾取", () => {
 });
 
 describe("出售给商人", () => {
-  // 商人位置来自灯塔湾地图（MapData.npcPlacements 里的 merchant）
+  // 商人来自灯塔湾地图（MapData.npcPlacements 里的 merchant，vendor 为 true）
   const content = buildContentDb(loadContentFromFs(new URL("../../../content/", import.meta.url)));
   const MAP_ID = "lighthouse-bay";
+  let MERCHANT = 0;
 
   function atMerchant(): GameState {
     const state = createNewGame(content, {
@@ -257,8 +258,9 @@ describe("出售给商人", () => {
       level: 4,
     });
     state.monsters = [];
-    const merchant = content.getMap(MAP_ID).npcPlacements.find((n) => n.npcId === "merchant");
+    const merchant = state.npcs.find((n) => n.defId === "merchant");
     if (!merchant) throw new Error("地图上没有 merchant");
+    MERCHANT = merchant.id;
     state.player.pos = { x: merchant.pos.x + 1, y: merchant.pos.y };
     return state;
   }
@@ -270,7 +272,7 @@ describe("出售给商人", () => {
     state.player.inventory[4] = { defId: "shell-helm", quality: "common" };
     state.player.gold = 10;
 
-    const events = step(state, [{ type: "sell", inventoryIndex: 3, npcId: "merchant" }], content);
+    const events = step(state, [{ type: "sell", inventoryIndex: 3, npcId: MERCHANT }], content);
     const price = sellPrice(content, item);
     expect(price).toBe(content.balance.sellPrice.fine);
     expect(price).toBeGreaterThan(0);
@@ -291,29 +293,38 @@ describe("出售给商人", () => {
   it("满包时卖掉一件，空出的格可以再拾取", () => {
     const state = atMerchant();
     fill(state, { defId: "kelp-vest", quality: "common" });
-    step(state, [{ type: "sell", inventoryIndex: 19, npcId: "merchant" }], content);
+    step(state, [{ type: "sell", inventoryIndex: 19, npcId: MERCHANT }], content);
     expect(state.player.inventory[19]).toBeNull();
     expect(state.player.gold).toBe(content.balance.sellPrice.common);
   });
 
-  it("空格、越界、离商人太远、没有这个 NPC 时拒绝，状态不变", () => {
+  it("空格、越界、离商人太远、没有这个 NPC、NPC 不是商人时拒绝，状态不变", () => {
     const state = atMerchant();
     state.player.inventory[0] = { defId: "reef-blade", quality: "rare" };
     const before = structuredClone(state.player);
     const reject = (command: Parameters<typeof step>[1][number]): SimEvent[] =>
       step(state, [command], content).filter((e) => e.type === "commandRejected");
 
-    expect(reject({ type: "sell", inventoryIndex: 1, npcId: "merchant" })).toEqual([
+    expect(reject({ type: "sell", inventoryIndex: 1, npcId: MERCHANT })).toEqual([
       { type: "commandRejected", reason: "invalid" },
     ]);
-    expect(reject({ type: "sell", inventoryIndex: 20, npcId: "merchant" })).toEqual([
+    expect(reject({ type: "sell", inventoryIndex: 20, npcId: MERCHANT })).toEqual([
       { type: "commandRejected", reason: "invalid" },
     ]);
-    expect(reject({ type: "sell", inventoryIndex: 0, npcId: "nobody" })).toEqual([
+    expect(reject({ type: "sell", inventoryIndex: 0, npcId: 9999 })).toEqual([
       { type: "commandRejected", reason: "notMerchant" },
     ]);
+    // 不是商人的 NPC（守卫）：即使站在旁边也不能卖
+    const guard = state.npcs.find((n) => n.defId === "town-guard");
+    if (!guard) throw new Error("地图上没有 town-guard");
+    const here = state.player.pos;
+    state.player.pos = { x: guard.pos.x + 1, y: guard.pos.y };
+    expect(reject({ type: "sell", inventoryIndex: 0, npcId: guard.id })).toEqual([
+      { type: "commandRejected", reason: "notMerchant" },
+    ]);
+    state.player.pos = here;
     state.player.pos = { x: state.player.pos.x + 5, y: state.player.pos.y };
-    expect(reject({ type: "sell", inventoryIndex: 0, npcId: "merchant" })).toEqual([
+    expect(reject({ type: "sell", inventoryIndex: 0, npcId: MERCHANT })).toEqual([
       { type: "commandRejected", reason: "outOfRange" },
     ]);
     expect(state.player.inventory).toEqual(before.inventory);

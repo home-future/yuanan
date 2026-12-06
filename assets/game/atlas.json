@@ -72,6 +72,70 @@
       "height": 504,
       "frameCount": 111
     },
+    "npc-lighthouse-keeper": {
+      "json": "atlas/npc-lighthouse-keeper.json",
+      "image": "atlas/npc-lighthouse-keeper.png",
+      "imageBytes": 57150,
+      "width": 512,
+      "height": 372,
+      "frameCount": 51
+    },
+    "npc-harbormaster": {
+      "json": "atlas/npc-harbormaster.json",
+      "image": "atlas/npc-harbormaster.png",
+      "imageBytes": 51400,
+      "width": 512,
+      "height": 296,
+      "frameCount": 51
+    },
+    "npc-blacksmith": {
+      "json": "atlas/npc-blacksmith.json",
+      "image": "atlas/npc-blacksmith.png",
+      "imageBytes": 58875,
+      "width": 1024,
+      "height": 240,
+      "frameCount": 51
+    },
+    "npc-herbalist": {
+      "json": "atlas/npc-herbalist.json",
+      "image": "atlas/npc-herbalist.png",
+      "imageBytes": 59369,
+      "width": 512,
+      "height": 372,
+      "frameCount": 51
+    },
+    "npc-merchant": {
+      "json": "atlas/npc-merchant.json",
+      "image": "atlas/npc-merchant.png",
+      "imageBytes": 46016,
+      "width": 512,
+      "height": 276,
+      "frameCount": 51
+    },
+    "npc-innkeeper": {
+      "json": "atlas/npc-innkeeper.json",
+      "image": "atlas/npc-innkeeper.png",
+      "imageBytes": 56387,
+      "width": 512,
+      "height": 372,
+      "frameCount": 51
+    },
+    "npc-town-guard": {
+      "json": "atlas/npc-town-guard.json",
+      "image": "atlas/npc-town-guard.png",
+      "imageBytes": 61334,
+      "width": 512,
+      "height": 432,
+      "frameCount": 51
+    },
+    "npc-tide-scout": {
+      "json": "atlas/npc-tide-scout.json",
+      "image": "atlas/npc-tide-scout.png",
+      "imageBytes": 46567,
+      "width": 512,
+      "height": 272,
+      "frameCount": 51
+    },
     "shore": {
       "json": "atlas/shore.json",
       "image": "atlas/shore.png",

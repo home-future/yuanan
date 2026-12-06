@@ -4,6 +4,7 @@ import { getMonster } from "../combatants";
 import type { Command, GameState, SimEvent } from "../types";
 import { beginSkill, cancelCast, checkUseSkill } from "./casting";
 import { pickUp, sellItem } from "./loot";
+import { chooseDialogue, closeDialogue, getNpc, talkTo } from "./npcs";
 
 function isFiniteNumber(n: unknown): n is number {
   return typeof n === "number" && Number.isFinite(n);
@@ -81,10 +82,30 @@ export function commandsSystem(
         break;
 
       case "interact": {
-        const reason = pickUp(state, content, player, command.targetId, events);
+        const npc = getNpc(state, command.targetId);
+        const reason = npc
+          ? talkTo(state, content, player, npc, events)
+          : pickUp(state, content, player, command.targetId, events);
         if (reason) events.push({ type: "commandRejected", reason });
         break;
       }
+
+      case "dialogueChoice": {
+        const reason = chooseDialogue(
+          state,
+          content,
+          player,
+          command.npcId,
+          command.choiceId,
+          events,
+        );
+        if (reason) events.push({ type: "commandRejected", reason });
+        break;
+      }
+
+      case "closeDialogue":
+        closeDialogue(state, player, events);
+        break;
 
       case "sell": {
         const reason = sellItem(

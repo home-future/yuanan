@@ -1,0 +1,39 @@
+{
+  "id": "lighthouse-keeper",
+  "nameKey": "npc.lighthouse-keeper.name",
+  "titleKey": "npc.lighthouse-keeper.title",
+  "spriteId": "npc-lighthouse-keeper",
+  "vendor": false,
+  "dialogue": [
+    {
+      "id": "greeting",
+      "textKey": "npc.lighthouse-keeper.greeting",
+      "choices": [
+        {
+          "id": "ask-light",
+          "textKey": "npc.lighthouse-keeper.choice.ask-light",
+          "next": "why-dark"
+        },
+        {
+          "id": "bye",
+          "textKey": "npc.lighthouse-keeper.choice.bye"
+        }
+      ]
+    },
+    {
+      "id": "why-dark",
+      "textKey": "npc.lighthouse-keeper.why-dark",
+      "choices": [
+        {
+          "id": "promise",
+          "textKey": "npc.lighthouse-keeper.choice.promise"
+        },
+        {
+          "id": "back",
+          "textKey": "npc.lighthouse-keeper.choice.back",
+          "next": "greeting"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "id": "herbalist",
+  "nameKey": "npc.herbalist.name",
+  "titleKey": "npc.herbalist.title",
+  "spriteId": "npc-herbalist",
+  "vendor": true,
+  "dialogue": [
+    {
+      "id": "greeting",
+      "textKey": "npc.herbalist.greeting",
+      "choices": [
+        {
+          "id": "sell",
+          "textKey": "npc.herbalist.choice.sell",
+          "opensShop": true
+        },
+        {
+          "id": "ask-herb",
+          "textKey": "npc.herbalist.choice.ask-herb",
+          "next": "herbs"
+        },
+        {
+          "id": "bye",
+          "textKey": "npc.herbalist.choice.bye"
+        }
+      ]
+    },
+    {
+      "id": "herbs",
+      "textKey": "npc.herbalist.herbs",
+      "choices": [
+        {
+          "id": "back",
+          "textKey": "npc.herbalist.choice.back",
+          "next": "greeting"
+        },
+        {
+          "id": "bye-herbs",
+          "textKey": "npc.herbalist.choice.bye-herbs"
+        }
+      ]
+    }
+  ]
+}

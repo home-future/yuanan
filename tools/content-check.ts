@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import {
   checkItemCoverage,
   checkMonsterRoster,
+  checkNpcRoster,
   validateContent,
   validatePresentation,
 } from "../src/content";
@@ -35,6 +36,14 @@ if (roster.length > 0) {
   process.exit(1);
 }
 
+// GDD §6 / M1-14：8 个 NPC，全部在地图上有位置（文字键与对话结构由 validateContent 检查）
+const npcRoster = checkNpcRoster(db);
+if (npcRoster.length > 0) {
+  console.error(`NPC 名册检查失败（${npcRoster.length} 个问题）：`);
+  for (const error of npcRoster) console.error(`  - ${error}`);
+  process.exit(1);
+}
+
 // 表现层：精灵、动画帧、特效、粒子、图集帧名、墙格碰撞（ADR 0009）
 const view = validatePresentation(loadPresentationFromFs(root, assets), db);
 for (const warning of view.warnings) console.warn(`  警告：${warning}`);
@@ -56,7 +65,7 @@ if (assetResult.errors.length > 0) {
 console.log(
   `内容校验通过：${Object.keys(db.maps).length} 张地图，${Object.keys(db.classes).length} 个职业，` +
     `${Object.keys(db.skills).length} 个技能，${Object.keys(db.statuses).length} 个状态，${Object.keys(db.traps).length} 个陷阱，` +
-    `${Object.keys(db.monsters).length} 种怪物（${Object.values(db.monsters).filter((m) => m.tier === "normal").length} 普通、${Object.values(db.monsters).filter((m) => m.tier === "elite").length} 精英），${Object.keys(db.loot).length} 张掉落表，${Object.keys(db.items).length} 件装备，${Object.keys(db.strings).length} 条文字；` +
+    `${Object.keys(db.monsters).length} 种怪物（${Object.values(db.monsters).filter((m) => m.tier === "normal").length} 普通、${Object.values(db.monsters).filter((m) => m.tier === "elite").length} 精英），${Object.keys(db.loot).length} 张掉落表，${Object.keys(db.items).length} 件装备，${Object.keys(db.npcs).length} 个 NPC（${Object.values(db.npcs).filter((n) => n.vendor).length} 个商人），${Object.keys(db.strings).length} 条文字；` +
     `${Object.keys(view.db.sprites).length} 个精灵，${Object.keys(view.db.vfx).length} 份技能特效，` +
     `${Object.keys(view.db.particles).length} 个粒子预设。`,
 );

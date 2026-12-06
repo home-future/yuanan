@@ -1,0 +1,44 @@
+{
+  "id": "blacksmith",
+  "nameKey": "npc.blacksmith.name",
+  "titleKey": "npc.blacksmith.title",
+  "spriteId": "npc-blacksmith",
+  "vendor": true,
+  "dialogue": [
+    {
+      "id": "greeting",
+      "textKey": "npc.blacksmith.greeting",
+      "choices": [
+        {
+          "id": "sell",
+          "textKey": "npc.blacksmith.choice.sell",
+          "opensShop": true
+        },
+        {
+          "id": "ask-anchor",
+          "textKey": "npc.blacksmith.choice.ask-anchor",
+          "next": "anchor"
+        },
+        {
+          "id": "bye",
+          "textKey": "npc.blacksmith.choice.bye"
+        }
+      ]
+    },
+    {
+      "id": "anchor",
+      "textKey": "npc.blacksmith.anchor",
+      "choices": [
+        {
+          "id": "back",
+          "textKey": "npc.blacksmith.choice.back",
+          "next": "greeting"
+        },
+        {
+          "id": "bye-anchor",
+          "textKey": "npc.blacksmith.choice.bye-anchor"
+        }
+      ]
+    }
+  ]
+}

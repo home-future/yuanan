@@ -1,0 +1,39 @@
+{
+  "id": "innkeeper",
+  "nameKey": "npc.innkeeper.name",
+  "titleKey": "npc.innkeeper.title",
+  "spriteId": "npc-innkeeper",
+  "vendor": false,
+  "dialogue": [
+    {
+      "id": "greeting",
+      "textKey": "npc.innkeeper.greeting",
+      "choices": [
+        {
+          "id": "ask-news",
+          "textKey": "npc.innkeeper.choice.ask-news",
+          "next": "news"
+        },
+        {
+          "id": "bye",
+          "textKey": "npc.innkeeper.choice.bye"
+        }
+      ]
+    },
+    {
+      "id": "news",
+      "textKey": "npc.innkeeper.news",
+      "choices": [
+        {
+          "id": "back",
+          "textKey": "npc.innkeeper.choice.back",
+          "next": "greeting"
+        },
+        {
+          "id": "bye-news",
+          "textKey": "npc.innkeeper.choice.bye-news"
+        }
+      ]
+    }
+  ]
+}
