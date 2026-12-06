@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { setManualClock, walk } from "./simClock";
 
 /** 在启动页选职业、填名字、确认，等启动页消失。没有存档时用。 */
 export async function createCharacter(
@@ -16,27 +17,23 @@ export async function createCharacter(
 /**
  * 灯塔湾：从出生点 (17.5, 16.5) 往 +x 走（D + S）到镇门外 x ≥ 21.5 再松开。
  * 镇门外的第一只怪在 (28.5, 15.5)，离安全区超过仇恨范围（7 格），站在出生点打不到它（技能射程 8 格）；
- * 走到镇门外就进了射程，Tab 选中的最近的怪也是它。按坐标判断而不是按固定时长，CI 帧率低时也走得到。
- * 调用前画布要有焦点。
+ * 走到镇门外就进了射程，Tab 选中的最近的怪也是它。
+ * 用手动时钟逐个逻辑步推进并检查坐标（simClock.ts），CI 帧率低时也不会走过头；
+ * 走完恢复调用前的时钟设置。调用前画布要有焦点。
  */
 export async function walkOutOfTown(page: Page): Promise<void> {
-  const x = (): Promise<number> =>
-    page.evaluate(() => {
-      const h = (window as unknown as Record<string, { getState(): unknown }>)["__yuananSmoke"];
-      if (!h) throw new Error("缺少冒烟测试开关 __yuananSmoke");
-      return (h.getState() as { player: { pos: { x: number } } }).player.pos.x;
-    });
-  await page.keyboard.down("d");
-  await page.keyboard.down("s");
+  const wasManual = await setManualClock(page, true);
   try {
-    const deadline = Date.now() + 15_000;
-    while ((await x()) < 21.5 && Date.now() < deadline) await page.waitForTimeout(50);
+    const out = await walk(
+      page,
+      ["d", "s"],
+      { kind: "pos", axis: "x", op: ">=", value: 21.5 },
+      400,
+    );
+    expect(out.state.player.pos.x, "走出镇门").toBeGreaterThanOrEqual(21.5);
   } finally {
-    await page.keyboard.up("d");
-    await page.keyboard.up("s");
+    await setManualClock(page, wasManual);
   }
-  await page.waitForTimeout(150);
-  expect(await x(), "走出镇门").toBeGreaterThanOrEqual(21.5);
 }
 
 /** 已有存档时在启动页选\"继续\"。 */

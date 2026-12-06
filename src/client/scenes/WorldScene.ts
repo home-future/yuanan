@@ -82,6 +82,8 @@ export class WorldScene extends Phaser.Scene {
   /** 技能 id -> 新解锁高亮到这个时刻（ms）。 */
   private newSkillGlow: Record<string, number> = {};
   private lastHud: HudModel | null = null;
+  /** 只在冒烟测试构建里会被打开：规则层不随真实时间推进，由测试调用 stepTicks 推进。 */
+  private manualClock = false;
   private cleanup: (() => void)[] = [];
 
   constructor() {
@@ -173,6 +175,15 @@ export class WorldScene extends Phaser.Scene {
         getRejects: () => [...this.rejectLog],
         renderSnapshot: (): RenderSnapshot => this.renderSnapshot(),
         fps: (): number => this.game.loop.actualFps,
+        /** 打开或关闭手动时钟，返回之前的设置。 */
+        setManualClock: (on: boolean): boolean => {
+          const was = this.manualClock;
+          this.manualClock = on;
+          return was;
+        },
+        stepTicks: (n: number): void => this.stepTicksForSmoke(n),
+        /** 已从键盘收集、还没被逻辑步消费的指令。 */
+        pendingCommands: (): Command[] => JSON.parse(JSON.stringify(this.pending)) as Command[],
       };
       (window as unknown as Record<string, unknown>)["__yuananTest"] = {
         renderSnapshot: (): RenderSnapshot => this.renderSnapshot(),
@@ -186,18 +197,33 @@ export class WorldScene extends Phaser.Scene {
     const skillCommands = this.input_.collect(slotSkills, this.state.player.cast !== null);
     this.pending.push(...skillCommands);
 
-    const ticks = this.loop.advance(delta);
-    for (let i = 0; i < ticks; i++) {
-      this.snapshotPositions();
-      const events = step(this.state, this.pending, this.content);
-      this.pending = [];
-      this.handleEvents(events, time);
-      this.scheduler?.handleEvents(events);
-    }
+    // 手动时钟（只在冒烟测试构建里会打开）：渲染帧照常收集输入、画画面，但不推进规则层
+    const ticks = this.manualClock ? 0 : this.loop.advance(delta);
+    for (let i = 0; i < ticks; i++) this.runTick(time);
     void this.scheduler?.flush();
 
     this.vfx.update(time);
-    this.syncViews(this.loop.alpha, time);
+    this.syncViews(this.manualClock ? 1 : this.loop.alpha, time);
+  }
+
+  /** 推进规则层一个逻辑步，消费本步之前收集到的指令。 */
+  private runTick(time: number): void {
+    this.snapshotPositions();
+    const events = step(this.state, this.pending, this.content);
+    this.pending = [];
+    this.handleEvents(events, time);
+    this.scheduler?.handleEvents(events);
+  }
+
+  /**
+   * 冒烟测试用：同步推进 n 个逻辑步，再按最新状态刷新画面和界面数据。
+   * CI 上帧率很低（约 7 fps），按真实时间推进时两次读取之间会走过好几个逻辑步；
+   * 手动推进让测试能逐步检查规则层状态，结果和帧率无关。
+   */
+  private stepTicksForSmoke(n: number): void {
+    const time = this.time.now;
+    for (let i = 0; i < n; i++) this.runTick(time);
+    this.syncViews(1, time);
   }
 
   shutdown(): void {

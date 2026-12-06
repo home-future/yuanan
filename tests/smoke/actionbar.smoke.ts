@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { press, setManualClock, stepTicks, stepUntil } from "./simClock";
 import { continueCharacter, walkOutOfTown } from "./startPage";
 
 /**
@@ -23,13 +24,7 @@ interface Hud {
   flashing: string[];
 }
 
-interface Reject {
-  reason: string;
-  skillId: string | null;
-  text: string;
-}
-
-function hook<T>(page: Page, name: "getState" | "getHud" | "getRejects"): Promise<T> {
+function hook<T>(page: Page, name: "getState" | "getHud"): Promise<T> {
   return page.evaluate((fn) => {
     const h = (window as unknown as Record<string, Record<string, () => unknown>>)["__yuananSmoke"];
     if (!h) throw new Error("缺少冒烟测试开关 __yuananSmoke");
@@ -37,12 +32,6 @@ function hook<T>(page: Page, name: "getState" | "getHud" | "getRejects"): Promis
     if (!f) throw new Error(`缺少 ${fn}`);
     return f();
   }, name) as Promise<T>;
-}
-
-async function tap(page: Page, key: string): Promise<void> {
-  await page.keyboard.down(key);
-  await page.waitForTimeout(60);
-  await page.keyboard.up(key);
 }
 
 test("技能栏：无目标提示；公共冷却中按另一个技能键会闪烁且不触发", async ({ page }, info) => {
@@ -80,84 +69,51 @@ test("技能栏：无目标提示；公共冷却中按另一个技能键会闪�
     ["5", "mana-surge"],
   ]);
 
+  // 之后用手动时钟逐个逻辑步推进（simClock.ts）：公共冷却只有 1 秒（20 步），闪烁只有 500 ms，
+  // CI 帧率低（约 7 fps）时按真实时间推进，两次读取之间就可能错过。按下按键后先等指令进队列，
+  // 再推进一步，在同一时刻读规则层状态和界面数据。
+  await setManualClock(page, true);
   await page.locator("canvas").click();
   expect((await hook<State>(page, "getState")).player.targetId).toBeNull();
 
   // 没选目标：1 号键被拒，提示"请先选中一个目标"
-  await tap(page, "1");
-  await expect
-    .poll(async () => (await hook<Reject[]>(page, "getRejects")).map((r) => r.reason))
-    .toContain("noTarget");
-  const noTarget = (await hook<Reject[]>(page, "getRejects")).find((r) => r.reason === "noTarget");
+  await press(page, "1", { type: "useSkill", skillId: "mist-bolt" });
+  const noTargetStep = await stepTicks(page, 1);
+  const noTarget = noTargetStep.rejects.find((r) => r.reason === "noTarget");
   expect(noTarget).toMatchObject({ skillId: "mist-bolt", text: "请先选中一个目标" });
-  expect((await hook<State>(page, "getState")).player.cast).toBeNull();
+  expect(noTargetStep.state.player.cast).toBeNull();
 
   await walkOutOfTown(page); // 出生点在安全区里，最后放雾弹时怪要在射程内
   const before = await hook<State>(page, "getState");
-  await tap(page, "Tab");
-  await expect
-    .poll(async () => (await hook<State>(page, "getState")).player.targetId, { timeout: 5_000 })
-    .toBe(before.monsters[0]?.id);
+  await press(page, "Tab", { type: "cycleTarget" });
+  expect((await stepTicks(page, 1)).state.player.targetId).toBe(before.monsters[0]?.id);
 
   // 5 号键：法力涌流是瞬发技能，触发 1 秒公共冷却
-  await tap(page, "5");
-  await expect
-    .poll(
-      async () => {
-        const s = await hook<State>(page, "getState");
-        return (s.player.cooldowns["mana-surge"] ?? 0) > s.tick;
-      },
-      { timeout: 2_000 },
-    )
-    .toBe(true);
-  const gcd = await hook<State>(page, "getState");
+  await press(page, "5", { type: "useSkill", skillId: "mana-surge" });
+  const gcd = (await stepTicks<State>(page, 1)).state;
+  expect(gcd.player.cooldowns["mana-surge"] ?? 0).toBeGreaterThan(gcd.tick);
   expect(gcd.player.gcdUntil).toBeGreaterThan(gcd.tick);
 
-  // 公共冷却期间按 1 号键：被拒（onGcd），雾弹那一格闪烁，雾弹没有开始施法。
-  // 按键要等到下一个逻辑步才变成 commandRejected，闪烁只持续 500 ms；帧率低时（CI 上约 15 fps）
-  // 松开按键后立刻去读可能还没处理，多等几次往返又可能错过窗口。所以在按键前就开始在页面里逐帧检查，
-  // 在出现 onGcd 拒绝的那一帧同时取界面和规则层状态。
-  const firstRejectFrame = page.waitForFunction(
-    () => {
-      const h = (window as unknown as Record<string, Record<string, () => unknown>>)[
-        "__yuananSmoke"
-      ];
-      if (!h?.["getHud"] || !h["getState"] || !h["getRejects"]) return null;
-      const rejects = h["getRejects"]() as { reason: string }[];
-      if (!rejects.some((r) => r.reason === "onGcd")) return null;
-      return { hud: h["getHud"](), state: h["getState"]() };
-    },
-    undefined,
-    { polling: "raf", timeout: 5_000 },
-  );
-  await tap(page, "1");
-  const { hud: flashing, state: after } = (await (await firstRejectFrame).jsonValue()) as {
-    hud: Hud;
-    state: State;
-  };
+  // 公共冷却期间按 1 号键：被拒（onGcd），雾弹那一格闪烁，雾弹没有开始施法
+  await press(page, "1", { type: "useSkill", skillId: "mist-bolt" });
+  const rejected = await stepTicks<State>(page, 1);
+  const after = rejected.state;
+  const flashing = rejected.hud as Hud;
   expect(after.tick).toBeLessThan(gcd.player.gcdUntil);
   expect(after.player.cast).toBeNull();
   expect(after.player.gcdUntil).toBe(gcd.player.gcdUntil);
   expect(flashing.flashing).toContain("mist-bolt");
   expect(flashing.prompt).toBe("公共冷却中");
-  const onGcd = (await hook<Reject[]>(page, "getRejects")).filter((r) => r.reason === "onGcd");
+  const onGcd = rejected.rejects.filter((r) => r.reason === "onGcd");
   expect(onGcd).toEqual([{ reason: "onGcd", skillId: "mist-bolt", text: "公共冷却中" }]);
   const png = await page.screenshot({ path: info.outputPath("gcd-reject.png") });
   await info.attach("gcd-reject", { body: png, contentType: "image/png" });
 
   // 公共冷却结束后同一个键能正常放出
-  await expect
-    .poll(async () => {
-      const s = await hook<State>(page, "getState");
-      return s.tick >= gcd.player.gcdUntil;
-    })
-    .toBe(true);
-  await tap(page, "1");
-  await expect
-    .poll(async () => (await hook<State>(page, "getState")).player.cast?.skillId ?? null, {
-      timeout: 2_000,
-    })
-    .toBe("mist-bolt");
+  const ready = await stepUntil(page, { kind: "tick", atLeast: gcd.player.gcdUntil }, 100);
+  expect(ready.reached).toBe(true);
+  await press(page, "1", { type: "useSkill", skillId: "mist-bolt" });
+  expect((await stepTicks(page, 1)).state.player.cast?.skillId ?? null).toBe("mist-bolt");
 
   expect(problems).toEqual([]);
 });
