@@ -1,9 +1,10 @@
 import { loadContentFromFs, loadPresentationFromFs } from "./content/loadFs";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   checkAtlasManifest,
-  checkItemCoverage,
+  checkContentCompleteness,
   checkMonsterRoster,
   checkNpcRoster,
   presentationFrameRefs,
@@ -12,7 +13,12 @@ import {
 } from "../src/content";
 import { checkRepoAssets } from "./check-assets/checkAssets";
 
-const root = new URL("../content/", import.meta.url);
+// 可用 --content <目录> 指定另一份内容（测试里用来验证"数量不足时退出码非 0"）；素材仍读仓库的 assets/
+const contentArg = process.argv.indexOf("--content");
+const root =
+  contentArg >= 0 && process.argv[contentArg + 1]
+    ? pathToFileURL(resolve(process.argv[contentArg + 1] as string) + "/")
+    : new URL("../content/", import.meta.url);
 const assets = new URL("../assets/", import.meta.url);
 const result = validateContent(loadContentFromFs(root));
 
@@ -23,11 +29,11 @@ if (!result.ok) {
 }
 const db = result.db;
 
-// GDD §6：5 个部位 × 3 个品质都要有装备定义
-const coverage = checkItemCoverage(db);
-if (coverage.length > 0) {
-  console.error(`装备覆盖检查失败（${coverage.length} 个问题）：`);
-  for (const error of coverage) console.error(`  - ${error}`);
+// 内容完整度（程序设计 §4.2 第 4 条，M1-27 起是错误）：GDD 的职业、技能、怪物、任务、NPC 数量与装备 5 部位 × 3 品质
+const completeness = checkContentCompleteness(db);
+if (completeness.length > 0) {
+  console.error(`内容完整度检查失败（${completeness.length} 个问题）：`);
+  for (const error of completeness) console.error(`  - ${error}`);
   process.exit(1);
 }
 

@@ -2,6 +2,8 @@
 
 每个条目一个 JSON 文件，文件名（不含扩展名）就是 `id`。Schema 在 `src/content/schema/`，用 `pnpm content:check` 校验。
 
+`pnpm content:check` 的内容完整度检查（程序设计 §4.2 第 4 条，M1-27 起是错误，CI 不过）要求 GDD 的 M1 数量：3 个职业；每职业 1 级基础攻击之外有 4 个主动技能，分别在 2、4、6、8 级解锁，另有 1 个被动；6 种怪（3 普通、2 精英、1 首领）；12 个任务、3 条任务线、击杀 / 收集 / 护送 / 对话四种类型都出现；8 个 NPC；装备 5 个部位 × 3 个品质。删减内容前先确认 GDD 已改。
+
 JSON 不能写注释，字段含义看 Schema。
 
 - `maps/`：Tiled 导出的 isometric 地图（64×32 图块，图层约定见 `src/content/tiled.ts` 和程序设计 §4.3）。`lighthouse-bay` 是游戏里的灯塔湾；`landing-beach` 是一屏的切片地图，留给单元测试和数值模拟。

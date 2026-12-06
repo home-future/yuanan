@@ -479,6 +479,76 @@ export function checkNpcRoster(content: Pick<ContentDb, "npcs" | "maps">): strin
   return errors;
 }
 
+/** GDD §5、§6 的 M1 数量约束（程序设计 §4.2 第 4 条，M1-27 起是错误）。 */
+export const GDD_COUNTS = {
+  classes: 3,
+  /** 每职业在这些等级各解锁一个主动技能（1 级的基础攻击不算在内）。 */
+  activeUnlockLevels: [2, 4, 6, 8],
+  monsters: { normal: 3, elite: 2, boss: 1 },
+  quests: 12,
+  questLines: 3,
+  questTypes: ["kill", "collect", "escort", "talk"],
+  npcs: NPC_COUNT,
+} as const;
+
+/**
+ * 内容完整度（程序设计 §4.2 第 4 条）：3 个职业；每职业 4 个主动加 1 个被动，主动在 2、4、6、8 级解锁；
+ * 6 种怪（3 普通、2 精英、1 首领）；12 个任务、3 条任务线、四种类型都出现；8 个 NPC；装备 5 个部位 × 3 个品质。
+ * 只给 pnpm content:check 用（最小内容集不必凑齐），返回的每一条都是错误。
+ */
+export function checkContentCompleteness(
+  content: Pick<ContentDb, "classes" | "monsters" | "quests" | "npcs" | "items">,
+): string[] {
+  const errors: string[] = [];
+  const classes = Object.values(content.classes);
+  if (classes.length !== GDD_COUNTS.classes) {
+    errors.push(`classes: 有 ${classes.length} 个职业，GDD 要求 ${GDD_COUNTS.classes} 个`);
+  }
+  const wantLevels = GDD_COUNTS.activeUnlockLevels.join("、");
+  for (const cls of classes) {
+    const where = `classes/${cls.id}.json`;
+    const actives = cls.skills.filter((s) => s.unlockLevel > 1);
+    const levels = actives.map((s) => s.unlockLevel).sort((a, b) => a - b);
+    if (levels.join("、") !== wantLevels) {
+      errors.push(
+        `${where}: 主动技能（1 级基础攻击之外）的解锁等级是 [${levels.join("、")}]，GDD 要求 ${GDD_COUNTS.activeUnlockLevels.length} 个，分别在 ${wantLevels} 级`,
+      );
+    }
+    // 被动技能不能进技能栏、passive 必须指向带 passive 字段的技能，这两条由 validateContent 的 checkClasses 保证
+    if (!cls.passive) errors.push(`${where}: 没有被动技能，GDD 要求 1 个`);
+  }
+
+  const monsters = Object.values(content.monsters);
+  for (const tier of ["normal", "elite", "boss"] as const) {
+    const n = monsters.filter((m) => m.tier === tier).length;
+    const want = GDD_COUNTS.monsters[tier];
+    if (n !== want) errors.push(`monsters: ${tier} 怪有 ${n} 种，GDD 要求 ${want} 种`);
+  }
+
+  const quests = Object.values(content.quests);
+  if (quests.length !== GDD_COUNTS.quests) {
+    errors.push(`quests: 有 ${quests.length} 个任务，GDD 要求 ${GDD_COUNTS.quests} 个`);
+  }
+  const lines = new Set(quests.map((q) => q.line));
+  if (lines.size !== GDD_COUNTS.questLines) {
+    errors.push(
+      `quests: 有 ${lines.size} 条任务线（${[...lines].sort().join("、")}），GDD 要求 ${GDD_COUNTS.questLines} 条`,
+    );
+  }
+  const types = new Set<string>(quests.map((q) => q.type));
+  for (const type of GDD_COUNTS.questTypes) {
+    if (!types.has(type)) errors.push(`quests: 没有 ${type} 类任务，GDD 要求四种类型都出现`);
+  }
+
+  const npcs = Object.keys(content.npcs).length;
+  if (npcs !== GDD_COUNTS.npcs) {
+    errors.push(`npcs: 有 ${npcs} 个 NPC，GDD 要求 ${GDD_COUNTS.npcs} 个`);
+  }
+
+  errors.push(...checkItemCoverage(content));
+  return errors;
+}
+
 /**
  * 任务 → NPC、怪物、物品、前置任务（程序设计 §4.2 第 3 条），以及文字键。
  * 前置链无环、交付 NPC 在地图上等可达性检查（§4.2 第 5 条）在 checkQuestReachability。

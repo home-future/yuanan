@@ -2,9 +2,11 @@ export type { ContentDb } from "./ContentDb";
 export { createContentDb } from "./ContentDb";
 export {
   buildContentDb,
+  checkContentCompleteness,
   checkItemCoverage,
   checkMonsterRoster,
   checkNpcRoster,
+  GDD_COUNTS,
   NPC_COUNT,
   validateContent,
   type RawContent,
