@@ -18,19 +18,19 @@
       "kind": "damage",
       "school": "physical",
       "base": 5,
-      "powerCoef": 0.4
+      "powerCoef": 0.45
     },
     {
       "kind": "damage",
       "school": "physical",
       "base": 5,
-      "powerCoef": 0.4
+      "powerCoef": 0.45
     },
     {
       "kind": "damage",
       "school": "physical",
       "base": 5,
-      "powerCoef": 0.4
+      "powerCoef": 0.45
     }
   ]
 }

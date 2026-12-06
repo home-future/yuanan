@@ -8,9 +8,9 @@
     "regenPerTick": 0.5
   },
   "baseStats": {
-    "maxHp": 70,
+    "maxHp": 58,
     "power": 9,
-    "armor": 3,
+    "armor": 2,
     "resist": 1
   },
   "perLevel": {

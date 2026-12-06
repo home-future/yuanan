@@ -6,8 +6,8 @@
   "stats": {
     "maxHp": 160,
     "power": 10,
-    "armor": 8,
-    "resist": 8
+    "armor": 6,
+    "resist": 10
   },
   "speedTilesPerSecond": 2.5,
   "aggroRange": 7,
