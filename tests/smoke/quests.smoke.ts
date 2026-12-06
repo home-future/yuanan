@@ -3,7 +3,7 @@ import { press, setManualClock, stepTicks, walk, type SimState } from "./simCloc
 import { continueCharacter } from "./startPage";
 
 /**
- * M1-16：护送与对话任务，在页面里按玩家的操作各走通一次（任务按钮暂时在对话窗口里，任务界面是 M1-20）。
+ * M1-16：护送与对话任务，在页面里按玩家的操作各走通一次（任务按钮在对话窗口里；交付先显示奖励，点"确认交付"才交付，M1-20）。
  * 1. 对话：港务长罗汐处接受"港口的口信"，到灯塔找宁照选"港务长托我来问……"、"我会把话带给港务长。"，
  *    回罗汐处交付。
  * 2. 护送：潮洞入口的斥候陆渺处接受"护送斥候回镇"，陆渺变成跟着玩家走、头顶有血条的护送对象；
@@ -134,7 +134,9 @@ test("对话任务和护送任务各走通一次：接取、完成目标、交�
     await expect(page.getByTestId("quest-turnIn-harbor-message")).toBeVisible();
     const talkShot = await page.screenshot({ path: info.outputPath("quest-talk-turnin.png") });
     await info.attach("quest-talk-turnin", { body: talkShot, contentType: "image/png" });
-    state = await click(page, "quest-turnIn-harbor-message");
+    await page.getByTestId("quest-turnIn-harbor-message").click();
+    await expect(page.getByTestId("quest-reward")).toBeVisible();
+    state = await click(page, "quest-confirm-harbor-message");
     expect(state.quests.completed).toContain("harbor-message");
     expect(await prompt(page)).toBe("任务完成：港口的口信");
     await page.getByTestId("npc-panel-close").click();
@@ -191,7 +193,9 @@ test("对话任务和护送任务各走通一次：接取、完成目标、交�
 
     await talkTo(page, "town-guard");
     await expect(page.getByTestId("quest-turnIn-escort-scout")).toBeVisible();
-    state = await click(page, "quest-turnIn-escort-scout");
+    await page.getByTestId("quest-turnIn-escort-scout").click();
+    await expect(page.getByTestId("quest-reward")).toBeVisible();
+    state = await click(page, "quest-confirm-escort-scout");
     expect(state.quests.completed).toEqual(["harbor-message", "escort-scout"]);
     expect(state.quests.active).toEqual([]);
     const doneShot = await page.screenshot({ path: info.outputPath("quest-escort-done.png") });
