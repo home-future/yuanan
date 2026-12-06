@@ -1,0 +1,17 @@
+{
+  "id": "relight",
+  "nameKey": "quest.relight.name",
+  "line": "lighthouse",
+  "type": "talk",
+  "giverNpcId": "lighthouse-keeper",
+  "turnInNpcId": "lighthouse-keeper",
+  "requiresLevel": 2,
+  "requiresQuestIds": ["kelp-clearing"],
+  "objectives": [{ "kind": "talk", "npcId": "blacksmith", "choiceId": "take-frame" }],
+  "rewards": { "xp": 80, "gold": 15, "itemIds": ["lighthouse-charm"] },
+  "dialogueKeys": {
+    "offer": "quest.relight.offer",
+    "progress": "quest.relight.progress",
+    "complete": "quest.relight.complete"
+  }
+}
