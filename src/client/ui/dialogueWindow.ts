@@ -18,10 +18,16 @@ const STYLE = `
   background: #24353f; color: #f2c14e; border: 1px solid #5c6770; border-radius: 4px; }
 #npc-panel li button:hover, #npc-panel li button:focus-visible { border-color: #e8c46a; background: #34495a; }
 #npc-panel li button.shop { color: #8fe0a0; }
+#npc-panel .quests { margin: 0 0 10px; padding: 8px 10px; border: 1px solid #5c6770; border-radius: 4px;
+  background: rgba(36, 53, 63, 0.6); }
+#npc-panel .quests p { margin: 0 0 6px; font-size: 13px; color: #d9e4ea; }
+#npc-panel li button.quest { color: #f4e7c5; font-weight: bold; }
 `;
 
 export interface NpcPanelHandlers {
   onChoice: (npcId: number, choiceId: string) => void;
+  /** 点了任务按钮：接取或交付（M1-16，任务界面是 M1-20）。 */
+  onQuest: (npcId: number, questId: string, action: "accept" | "turnIn") => void;
   onCloseDialogue: () => void;
   onCloseShop: () => void;
 }
@@ -89,6 +95,31 @@ export class NpcPanel {
     const p = document.createElement("p");
     p.textContent = d.text;
     p.setAttribute("data-testid", "dialogue-text");
+    this.root.append(p);
+    if (d.quests.length > 0) {
+      const box = document.createElement("div");
+      box.className = "quests";
+      box.setAttribute("data-testid", "dialogue-quests");
+      const buttons = document.createElement("ol");
+      for (const quest of d.quests) {
+        const text = document.createElement("p");
+        text.textContent = quest.text;
+        box.append(text);
+        const action = quest.action;
+        if (quest.button === null || action === "progress") continue;
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "quest";
+        b.textContent = quest.button;
+        b.setAttribute("data-testid", `quest-${action}-${quest.questId}`);
+        b.addEventListener("click", () => this.handlers.onQuest(d.npcId, quest.questId, action));
+        li.append(b);
+        buttons.append(li);
+      }
+      box.append(buttons);
+      this.root.append(box);
+    }
     const list = document.createElement("ol");
     for (const choice of d.choices) {
       const li = document.createElement("li");
@@ -101,7 +132,7 @@ export class NpcPanel {
       li.append(b);
       list.append(li);
     }
-    this.root.append(p, list);
+    this.root.append(list);
   }
 
   private renderShop(s: ShopModel): void {

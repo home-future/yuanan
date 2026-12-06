@@ -1,5 +1,5 @@
 import type { ContentDb, Effect, SkillDef, TrapDef } from "../../content";
-import { getCombatant, isPlayerSide, statsOf } from "../combatants";
+import { getCombatant, isMonster, isPlayerSide, statsOf } from "../combatants";
 import { addThreat, currentTargetId, raiseThreatAboveTop } from "../threat";
 import type {
   Combatant,
@@ -59,7 +59,7 @@ export function dealDamage(
     skillId: params.skillId,
   });
 
-  if (!isPlayerSide(state, target)) {
+  if (isMonster(state, target)) {
     const monster = target as MonsterState;
     addThreat(monster, params.sourceId, amount * (params.threatMult ?? 1));
     if (monster.ai === "idle") monster.ai = "fight";
@@ -184,7 +184,7 @@ function applyEffect(
         });
       }
       // 上状态也算攻击：怪物从 idle 进入战斗并记仇恨
-      if (!isPlayerSide(state, target)) {
+      if (isMonster(state, target)) {
         const monster = target as MonsterState;
         addThreat(monster, caster.id, 0);
         if (monster.ai === "idle") monster.ai = "fight";
@@ -193,7 +193,7 @@ function applyEffect(
     }
 
     case "taunt": {
-      if (target.dead || isPlayerSide(state, target)) break;
+      if (target.dead || !isMonster(state, target)) break;
       const monster = target as MonsterState;
       if (monster.ai === "leash") break; // 回归中的怪不吃嘲讽
       monster.forcedTargetId = caster.id;

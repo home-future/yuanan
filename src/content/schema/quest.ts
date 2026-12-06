@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { contentId, stringKey } from "./common";
+import { contentId, stringKey, vec2 } from "./common";
 
 /**
  * 任务目标（程序设计 §2.5 的 Objective，按 kind 区分）。M1-15 实现击杀与收集两种；
- * 护送与对话在 M1-16 加入。一个任务的目标按顺序完成：做完第 0 个才开始计第 1 个（存档里的 objectiveIndex）。
+ * M1-16 加入护送与对话（这两种没有 count，做一次就完成）。
+ * 一个任务的目标按顺序完成：做完第 0 个才开始计第 1 个（存档里的 objectiveIndex）。
  */
 export const killObjectiveSchema = z.strictObject({
   kind: z.literal("kill"),
@@ -18,9 +19,31 @@ export const collectObjectiveSchema = z.strictObject({
   count: z.number().int().positive(),
 });
 
+/**
+ * 护送（M1-16）：这个目标开始时，npcId 的 NPC 离开原位、变成跟着玩家走的护送对象（有血量，怪物会攻击它）。
+ * 走到 destination 的 radius 格内目标完成，NPC 回到原位；途中被打死则任务失败，从任务日志里移除，可以重新接取。
+ * destination 是 NPC 所在地图上的格坐标，必须可走。
+ */
+export const escortObjectiveSchema = z.strictObject({
+  kind: z.literal("escort"),
+  npcId: contentId,
+  destination: vec2,
+  radius: z.number().positive(),
+  maxHp: z.number().int().positive(),
+});
+
+/** 对话（M1-16）：在和 npcId 的对话里选 choiceId 选项即完成。choiceId 必须是这个 NPC 的对话选项。 */
+export const talkObjectiveSchema = z.strictObject({
+  kind: z.literal("talk"),
+  npcId: contentId,
+  choiceId: contentId,
+});
+
 export const objectiveSchema = z.discriminatedUnion("kind", [
   killObjectiveSchema,
   collectObjectiveSchema,
+  escortObjectiveSchema,
+  talkObjectiveSchema,
 ]);
 
 /** 任务（content/quests/<任务线>/<id>.json，ADR 0004）。 */
@@ -31,8 +54,8 @@ export const questSchema = z
     nameKey: stringKey,
     /** 任务线，例如 lighthouse。 */
     line: contentId,
-    /** GDD §6 的四种类型之一；M1-15 只接受击杀与收集，护送与对话在 M1-16 加入。 */
-    type: z.enum(["kill", "collect"]),
+    /** GDD §6 的四种类型之一：击杀、收集（M1-15），护送、对话（M1-16）。 */
+    type: z.enum(["kill", "collect", "escort", "talk"]),
     /** 接取任务的 NPC（content/npcs/）。 */
     giverNpcId: contentId,
     /** 交付任务的 NPC。 */

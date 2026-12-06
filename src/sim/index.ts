@@ -15,7 +15,7 @@ export {
 } from "./systems/loot";
 export { INVENTORY_SIZE } from "./constants";
 export { getNpc, talkingNpc } from "./systems/npcs";
-export { questStatus } from "./systems/quests";
+export { escortOfNpc, questStatus } from "./systems/quests";
 export { getCombatant, getMonster } from "./combatants";
 export {
   canEquip,
@@ -34,6 +34,7 @@ export type {
   CastState,
   DialogueCloseReason,
   Combatant,
+  EscortState,
   Command,
   ActiveQuest,
   ContentId,

@@ -113,6 +113,7 @@ export function createNewGame(content: ContentDb, params: NewGameParams): GameSt
     npcs,
     groundObjects: [],
     gatherPoints,
+    escorts: [],
     quests: { active: [], completed: [] },
     world: { flags },
   };
@@ -129,7 +130,7 @@ export function canSave(state: GameState): boolean {
  * 时间推进由调用方控制，接口里没有 dt，也不读系统时钟。
  * 顺序固定（§3.2）：指令、移动、陷阱触发、施法、AI、状态、资源、死亡（经验、掉落）、任务进度、对话、刷新。
  * 陷阱触发紧跟移动：怪物这个 tick 走进触发范围，这个 tick 就生效。
- * 任务进度紧跟死亡：读本 tick 的击杀、拾取、采集事件（M1-15）。
+ * 任务进度紧跟死亡：读本 tick 的击杀、拾取、采集、对话选项事件（M1-15、M1-16），然后处理护送对象的到达、死亡与生成。
  * 对话检查放在死亡之后：玩家这个 tick 走远或倒下，这个 tick 就结束对话。
  */
 export function step(

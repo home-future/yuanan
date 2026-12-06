@@ -475,6 +475,7 @@ export function checkNpcRoster(content: Pick<ContentDb, "npcs" | "maps">): strin
  */
 function checkQuests(
   quests: Record<string, QuestDef>,
+  maps: Record<string, MapData>,
   npcs: Record<string, NpcDef>,
   monsters: Record<string, MonsterDef>,
   items: Record<string, ItemDef>,
@@ -504,6 +505,31 @@ function checkQuests(
       }
       if (objective.kind === "collect" && !(objective.itemId in items)) {
         errors.push(`${where}: 收集目标引用了不存在的物品 "${objective.itemId}"`);
+      }
+      if (objective.kind === "talk") {
+        const npc = npcs[objective.npcId];
+        if (!npc) errors.push(`${where}: 对话目标引用了不存在的 NPC "${objective.npcId}"`);
+        else if (!npc.dialogue.some((n) => n.choices.some((c) => c.id === objective.choiceId))) {
+          errors.push(
+            `${where}: 对话目标的选项 "${objective.choiceId}" 不在 NPC "${objective.npcId}" 的对话里`,
+          );
+        }
+      }
+      if (objective.kind === "escort") {
+        if (!(objective.npcId in npcs)) {
+          errors.push(`${where}: 护送目标引用了不存在的 NPC "${objective.npcId}"`);
+          continue;
+        }
+        // 目的地要在护送 NPC 所在的地图上、落在可走的格子里
+        const home = Object.values(maps).find((m) =>
+          m.npcPlacements.some((p) => p.npcId === objective.npcId),
+        );
+        const { x, y } = objective.destination;
+        if (!home) {
+          errors.push(`${where}: 护送的 NPC "${objective.npcId}" 不在任何地图上`);
+        } else if (home.tiles[Math.floor(y)]?.[Math.floor(x)] !== ".") {
+          errors.push(`${where}: 护送目的地 (${x}, ${y}) 在地图 ${home.id} 上不可走`);
+        }
       }
     }
     for (const itemId of quest.rewards.itemIds) {
@@ -550,7 +576,7 @@ export function validateContent(raw: RawContent): ValidationResult {
   checkItems(items, strings, errors);
   checkLoot(loot, items, errors);
   checkNpcs(npcs, strings, errors);
-  checkQuests(quests, npcs, monsters, items, strings, errors);
+  checkQuests(quests, maps, npcs, monsters, items, strings, errors);
 
   if (errors.length > 0 || !balance) return { ok: false, db: null, errors };
   return {
