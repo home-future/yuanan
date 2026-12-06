@@ -121,7 +121,10 @@ describe("灯塔湾的对话任务：港口的口信", () => {
     ]);
     expect(rejected(turnIn)).toEqual([]);
     expect(questStatus(state, content, "harbor-message")).toBe("turnedIn");
-    expect(dialogueModel(content, state)?.quests ?? []).toEqual([]);
+    // 交付后港务长接着给出渔村委托线的下一个任务（M1-19）
+    expect(dialogueModel(content, state)?.quests.map((q) => [q.questId, q.action])).toEqual([
+      ["net-floats", "accept"],
+    ]);
   });
 });
 

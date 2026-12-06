@@ -155,10 +155,10 @@
     "items": {
       "json": "atlas/items.json",
       "image": "atlas/items.png",
-      "imageBytes": 3704,
+      "imageBytes": 5192,
       "width": 256,
-      "height": 52,
-      "frameCount": 5
+      "height": 100,
+      "frameCount": 7
     }
   }
 }

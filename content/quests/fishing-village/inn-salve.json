@@ -1,0 +1,17 @@
+{
+  "id": "inn-salve",
+  "nameKey": "quest.inn-salve.name",
+  "line": "fishing-village",
+  "type": "talk",
+  "giverNpcId": "herbalist",
+  "turnInNpcId": "innkeeper",
+  "requiresLevel": 2,
+  "requiresQuestIds": ["kelp-salve"],
+  "objectives": [{ "kind": "talk", "npcId": "innkeeper", "choiceId": "hand-salve" }],
+  "rewards": { "xp": 70, "gold": 12, "itemIds": ["tidewalker-greaves"] },
+  "dialogueKeys": {
+    "offer": "quest.inn-salve.offer",
+    "progress": "quest.inn-salve.progress",
+    "complete": "quest.inn-salve.complete"
+  }
+}

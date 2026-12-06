@@ -1,0 +1,17 @@
+{
+  "id": "net-floats",
+  "nameKey": "quest.net-floats.name",
+  "line": "fishing-village",
+  "type": "collect",
+  "giverNpcId": "harbormaster",
+  "turnInNpcId": "harbormaster",
+  "requiresLevel": 1,
+  "requiresQuestIds": ["harbor-message"],
+  "objectives": [{ "kind": "collect", "itemId": "driftwood", "count": 2 }],
+  "rewards": { "xp": 50, "gold": 8, "itemIds": [] },
+  "dialogueKeys": {
+    "offer": "quest.net-floats.offer",
+    "progress": "quest.net-floats.progress",
+    "complete": "quest.net-floats.complete"
+  }
+}

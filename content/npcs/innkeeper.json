@@ -15,6 +15,11 @@
           "next": "news"
         },
         {
+          "id": "ask-salve",
+          "textKey": "npc.innkeeper.choice.ask-salve",
+          "next": "salve"
+        },
+        {
           "id": "bye",
           "textKey": "npc.innkeeper.choice.bye"
         }
@@ -32,6 +37,21 @@
         {
           "id": "bye-news",
           "textKey": "npc.innkeeper.choice.bye-news"
+        }
+      ]
+    },
+    {
+      "id": "salve",
+      "textKey": "npc.innkeeper.salve",
+      "choices": [
+        {
+          "id": "hand-salve",
+          "textKey": "npc.innkeeper.choice.hand-salve"
+        },
+        {
+          "id": "back-salve",
+          "textKey": "npc.innkeeper.choice.back",
+          "next": "greeting"
         }
       ]
     }
