@@ -40,6 +40,9 @@ export function loadContentFromBundle(): ContentDb {
     items: byFileName(
       import.meta.glob("../../content/items/*.json", { eager: true, import: "default" }),
     ),
+    loot: byFileName(
+      import.meta.glob("../../content/loot/*.json", { eager: true, import: "default" }),
+    ),
     balance: byFileName(
       import.meta.glob("../../content/balance/*.json", { eager: true, import: "default" }),
     ),

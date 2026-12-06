@@ -1,0 +1,21 @@
+{
+  "id": "tide-seer-loot",
+  "dropChance": 0.6,
+  "entries": [
+    {
+      "itemId": "lighthouse-charm",
+      "quality": "fine",
+      "weight": 3
+    },
+    {
+      "itemId": "tidewalker-greaves",
+      "quality": "fine",
+      "weight": 2
+    },
+    {
+      "itemId": "lighthouse-charm",
+      "quality": "rare",
+      "weight": 1
+    }
+  ]
+}

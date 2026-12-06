@@ -10,6 +10,7 @@ import {
   type SimEvent,
   type Vec2,
 } from "../../sim";
+import { lineClear } from "../../sim/geometry";
 import { SMOKE_HOOKS } from "../config/flags";
 import { InputController } from "../input/InputController";
 import { depthKey, occluderAlpha, project, unproject } from "../iso/iso";
@@ -190,6 +191,12 @@ export class WorldScene extends Phaser.Scene {
           return was;
         },
         stepTicks: (n: number): void => this.stepTicksForSmoke(n),
+        /**
+         * 测试布置（M1-08）：把玩家放到离某只怪 dist 格、可走且视线通畅的位置，并回满生命和资源，
+         * 让冒烟测试能依次打地图各处的每种怪。返回是否找到了位置。
+         */
+        placePlayerNear: (entityId: number, dist: number): boolean =>
+          this.placePlayerNearForSmoke(entityId, dist),
         /** 已从键盘收集、还没被逻辑步消费的指令。 */
         pendingCommands: (): Command[] => JSON.parse(JSON.stringify(this.pending)) as Command[],
       };
@@ -235,6 +242,25 @@ export class WorldScene extends Phaser.Scene {
     const time = this.time.now;
     for (let i = 0; i < n; i++) this.runTick(time);
     this.syncViews(1, time);
+  }
+
+  private placePlayerNearForSmoke(entityId: number, dist: number): boolean {
+    const monster = this.state.monsters.find((m) => m.id === entityId);
+    if (!monster) return false;
+    const map = this.content.getMap(this.state.mapId);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const pos = { x: monster.pos.x + dist * Math.cos(a), y: monster.pos.y + dist * Math.sin(a) };
+      if (map.tiles[Math.floor(pos.y)]?.[Math.floor(pos.x)] !== ".") continue;
+      if (!lineClear(map, pos, monster.pos)) continue;
+      const player = this.state.player;
+      player.pos = pos;
+      player.hp = player.maxHp;
+      if (player.resource) player.resource.value = player.resource.max;
+      this.syncViews(1, this.time.now);
+      return true;
+    }
+    return false;
   }
 
   shutdown(): void {

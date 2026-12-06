@@ -1,0 +1,30 @@
+{
+  "id": "tide-seer",
+  "nameKey": "monster.tide-seer.name",
+  "tier": "elite",
+  "level": 8,
+  "stats": {
+    "maxHp": 420,
+    "power": 17,
+    "armor": 8,
+    "resist": 16
+  },
+  "speedTilesPerSecond": 2.4,
+  "aggroRange": 8,
+  "leashRange": 14,
+  "attackRange": 5,
+  "skills": [
+    {
+      "skillId": "mist-lance",
+      "weight": 3
+    },
+    {
+      "skillId": "drowning-hex",
+      "weight": 2
+    }
+  ],
+  "lootTableId": "tide-seer-loot",
+  "xpReward": 180,
+  "respawnTicks": 600,
+  "spriteId": "tide-seer"
+}

@@ -6,6 +6,7 @@ import {
   balanceSchema,
   classSchema,
   itemSchema,
+  lootTableSchema,
   mapSchema,
   monsterSchema,
   skillSchema,
@@ -14,6 +15,7 @@ import {
   type Balance,
   type ClassDef,
   type ItemDef,
+  type LootTableDef,
   type MapData,
   type MonsterDef,
   type SkillDef,
@@ -34,6 +36,8 @@ export interface RawContent {
   statuses: Record<string, unknown>;
   traps: Record<string, unknown>;
   items: Record<string, unknown>;
+  /** 掉落表（content/loot/）。 */
+  loot: Record<string, unknown>;
   balance: Record<string, unknown>;
   strings: Record<string, unknown>;
 }
@@ -266,12 +270,16 @@ function checkClasses(
 function checkMonsters(
   monsters: Record<string, MonsterDef>,
   skills: Record<string, SkillDef>,
+  loot: Record<string, LootTableDef>,
   strings: Record<string, string>,
   errors: string[],
 ): void {
   for (const monster of Object.values(monsters)) {
     const where = `monsters/${monster.id}.json`;
     if (!(monster.nameKey in strings)) errors.push(`${where}: 文字键 "${monster.nameKey}" 不存在`);
+    if (!(monster.lootTableId in loot)) {
+      errors.push(`${where}: 引用了不存在的掉落表 "${monster.lootTableId}"`);
+    }
     for (const entry of monster.skills) {
       const skill = skills[entry.skillId];
       if (!skill) {
@@ -280,6 +288,27 @@ function checkMonsters(
         errors.push(`${where}: 技能 "${skill.id}" 有资源消耗，怪物没有资源`);
       } else if (skill.passive) {
         errors.push(`${where}: 技能 "${skill.id}" 是被动技能，怪物不能使用`);
+      }
+    }
+  }
+}
+
+/** 掉落表 → 物品：物品存在且有这个品质；有掉落概率时至少要有一项可抽。 */
+function checkLoot(
+  loot: Record<string, LootTableDef>,
+  items: Record<string, ItemDef>,
+  errors: string[],
+): void {
+  for (const table of Object.values(loot)) {
+    const where = `loot/${table.id}.json`;
+    if (table.dropChance > 0 && table.entries.length === 0) {
+      errors.push(`${where}: dropChance 大于 0 但 entries 为空`);
+    }
+    for (const entry of table.entries) {
+      const item = items[entry.itemId];
+      if (!item) errors.push(`${where}: 引用了不存在的物品 "${entry.itemId}"`);
+      else if (!item.qualities[entry.quality]) {
+        errors.push(`${where}: 物品 "${entry.itemId}" 没有 ${entry.quality} 品质`);
       }
     }
   }
@@ -342,6 +371,43 @@ export function checkItemCoverage(content: Pick<ContentDb, "items">): string[] {
   return errors;
 }
 
+/**
+ * GDD §6 的怪物名册（M1-08）：至少 3 种普通怪、2 种精英怪；会重生的怪（非首领）在某张地图上有刷新点；
+ * 精英怪的最大生命和威力都高于等级不高于它的每种普通怪；每种精英怪至少有一个读条技能（castTicks > 0），可被打断。
+ * 等级 1–10 由 Schema 保证。与 checkItemCoverage 一样只给 pnpm content:check 用，最小内容集不必凑齐。
+ */
+export function checkMonsterRoster(
+  content: Pick<ContentDb, "monsters" | "maps" | "skills">,
+): string[] {
+  const errors: string[] = [];
+  const monsters = Object.values(content.monsters);
+  const normals = monsters.filter((m) => m.tier === "normal");
+  const elites = monsters.filter((m) => m.tier === "elite");
+  if (normals.length < 3) errors.push(`monsters: 普通怪只有 ${normals.length} 种，应至少 3 种`);
+  if (elites.length < 2) errors.push(`monsters: 精英怪只有 ${elites.length} 种，应至少 2 种`);
+  const spawned = new Set(
+    Object.values(content.maps).flatMap((map) => map.monsterSpawns.map((s) => s.monsterId)),
+  );
+  for (const monster of monsters) {
+    if (monster.tier !== "boss" && !spawned.has(monster.id)) {
+      errors.push(`monsters/${monster.id}.json: 没有任何地图的刷新点引用它`);
+    }
+  }
+  for (const elite of elites) {
+    const where = `monsters/${elite.id}.json`;
+    for (const normal of normals.filter((n) => n.level <= elite.level)) {
+      if (elite.stats.maxHp <= normal.stats.maxHp || elite.stats.power <= normal.stats.power) {
+        errors.push(
+          `${where}: 精英怪的 maxHp 和 power 应高于 ${elite.level} 级及以下的普通怪 "${normal.id}"`,
+        );
+      }
+    }
+    const casts = elite.skills.some((s) => (content.skills[s.skillId]?.castTicks ?? 0) > 0);
+    if (!casts) errors.push(`${where}: 精英怪至少要有一个读条技能（castTicks > 0）`);
+  }
+  return errors;
+}
+
 /** Schema 校验、文件名与 id 一致、引用完整性、地图可达性。 */
 export function validateContent(raw: RawContent): ValidationResult {
   const errors: string[] = [];
@@ -352,6 +418,7 @@ export function validateContent(raw: RawContent): ValidationResult {
   const statuses = parseKind<StatusDef>("statuses", statusSchema, raw.statuses, errors);
   const traps = parseKind<TrapDef>("traps", trapSchema, raw.traps, errors);
   const items = parseKind<ItemDef>("items", itemSchema, raw.items, errors);
+  const loot = parseKind<LootTableDef>("loot", lootTableSchema, raw.loot, errors);
   const balances = parseKind<Balance>("balance", balanceSchema, raw.balance, errors);
 
   const stringsRaw = raw.strings["zh-CN"];
@@ -373,8 +440,9 @@ export function validateContent(raw: RawContent): ValidationResult {
   checkSkills(skills, statuses, traps, strings, errors);
   checkTraps(traps, statuses, strings, errors);
   checkClasses(classes, skills, strings, errors);
-  checkMonsters(monsters, skills, strings, errors);
+  checkMonsters(monsters, skills, loot, strings, errors);
   checkItems(items, strings, errors);
+  checkLoot(loot, items, errors);
 
   if (errors.length > 0 || !balance) return { ok: false, db: null, errors };
   return {
@@ -387,6 +455,7 @@ export function validateContent(raw: RawContent): ValidationResult {
       statuses,
       traps,
       items,
+      loot,
       balance,
       strings,
     }),

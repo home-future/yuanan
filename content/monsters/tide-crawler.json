@@ -3,15 +3,28 @@
   "nameKey": "monster.tide-crawler.name",
   "tier": "normal",
   "level": 4,
-  "stats": { "maxHp": 160, "power": 10, "armor": 8, "resist": 8 },
+  "stats": {
+    "maxHp": 160,
+    "power": 10,
+    "armor": 8,
+    "resist": 8
+  },
   "speedTilesPerSecond": 2.5,
   "aggroRange": 7,
   "leashRange": 14,
   "attackRange": 1.2,
   "skills": [
-    { "skillId": "tide-claw", "weight": 3 },
-    { "skillId": "brine-spit", "weight": 1, "minRange": 3 }
+    {
+      "skillId": "tide-claw",
+      "weight": 3
+    },
+    {
+      "skillId": "brine-spit",
+      "weight": 1,
+      "minRange": 3
+    }
   ],
+  "lootTableId": "tide-crawler-loot",
   "xpReward": 40,
   "respawnTicks": 200,
   "spriteId": "tide-crawler"

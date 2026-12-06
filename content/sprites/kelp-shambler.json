@@ -1,0 +1,46 @@
+{
+  "id": "kelp-shambler",
+  "atlas": "kelp-shambler",
+  "mirrored": true,
+  "anchor": {
+    "x": 0.5,
+    "y": 0.875
+  },
+  "scale": 1,
+  "shadow": {
+    "rx": 26,
+    "ry": 12
+  },
+  "hitArea": {
+    "w": 56,
+    "h": 60
+  },
+  "anims": {
+    "idle": {
+      "frames": 4,
+      "frameRate": 5,
+      "loop": true
+    },
+    "walk": {
+      "frames": 6,
+      "frameRate": 10,
+      "loop": true
+    },
+    "cast": {
+      "frames": 4,
+      "frameRate": 8,
+      "loop": true
+    },
+    "hit": {
+      "frames": 3,
+      "frameRate": 12,
+      "loop": false
+    },
+    "death": {
+      "frames": 5,
+      "frameRate": 8,
+      "loop": false
+    }
+  },
+  "portraitFrame": "kelp-shambler/portrait"
+}

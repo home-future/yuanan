@@ -1,0 +1,21 @@
+{
+  "id": "brute-pincer",
+  "nameKey": "skill.brute-pincer.name",
+  "iconId": "icon.brute-pincer",
+  "castTicks": 0,
+  "cooldownTicks": 30,
+  "triggersGcd": false,
+  "cost": null,
+  "range": 1.8,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "physical",
+      "base": 2,
+      "powerCoef": 0.35
+    }
+  ]
+}

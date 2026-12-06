@@ -1,0 +1,7 @@
+{
+  "id": "flitter-bite",
+  "impact": {
+    "particles": "sand-hit",
+    "flash": true
+  }
+}

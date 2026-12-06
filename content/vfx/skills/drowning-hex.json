@@ -1,0 +1,13 @@
+{
+  "id": "drowning-hex",
+  "castLoop": "brine-swirl",
+  "projectile": {
+    "frame": "fx/mist-orb",
+    "flightMs": 300,
+    "arcPx": 30
+  },
+  "impact": {
+    "particles": "brine-burst",
+    "flash": true
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "id": "tide-crawler-loot",
+  "dropChance": 0.15,
+  "entries": [
+    {
+      "itemId": "shell-helm",
+      "quality": "common",
+      "weight": 3
+    },
+    {
+      "itemId": "kelp-vest",
+      "quality": "common",
+      "weight": 2
+    },
+    {
+      "itemId": "reef-blade",
+      "quality": "common",
+      "weight": 1
+    }
+  ]
+}

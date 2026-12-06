@@ -483,3 +483,226 @@ export function bayProp(kind: BayPropKind, seed: number): Model {
   }
   return { prims, yaw: 0 };
 }
+
+// ---- M1-08：普通怪与精英怪 ----
+
+const MONSTER_COLORS = {
+  kelp: 0x4f7a45,
+  kelpDark: 0x36573a,
+  kelpLight: 0x77a05e,
+  glow: 0xd8f07a,
+  bat: 0x4a4458,
+  batDark: 0x332f3e,
+  batWing: 0x6a5f7a,
+  fang: 0xf2ede0,
+  brute: 0x7a5a48,
+  bruteTop: 0x9a7660,
+  bruteClaw: 0x5e4436,
+  bruteLeg: 0x4a362c,
+  seerRobe: 0x2f5e5a,
+  seerRobeDark: 0x214240,
+  seerHood: 0x1d3634,
+  seerSkin: 0x8fb8a8,
+  coral: 0xd86a5a,
+  pearl: 0xe8f4f0,
+} as const;
+
+/** 把模型里每个基本体按原点缩放（脚底点不动）。 */
+function scaled(model: Model, k: number): Model {
+  const prims = model.prims.map((p): Prim => {
+    if (p.kind === "box") {
+      return {
+        ...p,
+        min: [p.min[0] * k, p.min[1] * k, p.min[2] * k],
+        max: [p.max[0] * k, p.max[1] * k, p.max[2] * k],
+      };
+    }
+    return {
+      ...p,
+      c: [p.c[0] * k, p.c[1] * k, p.c[2] * k],
+      r: [p.r[0] * k, p.r[1] * k, p.r[2] * k],
+    };
+  });
+  return {
+    ...model,
+    prims,
+    rollHeight: model.rollHeight === undefined ? undefined : model.rollHeight * k,
+  };
+}
+
+/** 按颜色表换色，表里没有的颜色不变。 */
+function recolored(model: Model, map: Readonly<Record<number, number>>): Model {
+  return {
+    ...model,
+    prims: model.prims.map((p) => {
+      const color = map[p.color] ?? p.color;
+      if (p.kind === "box")
+        return { ...p, color, top: p.top === undefined ? undefined : (map[p.top] ?? p.top) };
+      return { ...p, color };
+    }),
+  };
+}
+
+/** 藻团游荡者：一堆会走的海藻，顶上两点黄绿色的光，约 1.2 格高。 */
+export function kelpShambler(anim: AnimName, t: number, yaw: number): Model {
+  const C = MONSTER_COLORS;
+  let sway = 0.05 * Math.sin(t * TAU);
+  let bob = 0.015 * Math.sin(t * TAU);
+  let lash = 0;
+  let pitch = 0;
+  let roll = 0;
+  let lift = 0;
+  let glow = 0.8;
+  if (anim === "walk") {
+    sway = 0.1 * Math.sin(t * TAU);
+    bob = 0.04 * Math.abs(Math.sin(t * TAU));
+  } else if (anim === "cast") {
+    lash = 0.5 + 0.5 * Math.sin(t * TAU);
+  } else if (anim === "hit") {
+    pitch = -0.25 * Math.sin(Math.min(1, t * 1.5) * Math.PI);
+  } else if (anim === "death") {
+    const p = Math.min(1, t * 1.25);
+    roll = 1.3 * p * p;
+    lift = -0.12 * p;
+    glow = 0.8 * (1 - p);
+  }
+  const z = bob;
+  const prims: Prim[] = [
+    ball([0, 0, z + 0.3], [0.42, 0.44, 0.32], C.kelpDark),
+    ball([sway * 0.5, 0, z + 0.65], [0.34, 0.36, 0.3], C.kelp),
+    ball([sway, 0.02, z + 0.95], [0.24, 0.26, 0.22], C.kelpLight),
+    ball([0.2 + sway, -0.09, z + 0.98], 0.045, C.glow, glow),
+    ball([0.2 + sway, 0.09, z + 0.98], 0.045, C.glow, glow),
+  ];
+  // 垂下来的藻叶
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU;
+    const x = 0.34 * Math.cos(a);
+    const y = 0.36 * Math.sin(a);
+    prims.push(
+      limb([x * 0.8, y * 0.8, z + 0.75], [x * 1.15 + sway, y * 1.15, z + 0.12], 0.05, C.kelpDark),
+    );
+  }
+  // 两条鞭状藻臂，攻击时往前甩
+  for (const side of [-1, 1]) {
+    const hand: V3 = [0.35 + 0.35 * lash, side * (0.42 - 0.2 * lash), z + 0.55 + 0.35 * lash];
+    prims.push(limb([0.12, side * 0.32, z + 0.75], hand, 0.06, C.kelp));
+    prims.push(ball(hand, 0.08, C.kelpLight));
+  }
+  return { prims, yaw, pitch, roll, rollHeight: 0.4, lift };
+}
+
+/** 洞穴掠蝠：悬在半空的紫灰色大蝠，翼展约 1.3 格；死亡时落到地上。 */
+export function caveFlitter(anim: AnimName, t: number, yaw: number): Model {
+  const C = MONSTER_COLORS;
+  let hover = 0.85 + 0.06 * Math.sin(t * TAU);
+  let flap = Math.sin(t * TAU * 2);
+  let lunge = 0;
+  let pitch = 0;
+  let roll = 0;
+  const lift = 0;
+  if (anim === "idle") flap = Math.sin(t * TAU);
+  else if (anim === "walk") {
+    flap = Math.sin(t * TAU * 2);
+    pitch = 0.15;
+  } else if (anim === "cast") {
+    lunge = 0.25 * Math.max(0, Math.sin(t * TAU));
+    flap = Math.sin(t * TAU * 2) * 0.6;
+  } else if (anim === "hit") {
+    pitch = -0.3 * Math.sin(Math.min(1, t * 1.5) * Math.PI);
+    flap = 0.8;
+  } else if (anim === "death") {
+    const p = Math.min(1, t * 1.25);
+    hover = 0.85 * (1 - p * p) + 0.12 * p * p;
+    roll = 1.4 * p;
+    flap = -0.6 * p;
+  }
+  const z = hover;
+  const prims: Prim[] = [
+    ball([lunge, 0, z], [0.2, 0.17, 0.22], C.bat),
+    ball([lunge + 0.18, 0, z + 0.14], 0.13, C.batDark),
+    // 耳朵、眼睛、獠牙
+    ball([lunge + 0.15, -0.08, z + 0.3], [0.04, 0.03, 0.09], C.batDark),
+    ball([lunge + 0.15, 0.08, z + 0.3], [0.04, 0.03, 0.09], C.batDark),
+    ball([lunge + 0.29, -0.05, z + 0.17], 0.025, C.glow, 0.9),
+    ball([lunge + 0.29, 0.05, z + 0.17], 0.025, C.glow, 0.9),
+    ball([lunge + 0.3, -0.03, z + 0.06], [0.015, 0.012, 0.04], C.fang),
+    ball([lunge + 0.3, 0.03, z + 0.06], [0.015, 0.012, 0.04], C.fang),
+    // 脚爪
+    limb([lunge - 0.05, -0.06, z - 0.15], [lunge - 0.08, -0.07, z - 0.32], 0.025, C.batDark),
+    limb([lunge - 0.05, 0.06, z - 0.15], [lunge - 0.08, 0.07, z - 0.32], 0.025, C.batDark),
+  ];
+  for (const side of [-1, 1]) {
+    const tipZ = z + 0.3 * flap;
+    const elbow: V3 = [lunge + 0.02, side * 0.36, z + 0.1 + 0.18 * flap];
+    const tip: V3 = [lunge - 0.08, side * 0.68, tipZ];
+    prims.push(limb([lunge, side * 0.12, z + 0.05], elbow, 0.03, C.batDark));
+    prims.push(limb(elbow, tip, 0.025, C.batDark));
+    // 翼膜：两片扁椭球
+    prims.push(
+      ball(
+        [lunge - 0.04, side * 0.3, z + 0.02 + 0.12 * flap],
+        [0.16, 0.2, 0.03 + 0.04 * Math.abs(flap)],
+        C.batWing,
+      ),
+    );
+    prims.push(
+      ball(
+        [lunge - 0.1, side * 0.55, tipZ - 0.06],
+        [0.12, 0.14, 0.03 + 0.05 * Math.abs(flap)],
+        C.batWing,
+      ),
+    );
+  }
+  return { prims, yaw, pitch, roll, rollHeight: 0.2, lift };
+}
+
+/** 藤壶巨蟹（精英）：比潮裔爬行者大一圈的赭褐色老蟹，壳上长满藤壶。 */
+export function barnacleBrute(anim: AnimName, t: number, yaw: number): Model {
+  const base = tideCrawler(anim, t, yaw);
+  const C = COLORS;
+  const M = MONSTER_COLORS;
+  const recolor = recolored(base, {
+    [C.shell]: M.brute,
+    [C.shellTop]: M.bruteTop,
+    [C.claw]: M.bruteClaw,
+    [C.leg]: M.bruteLeg,
+  });
+  // 背上多加一圈藤壶
+  const z = 0.06;
+  for (const [x, y] of [
+    [0.05, -0.25],
+    [-0.15, 0.25],
+    [0.12, 0.05],
+    [-0.3, -0.18],
+  ] as const) {
+    recolor.prims.push(ball([x, y, z + 0.47], 0.06, C.barnacle));
+  }
+  return scaled(recolor, 1.3);
+}
+
+/** 潮雾祭司（精英）：驼背的海青色长袍施法者，头上一道鳍冠，持珊瑚杖。 */
+export function tideSeer(anim: AnimName, t: number, yaw: number): Model {
+  const C = COLORS;
+  const M = MONSTER_COLORS;
+  const base = recolored(mistMage(anim, t, yaw), {
+    [C.robe]: M.seerRobe,
+    [C.robeDark]: M.seerRobeDark,
+    [C.hood]: M.seerHood,
+    [C.skin]: M.seerSkin,
+    [C.staff]: M.coral,
+    [C.orb]: M.pearl,
+    [C.trim]: M.coral,
+  });
+  // 鳍冠：头顶到脑后的一串扁椭球
+  for (let i = 0; i < 4; i++) {
+    base.prims.push(
+      ball(
+        [-0.02 - i * 0.09, 0, 1.5 + 0.1 * Math.sin((i / 3) * Math.PI)],
+        [0.06, 0.02, 0.1],
+        M.coral,
+      ),
+    );
+  }
+  return { ...base, pitch: (base.pitch ?? 0) + 0.12 };
+}

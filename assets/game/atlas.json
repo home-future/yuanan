@@ -32,6 +32,38 @@
       "height": 456,
       "frameCount": 111
     },
+    "kelp-shambler": {
+      "json": "atlas/kelp-shambler.json",
+      "image": "atlas/kelp-shambler.png",
+      "imageBytes": 103513,
+      "width": 1024,
+      "height": 344,
+      "frameCount": 111
+    },
+    "cave-flitter": {
+      "json": "atlas/cave-flitter.json",
+      "image": "atlas/cave-flitter.png",
+      "imageBytes": 74760,
+      "width": 1024,
+      "height": 240,
+      "frameCount": 111
+    },
+    "barnacle-brute": {
+      "json": "atlas/barnacle-brute.json",
+      "image": "atlas/barnacle-brute.png",
+      "imageBytes": 222369,
+      "width": 1024,
+      "height": 720,
+      "frameCount": 111
+    },
+    "tide-seer": {
+      "json": "atlas/tide-seer.json",
+      "image": "atlas/tide-seer.png",
+      "imageBytes": 149370,
+      "width": 1024,
+      "height": 468,
+      "frameCount": 111
+    },
     "shore": {
       "json": "atlas/shore.json",
       "image": "atlas/shore.png",
@@ -43,10 +75,10 @@
     "fx": {
       "json": "atlas/fx.json",
       "image": "atlas/fx.png",
-      "imageBytes": 17553,
+      "imageBytes": 21272,
       "width": 512,
-      "height": 136,
-      "frameCount": 29
+      "height": 164,
+      "frameCount": 35
     },
     "items": {
       "json": "atlas/items.json",

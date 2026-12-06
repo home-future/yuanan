@@ -1,0 +1,13 @@
+{
+  "id": "mist-lance",
+  "projectile": {
+    "frame": "fx/frost-shard",
+    "flightMs": 220,
+    "arcPx": 10,
+    "trail": "frost-trail"
+  },
+  "impact": {
+    "particles": "frost-burst",
+    "flash": true
+  }
+}

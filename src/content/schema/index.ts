@@ -12,6 +12,7 @@ export {
   type Effect,
 } from "./skill";
 export { balanceSchema, type Balance } from "./balance";
+export { lootTableSchema, type LootTableDef } from "./loot";
 export {
   QUALITIES,
   SLOTS,

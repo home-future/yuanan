@@ -24,6 +24,8 @@ export const monsterSchema = z.strictObject({
       }),
     )
     .min(1),
+  /** 掉落表（content/loot/<id>.json）。 */
+  lootTableId: contentId,
   xpReward: z.number().int().nonnegative(),
   /** 死后多少 tick 重生。 */
   respawnTicks: z.number().int().positive(),

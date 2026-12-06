@@ -1,0 +1,26 @@
+{
+  "id": "cave-flitter",
+  "nameKey": "monster.cave-flitter.name",
+  "tier": "normal",
+  "level": 6,
+  "stats": {
+    "maxHp": 190,
+    "power": 13,
+    "armor": 6,
+    "resist": 10
+  },
+  "speedTilesPerSecond": 3.2,
+  "aggroRange": 7,
+  "leashRange": 14,
+  "attackRange": 1.2,
+  "skills": [
+    {
+      "skillId": "flitter-bite",
+      "weight": 1
+    }
+  ],
+  "lootTableId": "cave-flitter-loot",
+  "xpReward": 55,
+  "respawnTicks": 200,
+  "spriteId": "cave-flitter"
+}

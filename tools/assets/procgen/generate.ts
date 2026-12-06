@@ -16,12 +16,16 @@ import { ANIM_NAMES, MIRRORED_DIRS, DIR8, type AnimName, type Dir8 } from "../..
 import { createImage, encodePng, packAtlas, type Image } from "./image";
 import {
   ANIM_SPECS,
+  barnacleBrute,
   bayProp,
+  caveFlitter,
   COLORS,
+  kelpShambler,
   mistMage,
   rockWall,
   tideCrawler,
   tideHunter,
+  tideSeer,
   tideWarden,
 } from "./models";
 import { outline, render, type Model } from "./render";
@@ -79,6 +83,35 @@ const SPRITES: SpriteJob[] = [
     shadow: { rx: 30, ry: 13 },
     hitArea: { w: 72, h: 44 },
     portrait: { zoom: 2.0, focusZ: 0.42 },
+  },
+  // M1-08：普通怪与精英怪
+  {
+    id: "kelp-shambler",
+    model: kelpShambler,
+    shadow: { rx: 26, ry: 12 },
+    hitArea: { w: 56, h: 60 },
+    portrait: { zoom: 2.2, focusZ: 0.8 },
+  },
+  {
+    id: "cave-flitter",
+    model: caveFlitter,
+    shadow: { rx: 20, ry: 9 },
+    hitArea: { w: 64, h: 64 },
+    portrait: { zoom: 2.4, focusZ: 0.95 },
+  },
+  {
+    id: "barnacle-brute",
+    model: barnacleBrute,
+    shadow: { rx: 40, ry: 17 },
+    hitArea: { w: 92, h: 56 },
+    portrait: { zoom: 1.6, focusZ: 0.55 },
+  },
+  {
+    id: "tide-seer",
+    model: tideSeer,
+    shadow: { rx: 18, ry: 8 },
+    hitArea: { w: 40, h: 76 },
+    portrait: { zoom: 2.6, focusZ: 1.3 },
   },
 ];
 
@@ -260,6 +293,13 @@ function icon(kind: string): Image {
     "icon.tripwire-trap": [0x3a2c1c, 0xa8804a],
     "icon.leap-back": [0x1e3a3a, 0x5aa0a0],
     "icon.tidal-breath": [0x2a4a3a, 0x7ac4a0],
+    // 怪物技能（M1-08）
+    "icon.kelp-lash": [0x24402a, 0x5f8a4e],
+    "icon.flitter-bite": [0x2e2a3a, 0x6a5f7a],
+    "icon.brute-pincer": [0x3e2c22, 0x9a7660],
+    "icon.shell-crush": [0x4a2c1e, 0xb07a52],
+    "icon.mist-lance": [0x1e3e4a, 0x6ab0c4],
+    "icon.drowning-hex": [0x163a38, 0x3f8a80],
     // 装备图标（M1-11）：底色按部位区分，品质颜色由界面另加
     "icon.reef-blade": [0x3a2e2a, 0x9a8a7a],
     "icon.shell-helm": [0x3e3428, 0xb8a27e],
@@ -561,6 +601,12 @@ for (const job of SPRITES) {
     "icon.tripwire-trap",
     "icon.leap-back",
     "icon.tidal-breath",
+    "icon.kelp-lash",
+    "icon.flitter-bite",
+    "icon.brute-pincer",
+    "icon.shell-crush",
+    "icon.mist-lance",
+    "icon.drowning-hex",
   ]) {
     frames.push({ name: id, img: icon(id) });
   }
