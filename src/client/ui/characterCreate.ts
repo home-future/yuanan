@@ -1,5 +1,7 @@
 import type { ContentDb } from "../../content";
 import { LATEST_SCHEMA_VERSION, NAME_MAX_LENGTH, nameLength, type SaveFile } from "../../save";
+import { INVENTORY_SIZE } from "../../sim";
+import { MAP_ID } from "../layout";
 
 /**
  * 创建角色界面（CharacterCreate 场景）的数据与规则，不碰 DOM，单元测试直接测。
@@ -53,7 +55,11 @@ export function newCharacterSave(
   return {
     schemaVersion: LATEST_SCHEMA_VERSION,
     savedAt: now.toISOString(),
-    character: { classId: cls.id, name: check.name, level: params.level, xp: 0 },
+    character: { classId: cls.id, name: check.name, level: params.level, xp: 0, equipment: {} },
+    inventory: { gold: 0, slots: Array.from({ length: INVENTORY_SIZE }, () => null) },
+    quests: { active: [], completed: [] },
+    // 位置和随机数状态在进入世界后的第一次存档时写入；读档时 null 表示出生点、新种子
+    world: { mapId: MAP_ID, pos: null, flags: [], rngState: null },
   };
 }
 

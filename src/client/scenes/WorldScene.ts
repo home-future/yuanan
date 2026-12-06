@@ -238,11 +238,17 @@ export class WorldScene extends Phaser.Scene {
         this.store,
         () => this.state,
         (error) => this.onSaveError(error),
+        { content: this.content },
       );
-      const onVisibility = (): void => {
-        if (document.visibilityState === "hidden") void this.scheduler?.flush();
+      // 页面隐藏或关闭时请求一次存档（ADR 0003）；战斗中仍然不存
+      const saveNow = (): void => {
+        this.scheduler?.request();
+        void this.scheduler?.flush();
       };
-      const onPageHide = (): void => void this.scheduler?.flush();
+      const onVisibility = (): void => {
+        if (document.visibilityState === "hidden") saveNow();
+      };
+      const onPageHide = (): void => saveNow();
       document.addEventListener("visibilitychange", onVisibility);
       window.addEventListener("pagehide", onPageHide);
       this.cleanup.push(() => {
@@ -297,7 +303,7 @@ export class WorldScene extends Phaser.Scene {
         },
         /**
          * 测试布置（M1-13）：把一件物品放进背包第一个空格，返回格下标；背包满时返回 -1。
-         * 存档 schemaVersion 1 还不存背包，冒烟测试用它代替打怪拾取。
+         * 冒烟测试用它代替打怪拾取。
          */
         giveItem: (defId: string, quality: "common" | "fine" | "rare"): number => {
           const index = this.state.player.inventory.findIndex((slot) => slot === null);
@@ -320,7 +326,7 @@ export class WorldScene extends Phaser.Scene {
           }),
         /**
          * 测试布置（M1-20）：把这些任务记为已交付，用来满足前置任务。
-         * 存档 schemaVersion 1 还不存任务进度，冒烟测试用它代替把前面的任务线走一遍。
+         * 冒烟测试用它代替把前面的任务线走一遍。
          */
         completeQuests: (ids: string[]): void => {
           for (const id of ids) {

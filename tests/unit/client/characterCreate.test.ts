@@ -78,9 +78,12 @@ describe("characterCreate: 新角色存档", () => {
   it("生成的存档能通过存档 Schema，名字去掉首尾空白，经验为 0", () => {
     const file = newCharacterSave(real, { classId: "mist-mage", name: " 潮生 ", level: 4 }, NOW);
     expect(file).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       savedAt: "2026-12-06T00:00:00.000Z",
-      character: { classId: "mist-mage", name: "潮生", level: 4, xp: 0 },
+      character: { classId: "mist-mage", name: "潮生", level: 4, xp: 0, equipment: {} },
+      inventory: { gold: 0, slots: Array.from({ length: 20 }, () => null) },
+      quests: { active: [], completed: [] },
+      world: { mapId: "lighthouse-bay", pos: null, flags: [], rngState: null },
     });
     expect(migrate(JSON.parse(JSON.stringify(file)))).toEqual(file);
   });
@@ -105,9 +108,7 @@ describe("characterCreate: 新角色存档", () => {
 
   it('"继续"按钮显示已有角色的名字、职业和等级', () => {
     const save: SaveFile = {
-      schemaVersion: 1,
-      savedAt: NOW.toISOString(),
-      character: { classId: "mist-mage", name: "潮生", level: 5, xp: 3 },
+      ...newCharacterSave(real, { classId: "mist-mage", name: "潮生", level: 5 }, NOW),
     };
     expect(existingCharacterLabel(real, save)).toBe("继续：潮生（雾术师，等级 5）");
   });

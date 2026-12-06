@@ -323,4 +323,8 @@ export type SimEvent =
   | { type: "questUpdated"; questId: ContentId; status: QuestStatus }
   /** 任务失败（M1-16：护送对象死亡），已从任务日志移除，可以重新接取。 */
   | { type: "questFailed"; questId: ContentId; reason: "escortDied" }
-  | { type: "saveRequested"; reason: "levelUp" | "kill" | "turnIn" | "safeZone" };
+  /**
+   * 请求自动存档（ADR 0003、M1-23）：升级或击杀、交任务、拾取或采集（loot）、进入安全区或在安全区复活（safeZone）。
+   * 战斗中不存，由存档调度器推迟到脱战或进入安全区。
+   */
+  | { type: "saveRequested"; reason: "levelUp" | "kill" | "turnIn" | "loot" | "safeZone" };
