@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { buildHudModel } from "../../../src/client/ui/hudModel";
-import { ICON_COLORS } from "../../../src/client/view/placeholderArt";
 import { buildContentDb } from "../../../src/content";
 import { createNewGame, step, type GameState } from "../../../src/sim";
 import { addXp } from "../../../src/sim/systems/progression";
@@ -129,13 +128,5 @@ describe("hudModel: 技能栏、公共冷却、施法条", () => {
       xpToNext: real.balance.xpToNext[3],
     });
     expect(buildHudModel(mage(10), real, 0).player.xpToNext).toBeNull();
-  });
-});
-
-describe("占位图形", () => {
-  it("真实内容里每个技能的 iconId 都有颜色（否则技能栏会用灰色兜底）", () => {
-    for (const skill of Object.values(real.skills)) {
-      expect(ICON_COLORS, `${skill.id} 的 iconId ${skill.iconId}`).toHaveProperty(skill.iconId);
-    }
   });
 });

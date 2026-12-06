@@ -7,6 +7,7 @@ import {
   type SaveFile,
 } from "../../save";
 import { checkName, classOptions, existingCharacterLabel, nameHint } from "./characterCreate";
+import { bundledCredits, mountCredits } from "./creditsWindow";
 import { downloadText } from "./download";
 import { importConfirmText, importErrorText } from "./saveTransfer";
 
@@ -42,6 +43,7 @@ const STYLE = `
 #character-create .confirm { margin: 16px 0 0; padding: 12px; border: 1px solid #c4473a; border-radius: 4px; }
 #character-create .confirm p { margin: 0 0 12px; line-height: 1.6; }
 #character-create .save-file { margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid #3a4a54; }
+#character-create .credits-row { margin: 16px 0 0; text-align: right; }
 #character-create .save-file .error { margin: 12px 0 0; color: #ff8a7a; line-height: 1.6; font-size: 13px;
   word-break: break-all; }
 `;
@@ -317,12 +319,28 @@ export function mountCharacterCreate(options: CharacterCreateOptions): () => voi
 
   box.append(saveFileSection());
 
+  // 致谢（ADR 0008）：从素材台账生成的署名清单
+  let closeCredits: (() => void) | null = null;
+  const creditsRow = el("div", { className: "credits-row" });
+  const creditsButton = el("button", { text: t("ui.credits.open"), testId: "credits-open" });
+  creditsButton.type = "button";
+  creditsButton.addEventListener("click", () => {
+    closeCredits?.();
+    closeCredits = mountCredits(content, bundledCredits(), () => {
+      closeCredits = null;
+      creditsButton.focus();
+    });
+  });
+  creditsRow.append(creditsButton);
+  box.append(creditsRow);
+
   refresh();
   document.head.append(style);
   document.body.append(root);
   nameInput.focus();
 
   return () => {
+    closeCredits?.();
     root.remove();
     style.remove();
   };

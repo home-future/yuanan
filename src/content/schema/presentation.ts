@@ -114,6 +114,8 @@ export const atlasManifestSchema = z.strictObject({
       width: z.number().int().positive(),
       height: z.number().int().positive(),
       frameCount: z.number().int().nonnegative(),
+      /** 程序生成的临时占位图形（M1-26）：打包产物不得引用它，content:check 检查。 */
+      placeholder: z.boolean().optional(),
     }),
   ),
 });

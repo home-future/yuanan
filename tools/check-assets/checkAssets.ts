@@ -1,5 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { LEDGER_FIELDS, parseCsv } from "../../src/content/ledger";
+
+export { parseCsv };
 
 /**
  * 素材台账检查（ADR 0008、0009）：
@@ -9,16 +12,7 @@ import { join, relative } from "node:path";
  * - 每页图集不超过 2048×2048；全部图集下载量超过 12 MB 时给警告。
  */
 export const LICENSE_WHITELIST = ["CC0-1.0", "CC-BY-4.0", "CC-BY-3.0", "project"] as const;
-export const FIELDS = [
-  "path",
-  "source_url",
-  "author",
-  "license",
-  "license_url",
-  "retrieved_on",
-  "modified",
-  "notes",
-] as const;
+export const FIELDS = LEDGER_FIELDS;
 export const BUDGET_BYTES = 12 * 1024 * 1024;
 export const MAX_PAGE = 2048;
 /** 不许出现的来源名（小写比较）。 */
@@ -50,34 +44,6 @@ export interface CheckAssetsResult {
   errors: string[];
   warnings: string[];
   atlasBytes: number;
-}
-
-/** 简单 CSV：逗号分隔，字段可用双引号包住，"" 表示一个引号。 */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = [];
-  for (const line of text.split(/\r?\n/)) {
-    if (line.trim() === "") continue;
-    const cells: string[] = [];
-    let cell = "";
-    let quoted = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (quoted) {
-        if (ch === '"' && line[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else if (ch === '"') quoted = false;
-        else cell += ch;
-      } else if (ch === '"') quoted = true;
-      else if (ch === ",") {
-        cells.push(cell);
-        cell = "";
-      } else cell += ch;
-    }
-    cells.push(cell);
-    rows.push(cells);
-  }
-  return rows;
 }
 
 export function checkAssets(input: CheckAssetsInput): CheckAssetsResult {

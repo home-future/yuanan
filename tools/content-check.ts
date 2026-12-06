@@ -1,9 +1,12 @@
 import { loadContentFromFs, loadPresentationFromFs } from "./content/loadFs";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import {
+  checkAtlasManifest,
   checkItemCoverage,
   checkMonsterRoster,
   checkNpcRoster,
+  presentationFrameRefs,
   validateContent,
   validatePresentation,
 } from "../src/content";
@@ -50,6 +53,25 @@ for (const warning of view.warnings) console.warn(`  警告：${warning}`);
 if (!view.ok) {
   console.error(`表现层内容校验失败（${view.errors.length} 个问题）：`);
   for (const error of view.errors) console.error(`  - ${error}`);
+  process.exit(1);
+}
+
+// 图集清单（M1-26）：打包产物引用的每一帧都在 assets/game/atlas.json 列出的图集里，且没有占位图形
+const rawView = loadPresentationFromFs(root, assets);
+let manifest: unknown = null;
+try {
+  manifest = JSON.parse(readFileSync(new URL("game/atlas.json", assets), "utf8"));
+} catch {
+  manifest = null;
+}
+const manifestErrors = checkAtlasManifest({
+  manifest,
+  atlases: rawView.atlases,
+  refs: presentationFrameRefs(view.db, db),
+});
+if (manifestErrors.length > 0) {
+  console.error(`图集清单检查失败（${manifestErrors.length} 个问题）：`);
+  for (const error of manifestErrors) console.error(`  - ${error}`);
   process.exit(1);
 }
 

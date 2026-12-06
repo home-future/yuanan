@@ -295,5 +295,17 @@
   "quest.relight.complete": "镜框正合适……你看，灯亮了。夜船能进港了。这枚灯塔护符是守望者代代相传的，你收下吧。只是潮雾还在从潮洞那边涌出来，这事还没完。",
   "npc.blacksmith.choice.ask-lens-frame": "宁照托我来取灯塔的镜框。",
   "npc.blacksmith.lens-frame": "镜框早打好了，用的是不怕海水的青铜。拿稳了，别磕着边。告诉宁照，下回别等锈穿了才来找我。",
-  "npc.blacksmith.choice.take-frame": "我这就把镜框送去灯塔。"
+  "npc.blacksmith.choice.take-frame": "我这就把镜框送去灯塔。",
+  "ui.credits.open": "致谢",
+  "ui.credits.title": "致谢",
+  "ui.credits.intro": "远岸使用的素材及其授权，按素材台账 assets/LICENSES.csv 自动生成。",
+  "ui.credits.attributions": "需要署名的素材（CC-BY）",
+  "ui.credits.none": "当前版本没有使用 CC-BY 素材。",
+  "ui.credits.author": "作者：{author}",
+  "ui.credits.source": "来源：",
+  "ui.credits.license": "授权：",
+  "ui.credits.modified": "已按本项目美术规格修改",
+  "ui.credits.files": "{count} 个文件",
+  "ui.credits.others": "CC0 素材 {cc0} 个文件；本项目自制（程序生成）素材 {project} 个文件。",
+  "ui.credits.close": "关闭"
 }
