@@ -1,5 +1,6 @@
 import type { ContentDb, StatBlock } from "../content";
 import { PLAYER_ID } from "./constants";
+import { playerStats } from "./stats";
 import type { Combatant, GameState, MonsterState, PlayerState } from "./types";
 
 /** 受指令控制的那名玩家（经验、存档、指令只对它）。 */
@@ -27,22 +28,11 @@ export function allCombatants(state: GameState): Combatant[] {
   return [state.player, ...state.monsters, ...(state.allies ?? [])];
 }
 
-/** 玩家阵营：职业基础值 + 每级成长；怪物：定义里的属性。 */
+/** 玩家阵营：职业基础值 + 每级成长 + 装备（stats.ts）；怪物：定义里的属性。 */
 export function statsOf(state: GameState, content: ContentDb, c: Combatant): StatBlock {
-  if (isPlayerSide(state, c)) return playerStats(content, c.classId, c.level);
+  if (isPlayerSide(state, c)) return playerStats(content, c.classId, c.level, c.equipment);
   const monster = c as MonsterState;
   return content.getMonster(monster.defId).stats;
-}
-
-export function playerStats(content: ContentDb, classId: string, level: number): StatBlock {
-  const cls = content.getClass(classId);
-  const n = level - 1;
-  return {
-    maxHp: cls.baseStats.maxHp + cls.perLevel.maxHp * n,
-    power: cls.baseStats.power + cls.perLevel.power * n,
-    armor: cls.baseStats.armor + cls.perLevel.armor * n,
-    resist: cls.baseStats.resist + cls.perLevel.resist * n,
-  };
 }
 
 /** 敌对：玩家阵营与怪物互相敌对。 */

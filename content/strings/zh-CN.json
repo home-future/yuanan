@@ -59,6 +59,7 @@
   "ui.reject.casting": "正在施法",
   "ui.reject.dead": "你已倒下",
   "ui.reject.notUnlocked": "技能尚未解锁",
+  "ui.reject.wrongSlot": "这件装备不能放在这个部位",
   "ui.reject.invalid": "无法使用",
   "ui.levelUp": "升级！等级 {level}",
   "ui.levelUp.learned": "学会新技能：{skills}",
@@ -74,5 +75,10 @@
   "ui.save.failed": "存档失败：浏览器拒绝写入（可能空间已满）",
   "ui.save.unavailable": "无法使用浏览器存储，本次进度不会保存",
   "zone.landing-beach.name": "登岸滩",
-  "ui.minimap.pending": "小地图（待实现）"
+  "ui.minimap.pending": "小地图（待实现）",
+  "item.reef-blade.name": "礁刃",
+  "item.shell-helm.name": "贝壳盔",
+  "item.kelp-vest.name": "海藻甲",
+  "item.tidewalker-greaves.name": "踏潮护腿",
+  "item.lighthouse-charm.name": "灯塔护符"
 }

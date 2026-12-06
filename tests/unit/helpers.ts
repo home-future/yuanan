@@ -43,6 +43,7 @@ export function fixtureRaw(): RawContent {
     skills: readKind("skills"),
     statuses: readKind("statuses"),
     traps: readKind("traps"),
+    items: readKind("items"),
     balance: readKind("balance"),
     strings: readKind("strings"),
   };
@@ -127,6 +128,7 @@ export function addAlly(
     name: "盟友",
     level,
     xp: 0,
+    equipment: {},
     targetId: null,
     moveDir: null,
   };

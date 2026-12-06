@@ -1,0 +1,21 @@
+{
+  "id": "shell-helm",
+  "nameKey": "item.shell-helm.name",
+  "slot": "head",
+  "iconId": "icon.shell-helm",
+  "qualities": {
+    "common": {
+      "maxHp": 6,
+      "armor": 1
+    },
+    "fine": {
+      "maxHp": 10,
+      "armor": 2
+    },
+    "rare": {
+      "maxHp": 15,
+      "armor": 3,
+      "resist": 1
+    }
+  }
+}

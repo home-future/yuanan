@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { createContentDb, type ContentDb } from "./ContentDb";
 import {
+  QUALITIES,
+  SLOTS,
   balanceSchema,
   classSchema,
+  itemSchema,
   mapSchema,
   monsterSchema,
   skillSchema,
@@ -10,6 +13,7 @@ import {
   trapSchema,
   type Balance,
   type ClassDef,
+  type ItemDef,
   type MapData,
   type MonsterDef,
   type SkillDef,
@@ -29,6 +33,7 @@ export interface RawContent {
   skills: Record<string, unknown>;
   statuses: Record<string, unknown>;
   traps: Record<string, unknown>;
+  items: Record<string, unknown>;
   balance: Record<string, unknown>;
   strings: Record<string, unknown>;
 }
@@ -280,6 +285,63 @@ function checkMonsters(
   }
 }
 
+const STAT_KEYS = ["maxHp", "power", "armor", "resist"] as const;
+
+/**
+ * 装备：文字键存在；品质越高属性越高（每项不低于低一档已有的品质，合计严格更高）。
+ * 部位与品质是否齐全见 checkItemCoverage。
+ */
+function checkItems(
+  items: Record<string, ItemDef>,
+  strings: Record<string, string>,
+  errors: string[],
+): void {
+  for (const item of Object.values(items)) {
+    const where = `items/${item.id}.json`;
+    if (!(item.nameKey in strings)) errors.push(`${where}: 文字键 "${item.nameKey}" 不存在`);
+    let lower: { quality: string; total: number; stats: Record<string, number> } | null = null;
+    for (const quality of QUALITIES) {
+      const bonus = item.qualities[quality];
+      if (!bonus) continue;
+      const stats: Record<string, number> = {};
+      let total = 0;
+      for (const key of STAT_KEYS) {
+        stats[key] = bonus[key] ?? 0;
+        total += stats[key];
+      }
+      if (total <= 0) errors.push(`${where}: 品质 ${quality} 没有任何属性加成`);
+      if (lower) {
+        for (const key of STAT_KEYS) {
+          if ((stats[key] ?? 0) < (lower.stats[key] ?? 0)) {
+            errors.push(`${where}: 品质 ${quality} 的 ${key} 低于 ${lower.quality}`);
+          }
+        }
+        if (total <= lower.total) {
+          errors.push(`${where}: 品质 ${quality} 的属性合计不高于 ${lower.quality}`);
+        }
+      }
+      lower = { quality, total, stats };
+    }
+  }
+}
+
+/**
+ * GDD §6 的装备覆盖：5 个部位 × 3 个品质，每一格至少有一件装备定义提供。
+ * 不放进 validateContent，这样测试用的最小内容集不必凑齐 15 格；pnpm content:check 把它当错误。
+ */
+export function checkItemCoverage(content: Pick<ContentDb, "items">): string[] {
+  const errors: string[] = [];
+  for (const slot of SLOTS) {
+    for (const quality of QUALITIES) {
+      const found = Object.values(content.items).some(
+        (item) => item.slot === slot && item.qualities[quality] !== undefined,
+      );
+      if (!found) errors.push(`items: 部位 ${slot} 没有 ${quality} 品质的装备`);
+    }
+  }
+  return errors;
+}
+
 /** Schema 校验、文件名与 id 一致、引用完整性、地图可达性。 */
 export function validateContent(raw: RawContent): ValidationResult {
   const errors: string[] = [];
@@ -289,6 +351,7 @@ export function validateContent(raw: RawContent): ValidationResult {
   const skills = parseKind<SkillDef>("skills", skillSchema, raw.skills, errors);
   const statuses = parseKind<StatusDef>("statuses", statusSchema, raw.statuses, errors);
   const traps = parseKind<TrapDef>("traps", trapSchema, raw.traps, errors);
+  const items = parseKind<ItemDef>("items", itemSchema, raw.items, errors);
   const balances = parseKind<Balance>("balance", balanceSchema, raw.balance, errors);
 
   const stringsRaw = raw.strings["zh-CN"];
@@ -311,6 +374,7 @@ export function validateContent(raw: RawContent): ValidationResult {
   checkTraps(traps, statuses, strings, errors);
   checkClasses(classes, skills, strings, errors);
   checkMonsters(monsters, skills, strings, errors);
+  checkItems(items, strings, errors);
 
   if (errors.length > 0 || !balance) return { ok: false, db: null, errors };
   return {
@@ -322,6 +386,7 @@ export function validateContent(raw: RawContent): ValidationResult {
       skills,
       statuses,
       traps,
+      items,
       balance,
       strings,
     }),

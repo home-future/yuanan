@@ -1,6 +1,6 @@
 import type { ContentDb } from "../content";
 import { PLAYER_ID } from "./constants";
-import { playerStats } from "./combatants";
+import { playerStats } from "./stats";
 import { createRng } from "./rng";
 import { aiSystem } from "./systems/ai";
 import { castingSystem } from "./systems/casting";
@@ -87,6 +87,7 @@ export function createNewGame(content: ContentDb, params: NewGameParams): GameSt
       name: params.name,
       level,
       xp: params.xp ?? 0,
+      equipment: {},
       targetId: null,
       moveDir: null,
     },

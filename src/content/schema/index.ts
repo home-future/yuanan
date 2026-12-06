@@ -12,6 +12,17 @@ export {
   type Effect,
 } from "./skill";
 export { balanceSchema, type Balance } from "./balance";
+export {
+  QUALITIES,
+  SLOTS,
+  itemSchema,
+  qualitySchema,
+  slotSchema,
+  type ItemDef,
+  type Quality,
+  type Slot,
+  type StatBonus,
+} from "./item";
 export { contentId, stringKey, vec2, type StatBlock } from "./common";
 export {
   ANIM_NAMES,

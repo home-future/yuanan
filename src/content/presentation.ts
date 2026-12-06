@@ -176,6 +176,12 @@ export function validatePresentation(raw: RawPresentation, content: ContentDb): 
       errors.push(`skills/${skill.id}.json: 缺少特效定义 content/vfx/skills/${skill.id}.json`);
     }
   }
+  // 装备 -> 图标（背包、装备栏用）
+  for (const item of Object.values(content.items)) {
+    if (!hasFrame(item.iconId)) {
+      errors.push(`items/${item.id}.json: 图标 "${item.iconId}" 不在任何图集里`);
+    }
+  }
   const particle = (where: string, id: string | undefined): void => {
     if (id !== undefined && !(id in particles)) {
       errors.push(`${where}: 引用了不存在的粒子预设 "${id}"`);

@@ -1,6 +1,7 @@
 import type {
   Balance,
   ClassDef,
+  ItemDef,
   MapData,
   MonsterDef,
   SkillDef,
@@ -16,6 +17,7 @@ export interface ContentDb {
   readonly skills: Readonly<Record<string, SkillDef>>;
   readonly statuses: Readonly<Record<string, StatusDef>>;
   readonly traps: Readonly<Record<string, TrapDef>>;
+  readonly items: Readonly<Record<string, ItemDef>>;
   readonly balance: Balance;
   readonly strings: Readonly<Record<string, string>>;
   getMap(id: string): MapData;
@@ -24,6 +26,7 @@ export interface ContentDb {
   getSkill(id: string): SkillDef;
   getStatus(id: string): StatusDef;
   getTrap(id: string): TrapDef;
+  getItem(id: string): ItemDef;
   /** 取界面文字；键不存在时返回键本身，不抛错（界面不该因为缺字白屏）。 */
   text(key: string): string;
 }
@@ -35,6 +38,7 @@ export interface ContentTables {
   skills: Record<string, SkillDef>;
   statuses: Record<string, StatusDef>;
   traps: Record<string, TrapDef>;
+  items: Record<string, ItemDef>;
   balance: Balance;
   strings: Record<string, string>;
 }
@@ -54,6 +58,7 @@ export function createContentDb(tables: ContentTables): ContentDb {
     getSkill: (id) => lookup(tables.skills, "技能", id),
     getStatus: (id) => lookup(tables.statuses, "状态", id),
     getTrap: (id) => lookup(tables.traps, "陷阱", id),
+    getItem: (id) => lookup(tables.items, "物品", id),
     text: (key) => tables.strings[key] ?? key,
   };
 }

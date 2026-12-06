@@ -1,0 +1,21 @@
+{
+  "id": "kelp-vest",
+  "nameKey": "item.kelp-vest.name",
+  "slot": "chest",
+  "iconId": "icon.kelp-vest",
+  "qualities": {
+    "common": {
+      "maxHp": 10,
+      "armor": 2
+    },
+    "fine": {
+      "maxHp": 15,
+      "armor": 3
+    },
+    "rare": {
+      "maxHp": 22,
+      "armor": 4,
+      "resist": 2
+    }
+  }
+}

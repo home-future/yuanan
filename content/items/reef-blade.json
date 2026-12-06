@@ -1,0 +1,17 @@
+{
+  "id": "reef-blade",
+  "nameKey": "item.reef-blade.name",
+  "slot": "weapon",
+  "iconId": "icon.reef-blade",
+  "qualities": {
+    "common": {
+      "power": 2
+    },
+    "fine": {
+      "power": 3
+    },
+    "rare": {
+      "power": 5
+    }
+  }
+}

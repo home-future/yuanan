@@ -2,6 +2,7 @@ export type { ContentDb } from "./ContentDb";
 export { createContentDb } from "./ContentDb";
 export {
   buildContentDb,
+  checkItemCoverage,
   validateContent,
   type RawContent,
   type ValidationResult,
@@ -25,7 +26,11 @@ export type {
   Balance,
   ClassDef,
   Effect,
+  ItemDef,
   MapData,
+  Quality,
+  Slot,
+  StatBonus,
   MonsterDef,
   SkillDef,
   StatBlock,
@@ -39,4 +44,4 @@ export type {
   SpriteDef,
   VfxDef,
 } from "./schema";
-export { ANIM_NAMES, DIR8, MAX_FLIGHT_MS, MIRRORED_DIRS } from "./schema";
+export { ANIM_NAMES, DIR8, MAX_FLIGHT_MS, MIRRORED_DIRS, QUALITIES, SLOTS } from "./schema";
