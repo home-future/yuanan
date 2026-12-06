@@ -1,0 +1,11 @@
+{
+  "id": "driftwood",
+  "nameKey": "item.driftwood.name",
+  "slot": "trinket",
+  "iconId": "icon.driftwood",
+  "qualities": {
+    "common": {
+      "armor": 1
+    }
+  }
+}

@@ -39,8 +39,15 @@ function total(item: ItemInstance): number {
   return s.maxHp + s.power + s.armor + s.resist;
 }
 
+/**
+ * 三个品质都有的装备。采集物（M1-19 的 driftwood、sea-kelp）只有普通品质，不参与按品质比较的检查。
+ */
+const gearItems = Object.values(real.items).filter((i) =>
+  QUALITIES.every((q) => i.qualities[q] !== undefined),
+);
+
 function itemOfSlot(slot: string): ItemDef {
-  const def = Object.values(real.items).find((i) => i.slot === slot);
+  const def = gearItems.find((i) => i.slot === slot);
   if (!def) throw new Error(`没有 ${slot} 装备`);
   return def;
 }
@@ -68,7 +75,7 @@ describe("装备数据（真实内容）", () => {
   });
 
   it("稀有品质属性高于精良，精良高于普通（每项不低、合计更高）", () => {
-    for (const def of Object.values(real.items)) {
+    for (const def of gearItems) {
       const [common, fine, rare] = (["common", "fine", "rare"] as const).map((quality) =>
         itemStats(real, { defId: def.id, quality }),
       );
@@ -220,7 +227,7 @@ describe("穿戴与卸下", () => {
 
 describe("部位不匹配时拒绝", () => {
   it("把每件装备放进其他 4 个部位都被拒绝（wrongSlot），状态不变", () => {
-    for (const def of Object.values(real.items)) {
+    for (const def of gearItems) {
       for (const slot of SLOTS) {
         if (slot === def.slot) continue;
         const state = newGame();

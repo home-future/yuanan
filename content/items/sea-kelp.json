@@ -1,0 +1,11 @@
+{
+  "id": "sea-kelp",
+  "nameKey": "item.sea-kelp.name",
+  "slot": "trinket",
+  "iconId": "icon.sea-kelp",
+  "qualities": {
+    "common": {
+      "resist": 1
+    }
+  }
+}

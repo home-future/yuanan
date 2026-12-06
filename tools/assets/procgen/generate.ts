@@ -332,6 +332,9 @@ function icon(kind: string): Image {
     "icon.kelp-vest": [0x1e3a2a, 0x5e9a6e],
     "icon.tidewalker-greaves": [0x22323e, 0x6e8ea6],
     "icon.lighthouse-charm": [0x3e3218, 0xd8b45a],
+    // 采集物图标（M1-19）
+    "icon.driftwood": [0x2e2a24, 0x8a7a62],
+    "icon.sea-kelp": [0x16342c, 0x4a8a6a],
   };
   const [dark, light] = bg[kind] ?? [0x333333, 0x888888];
   for (let y = 0; y < 48; y++)
@@ -490,6 +493,23 @@ function icon(kind: string): Image {
     glyph((x, y) => Math.abs(Math.hypot(x, y - 3) - 10) < 2.2, 0xf2d79a);
     glyph((x, y) => Math.hypot(x, y - 3) < 5, 0xfff3c4);
     glyph((x, y) => Math.abs(x) < 1.2 && y > -15 && y < -7, 0xe8e0cc);
+  } else if (kind === "icon.driftwood") {
+    // 斜放的一段浮木，带两道木纹和一个断枝
+    glyph((x, y) => Math.abs(x + y) < 5 && Math.abs(x - y) < 26, 0xc8b08a);
+    glyph((x, y) => Math.abs(x + y - 1.5) < 0.9 && Math.abs(x - y) < 18, 0x8a6e4e);
+    glyph((x, y) => Math.abs(x + y + 2) < 0.9 && Math.abs(x - y) < 12, 0x8a6e4e);
+    glyph((x, y) => Math.abs(x - 4) < 1.6 && y > -10 && y < -3, 0xc8b08a);
+  } else if (kind === "icon.sea-kelp") {
+    // 三条弯曲的海藻叶
+    for (const ox of [-7, 0, 7]) {
+      glyph(
+        (x, y) =>
+          Math.abs(x - ox - Math.sin((y + ox) * 0.35) * 2.5) < 2.4 - (y + 14) * 0.04 &&
+          y > -14 + Math.abs(ox) * 0.4 &&
+          y < 14,
+        0x9ad4a0,
+      );
+    }
   } else {
     glyph(
       (x, y) => Math.hypot(x, y + 2) < 9 || (y < -2 && Math.abs(x) < (y + 16) * 0.55 && y > -16),
@@ -651,8 +671,10 @@ for (const job of SPRITES) {
     "icon.kelp-vest",
     "icon.tidewalker-greaves",
     "icon.lighthouse-charm",
+    "icon.driftwood",
+    "icon.sea-kelp",
   ].map((id) => ({ name: id, img: icon(id) }));
-  writeAtlas("items", frames, "装备图标；tools/assets/procgen/generate.ts 程序生成");
+  writeAtlas("items", frames, "装备与采集物图标；tools/assets/procgen/generate.ts 程序生成");
 }
 
 // 地面图块集：8 张 64×32 横排（顺序即 Tiled 图块 id，地图依赖它，只能在末尾追加）

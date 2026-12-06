@@ -1,0 +1,17 @@
+{
+  "id": "kelp-salve",
+  "nameKey": "quest.kelp-salve.name",
+  "line": "fishing-village",
+  "type": "collect",
+  "giverNpcId": "herbalist",
+  "turnInNpcId": "herbalist",
+  "requiresLevel": 2,
+  "requiresQuestIds": ["net-floats"],
+  "objectives": [{ "kind": "collect", "itemId": "sea-kelp", "count": 2 }],
+  "rewards": { "xp": 60, "gold": 10, "itemIds": [] },
+  "dialogueKeys": {
+    "offer": "quest.kelp-salve.offer",
+    "progress": "quest.kelp-salve.progress",
+    "complete": "quest.kelp-salve.complete"
+  }
+}
