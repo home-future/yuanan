@@ -30,6 +30,7 @@ export class CharacterCreateScene extends Phaser.Scene {
         if (save) this.enterWorld(save);
       },
       onCreate: ({ classId, name }) => void this.createCharacter(classId, name),
+      onImport: (file) => this.importSave(file),
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unmount?.();
@@ -52,6 +53,16 @@ export class CharacterCreateScene extends Phaser.Scene {
         console.warn(this.payload.content.text("ui.save.failed"), error);
       }
     }
+    this.enterWorld(file);
+  }
+
+  /**
+   * 用户已确认的导入（程序设计 §5.5）：写入成功才进入世界；写入失败时抛出，界面显示错误，
+   * 旧档不变（SaveStore 先写临时键）。本次不存档（store 为 null）时直接用导入的存档进入。
+   */
+  private async importSave(file: SaveFile): Promise<void> {
+    const { store } = this.payload;
+    if (store) await store.save(file);
     this.enterWorld(file);
   }
 

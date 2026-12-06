@@ -1,5 +1,6 @@
 import type { ContentDb } from "../../content";
-import type { SaveError } from "../../save";
+import { damagedExportFileName, type SaveError } from "../../save";
+import { downloadText } from "./download";
 
 const STYLE = `
 #save-problem { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
@@ -45,13 +46,10 @@ export function showSaveProblem(content: ContentDb, error: SaveError): Promise<v
       const raw = error.raw;
       const exportButton = document.createElement("button");
       exportButton.textContent = content.text("ui.save.export");
+      exportButton.setAttribute("data-testid", "save-problem-export");
       exportButton.addEventListener("click", () => {
-        const url = URL.createObjectURL(new Blob([raw], { type: "text/plain" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "yuanan-save-damaged.txt";
-        link.click();
-        URL.revokeObjectURL(url);
+        // 原文不一定是 JSON，原样导出，不做任何修整
+        downloadText(raw, damagedExportFileName(new Date()), "text/plain");
       });
       box.append(exportButton);
     }

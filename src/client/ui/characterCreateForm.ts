@@ -1,12 +1,21 @@
 import type { ContentDb } from "../../content";
-import { NAME_MAX_LENGTH, type SaveFile } from "../../save";
+import {
+  NAME_MAX_LENGTH,
+  exportFileName,
+  exportSaveText,
+  importSaveText,
+  type SaveFile,
+} from "../../save";
 import { checkName, classOptions, existingCharacterLabel, nameHint } from "./characterCreate";
+import { downloadText } from "./download";
+import { importConfirmText, importErrorText } from "./saveTransfer";
 
 const STYLE = `
 #character-create { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
   background: rgba(16, 24, 29, 0.82); color: #e8f1f5; font-family: sans-serif; z-index: 5; }
 #character-create .box { width: 420px; max-width: calc(100% - 32px); padding: 24px; background: #1c2a33;
-  border: 2px solid #5c6770; border-radius: 8px; }
+  border: 2px solid #5c6770; border-radius: 8px; max-height: calc(100% - 32px); overflow-y: auto;
+  box-sizing: border-box; }
 #character-create h1 { margin: 0 0 16px; font-size: 24px; }
 #character-create h2 { margin: 0 0 8px; font-size: 16px; }
 #character-create section { margin: 0 0 20px; }
@@ -32,6 +41,9 @@ const STYLE = `
 #character-create button:disabled { opacity: 0.45; cursor: not-allowed; }
 #character-create .confirm { margin: 16px 0 0; padding: 12px; border: 1px solid #c4473a; border-radius: 4px; }
 #character-create .confirm p { margin: 0 0 12px; line-height: 1.6; }
+#character-create .save-file { margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid #3a4a54; }
+#character-create .save-file .error { margin: 12px 0 0; color: #ff8a7a; line-height: 1.6; font-size: 13px;
+  word-break: break-all; }
 `;
 
 export interface CharacterCreateOptions {
@@ -42,6 +54,11 @@ export interface CharacterCreateOptions {
   onContinue: () => void;
   /** 确认新建（已有存档时是在用户确认覆盖之后才调用）。 */
   onCreate: (choice: { classId: string; name: string }) => void;
+  /**
+   * 用户确认导入之后调用，file 已经过 migrate。写入成功后进入世界；
+   * 写入失败时 reject，界面显示错误，当前存档不变。
+   */
+  onImport: (file: SaveFile) => Promise<void>;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -177,6 +194,101 @@ export function mountCharacterCreate(options: CharacterCreateOptions): () => voi
     options.onCreate({ classId: selectedClass(), name });
   };
 
+  /**
+   * "存档文件"：有存档时可以导出；随时可以导入。导入先经 migrate 校验，不合法就只显示错误；
+   * 合法也要用户确认才交给 onImport 写入，因为会替换当前存档。
+   */
+  function saveFileSection(): HTMLElement {
+    const section = el("section", { className: "save-file", testId: "save-file" });
+    section.append(el("h2", { text: t("ui.save.file.title") }));
+
+    if (existing) {
+      const exportButton = el("button", { text: t("ui.save.file.export"), testId: "save-export" });
+      exportButton.type = "button";
+      exportButton.addEventListener("click", () => {
+        downloadText(exportSaveText(existing), exportFileName(new Date()), "application/json");
+      });
+      section.append(exportButton);
+    }
+
+    const picker = el("input", { testId: "save-import-file" });
+    picker.type = "file";
+    picker.accept = ".json,application/json";
+    picker.hidden = true;
+    const importButton = el("button", { text: t("ui.save.file.import"), testId: "save-import" });
+    importButton.type = "button";
+    importButton.addEventListener("click", () => picker.click());
+
+    const error = el("p", { className: "error", testId: "save-import-error" });
+    error.setAttribute("role", "alert");
+    error.hidden = true;
+
+    const confirm = el("div", { className: "confirm", testId: "save-import-confirm" });
+    confirm.hidden = true;
+    const confirmBody = el("p");
+    const yes = el("button", {
+      className: "danger",
+      text: t("ui.save.import.yes"),
+      testId: "save-import-yes",
+    });
+    yes.type = "button";
+    const no = el("button", { text: t("ui.save.import.no"), testId: "save-import-no" });
+    no.type = "button";
+    confirm.append(confirmBody, yes, no);
+
+    let pending: SaveFile | null = null;
+    const showError = (e: unknown): void => {
+      pending = null;
+      confirm.hidden = true;
+      error.textContent = importErrorText(content, e);
+      error.hidden = false;
+    };
+
+    picker.addEventListener("change", () => {
+      const chosen = picker.files?.[0];
+      // 清空选择，同一个文件改过以后可以再选一次
+      picker.value = "";
+      if (!chosen || done) return;
+      error.hidden = true;
+      confirm.hidden = true;
+      pending = null;
+      chosen.text().then(
+        (text) => {
+          try {
+            pending = importSaveText(text);
+          } catch (e) {
+            showError(e);
+            return;
+          }
+          confirmBody.textContent = importConfirmText(content, pending, existing);
+          confirm.hidden = false;
+          no.focus();
+        },
+        (e: unknown) => showError(e),
+      );
+    });
+
+    no.addEventListener("click", () => {
+      pending = null;
+      confirm.hidden = true;
+    });
+    yes.addEventListener("click", () => {
+      const file = pending;
+      if (!file || done) return;
+      done = true;
+      yes.disabled = true;
+      options.onImport(file).catch((e: unknown) => {
+        // 写入失败：旧档由 SaveStore 保证不变，回到可操作的状态
+        done = false;
+        yes.disabled = false;
+        showError(e);
+      });
+    });
+
+    section.append(importButton, picker, error, confirm);
+    return section;
+  }
+
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const check = refresh();
@@ -202,6 +314,8 @@ export function mountCharacterCreate(options: CharacterCreateOptions): () => voi
     hideConfirm();
     nameInput.focus();
   });
+
+  box.append(saveFileSection());
 
   refresh();
   document.head.append(style);
