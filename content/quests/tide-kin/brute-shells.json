@@ -1,0 +1,17 @@
+{
+  "id": "brute-shells",
+  "nameKey": "quest.brute-shells.name",
+  "line": "tide-kin",
+  "type": "kill",
+  "giverNpcId": "town-guard",
+  "turnInNpcId": "town-guard",
+  "requiresLevel": 5,
+  "requiresQuestIds": ["escort-scout"],
+  "objectives": [{ "kind": "kill", "monsterId": "barnacle-brute", "count": 1 }],
+  "rewards": { "xp": 90, "gold": 15, "itemIds": [] },
+  "dialogueKeys": {
+    "offer": "quest.brute-shells.offer",
+    "progress": "quest.brute-shells.progress",
+    "complete": "quest.brute-shells.complete"
+  }
+}
