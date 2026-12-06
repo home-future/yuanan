@@ -13,6 +13,14 @@ export type ContentId = string;
 export type Vec2 = { x: number; y: number };
 
 export type ResourceKind = "rage" | "mana" | "focus";
+export type Slot = "weapon" | "head" | "chest" | "legs" | "trinket";
+export type Quality = "common" | "fine" | "rare";
+
+/** 物品实例只存定义 id 与品质，属性由内容重新算（程序设计 §2.2、§5）。 */
+export interface ItemInstance {
+  defId: ContentId;
+  quality: Quality;
+}
 
 export interface CastState {
   skillId: ContentId;
@@ -36,7 +44,7 @@ export interface Combatant {
   pos: Vec2;
   facing: Vec2;
   hp: number;
-  /** 派生值，升级时重算。 */
+  /** 派生值，升级或穿脱装备时重算。 */
   maxHp: number;
   resource: { kind: ResourceKind; value: number; max: number } | null;
   cast: CastState | null;
@@ -65,6 +73,8 @@ export interface PlayerState extends Combatant {
   level: number;
   /** 当前等级内已累计的经验。满级后恒为 0。 */
   xp: number;
+  /** 已穿戴的装备，按部位。属性由 stats.ts 聚合。 */
+  equipment: Partial<Record<Slot, ItemInstance>>;
   targetId: EntityId | null;
   /** 当前移动方向（单位向量或 null）。由 move 指令设置，持续到下一条 move 指令。 */
   moveDir: Vec2 | null;
@@ -140,6 +150,8 @@ export type RejectReason =
   | "casting"
   | "dead"
   | "notUnlocked"
+  /** 物品部位与要放入的装备槽不一致。 */
+  | "wrongSlot"
   | "invalid";
 
 export type CastInterruptReason = "moved" | "interrupted" | "targetLost" | "cancelled";

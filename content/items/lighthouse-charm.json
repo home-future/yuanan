@@ -1,0 +1,22 @@
+{
+  "id": "lighthouse-charm",
+  "nameKey": "item.lighthouse-charm.name",
+  "slot": "trinket",
+  "iconId": "icon.lighthouse-charm",
+  "qualities": {
+    "common": {
+      "power": 1,
+      "resist": 1
+    },
+    "fine": {
+      "maxHp": 5,
+      "power": 1,
+      "resist": 2
+    },
+    "rare": {
+      "maxHp": 8,
+      "power": 2,
+      "resist": 3
+    }
+  }
+}

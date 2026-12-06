@@ -1,0 +1,21 @@
+{
+  "id": "tidewalker-greaves",
+  "nameKey": "item.tidewalker-greaves.name",
+  "slot": "legs",
+  "iconId": "icon.tidewalker-greaves",
+  "qualities": {
+    "common": {
+      "maxHp": 8,
+      "armor": 1
+    },
+    "fine": {
+      "maxHp": 12,
+      "armor": 2
+    },
+    "rare": {
+      "maxHp": 18,
+      "armor": 3,
+      "resist": 1
+    }
+  }
+}

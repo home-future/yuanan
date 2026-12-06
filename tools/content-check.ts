@@ -1,6 +1,6 @@
 import { loadContentFromFs, loadPresentationFromFs } from "./content/loadFs";
 import { fileURLToPath } from "node:url";
-import { validateContent, validatePresentation } from "../src/content";
+import { checkItemCoverage, validateContent, validatePresentation } from "../src/content";
 import { checkRepoAssets } from "./check-assets/checkAssets";
 
 const root = new URL("../content/", import.meta.url);
@@ -13,6 +13,14 @@ if (!result.ok) {
   process.exit(1);
 }
 const db = result.db;
+
+// GDD §6：5 个部位 × 3 个品质都要有装备定义
+const coverage = checkItemCoverage(db);
+if (coverage.length > 0) {
+  console.error(`装备覆盖检查失败（${coverage.length} 个问题）：`);
+  for (const error of coverage) console.error(`  - ${error}`);
+  process.exit(1);
+}
 
 // 表现层：精灵、动画帧、特效、粒子、图集帧名、墙格碰撞（ADR 0009）
 const view = validatePresentation(loadPresentationFromFs(root, assets), db);
@@ -35,7 +43,7 @@ if (assetResult.errors.length > 0) {
 console.log(
   `内容校验通过：${Object.keys(db.maps).length} 张地图，${Object.keys(db.classes).length} 个职业，` +
     `${Object.keys(db.skills).length} 个技能，${Object.keys(db.statuses).length} 个状态，${Object.keys(db.traps).length} 个陷阱，` +
-    `${Object.keys(db.monsters).length} 种怪物，${Object.keys(db.strings).length} 条文字；` +
+    `${Object.keys(db.monsters).length} 种怪物，${Object.keys(db.items).length} 件装备，${Object.keys(db.strings).length} 条文字；` +
     `${Object.keys(view.db.sprites).length} 个精灵，${Object.keys(view.db.vfx).length} 份技能特效，` +
     `${Object.keys(view.db.particles).length} 个粒子预设。`,
 );

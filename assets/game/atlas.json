@@ -47,6 +47,14 @@
       "width": 512,
       "height": 136,
       "frameCount": 29
+    },
+    "items": {
+      "json": "atlas/items.json",
+      "image": "atlas/items.png",
+      "imageBytes": 3704,
+      "width": 256,
+      "height": 52,
+      "frameCount": 5
     }
   }
 }

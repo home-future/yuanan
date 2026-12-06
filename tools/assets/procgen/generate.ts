@@ -259,6 +259,12 @@ function icon(kind: string): Image {
     "icon.tripwire-trap": [0x3a2c1c, 0xa8804a],
     "icon.leap-back": [0x1e3a3a, 0x5aa0a0],
     "icon.tidal-breath": [0x2a4a3a, 0x7ac4a0],
+    // 装备图标（M1-11）：底色按部位区分，品质颜色由界面另加
+    "icon.reef-blade": [0x3a2e2a, 0x9a8a7a],
+    "icon.shell-helm": [0x3e3428, 0xb8a27e],
+    "icon.kelp-vest": [0x1e3a2a, 0x5e9a6e],
+    "icon.tidewalker-greaves": [0x22323e, 0x6e8ea6],
+    "icon.lighthouse-charm": [0x3e3218, 0xd8b45a],
   };
   const [dark, light] = bg[kind] ?? [0x333333, 0x888888];
   for (let y = 0; y < 48; y++)
@@ -384,6 +390,39 @@ function icon(kind: string): Image {
         0xd8f5e6,
       );
     }
+  } else if (kind === "icon.reef-blade") {
+    // 斜放的短刃与护手
+    glyph((x, y) => Math.abs(x - y) < 3.2 && x + y < 4 && x + y > -24, 0xeef4f6);
+    glyph((x, y) => Math.abs(x + y - 8) < 2 && Math.abs(x - y) < 9, 0xf2c14e);
+    glyph((x, y) => Math.abs(x - y) < 2 && x + y >= 10 && x + y < 22, 0x6b4a32);
+  } else if (kind === "icon.shell-helm") {
+    // 半球形盔与护檐，上面几道贝壳纹
+    glyph((x, y) => Math.hypot(x, y - 6) < 14 && y < 6, 0xf0e2c8);
+    glyph((x, y) => y >= 6 && y < 10 && Math.abs(x) < 16, 0xd9c49e);
+    glyph((x, y) => y < 4 && Math.hypot(x, y - 6) < 13 && Math.abs(x) % 7 < 1.2, 0xb89a6e);
+  } else if (kind === "icon.kelp-vest") {
+    // 上宽下窄的护甲与两道海藻纹
+    glyph(
+      (x, y) =>
+        y > -14 && y < 15 && Math.abs(x) < 15 - (y + 14) * 0.2 && !(y < -6 && Math.abs(x) < 4),
+      0xa8d4b0,
+    );
+    for (const ox of [-6, 6])
+      glyph(
+        (x, y) => Math.abs(x - ox - Math.sin(y * 0.5) * 1.5) < 1.2 && y > -4 && y < 13,
+        0x3e6e4a,
+      );
+  } else if (kind === "icon.tidewalker-greaves") {
+    // 两只护腿
+    for (const ox of [-6, 6]) {
+      glyph((x, y) => Math.abs(x - ox) < 4.5 && y > -15 && y < 11, 0xd6e2ea);
+      glyph((x, y) => y >= 11 && y < 15 && x - ox > -5 && x - ox < 8, 0xb0c4d2);
+    }
+  } else if (kind === "icon.lighthouse-charm") {
+    // 挂绳、圆环与中间的灯光
+    glyph((x, y) => Math.abs(Math.hypot(x, y - 3) - 10) < 2.2, 0xf2d79a);
+    glyph((x, y) => Math.hypot(x, y - 3) < 5, 0xfff3c4);
+    glyph((x, y) => Math.abs(x) < 1.2 && y > -15 && y < -7, 0xe8e0cc);
   } else {
     glyph(
       (x, y) => Math.hypot(x, y + 2) < 9 || (y < -2 && Math.abs(x) < (y + 16) * 0.55 && y > -16),
@@ -515,6 +554,18 @@ for (const job of SPRITES) {
     frames.push({ name: id, img: icon(id) });
   }
   writeAtlas("fx", frames, "粒子贴图、弹道与技能图标；tools/assets/procgen/generate.ts 程序生成");
+}
+
+// 装备图标（M1-11）：每件装备定义一张，三个品质共用
+{
+  const frames: { name: string; img: Image }[] = [
+    "icon.reef-blade",
+    "icon.shell-helm",
+    "icon.kelp-vest",
+    "icon.tidewalker-greaves",
+    "icon.lighthouse-charm",
+  ].map((id) => ({ name: id, img: icon(id) }));
+  writeAtlas("items", frames, "装备图标；tools/assets/procgen/generate.ts 程序生成");
 }
 
 // 地面图块集：4 张 64×32 横排

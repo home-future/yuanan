@@ -1,5 +1,5 @@
 import type { ContentDb } from "../../content";
-import { playerStats } from "../combatants";
+import { playerStats } from "../stats";
 import type { GameState, SimEvent } from "../types";
 
 /** 经验缩放：怪物每比玩家高一级，倍率加 xpLevelDiffStep（低则减），夹在 [0, xpScaleMax]。 */
@@ -20,7 +20,7 @@ export function xpForKill(
 /** 按当前等级重算派生属性。最大生命增加多少，当前生命就增加多少。 */
 export function applyLevelStats(state: GameState, content: ContentDb): void {
   const player = state.player;
-  const stats = playerStats(content, player.classId, player.level);
+  const stats = playerStats(content, player.classId, player.level, player.equipment);
   const gained = stats.maxHp - player.maxHp;
   player.maxHp = stats.maxHp;
   player.hp = Math.min(player.maxHp, Math.max(1, player.hp + Math.max(0, gained)));
