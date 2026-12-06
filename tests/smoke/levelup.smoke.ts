@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { continueCharacter, savedCharacter, walkOutOfTown } from "./startPage";
 
@@ -39,6 +40,13 @@ async function tap(page: Page, key: string): Promise<void> {
   await page.keyboard.up(key);
 }
 
+/** 5 → 6 级要的经验取自内容（content/balance/global.json 的 xpToNext[4]），调数值后不用改测试。 */
+const xpToSix = (
+  JSON.parse(readFileSync("content/balance/global.json", "utf8")) as { xpToNext: number[] }
+).xpToNext[4];
+if (xpToSix === undefined) throw new Error("global.json 缺少 5 → 6 级的 xpToNext");
+const startXp = xpToSix - 1;
+
 const slotSkills = async (page: Page): Promise<string[]> =>
   ((await hook<Hud>(page, "getHud")).hud?.slots ?? []).map((s) => s.skillId);
 
@@ -50,18 +58,18 @@ test("升级：技能栏出现新解锁的技能，有升级提示，并存档",
   });
   page.on("pageerror", (err) => problems.push(`pageerror: ${err.message}`));
 
-  // 先写一份 5 级、差 1 点升级的存档（5 → 6 级要 420 点），再从启动页继续
+  // 先写一份 5 级、差 1 点升级的存档，再从启动页继续
   await page.goto("/");
-  await page.evaluate(() => {
+  await page.evaluate((xp) => {
     window.localStorage.setItem(
       "yuanan.save.v1",
       JSON.stringify({
         schemaVersion: 1,
         savedAt: new Date().toISOString(),
-        character: { classId: "mist-mage", name: "升级", level: 5, xp: 419 },
+        character: { classId: "mist-mage", name: "升级", level: 5, xp },
       }),
     );
-  });
+  }, startXp);
   await page.reload();
   await continueCharacter(page);
   await page.waitForFunction(() => "__yuananSmoke" in window, undefined, { timeout: 10_000 });
@@ -70,7 +78,7 @@ test("升级：技能栏出现新解锁的技能，有升级提示，并存档",
     .toBeGreaterThan(0);
 
   const before = await hook<State>(page, "getState");
-  expect(before.player).toMatchObject({ level: 5, xp: 419 });
+  expect(before.player).toMatchObject({ level: 5, xp: startXp });
   expect(await slotSkills(page)).toEqual(["mist-bolt", "frost-bolt", "kindle"]);
   expect((await hook<Hud>(page, "getHud")).levelUp).toBeNull();
 

@@ -225,7 +225,9 @@ describe("潮卫: 坚守（mitigation）", () => {
     const state = newWarden(8);
     step(state, [{ type: "useSkill", skillId: "hold-fast" }], content);
     const mitigated = hitWarden(state, base);
-    expect(mitigated).toBe(Math.max(1, Math.round(unmitigated * (1 - effect.percent / 100))));
+    // 规则层对未取整的伤害一次取整，这里从已取整的值推算，允许差 1
+    const expected = Math.max(1, Math.round(unmitigated * (1 - effect.percent / 100)));
+    expect(Math.abs(mitigated - expected)).toBeLessThanOrEqual(1);
     expect(mitigated).toBeLessThan(unmitigated);
 
     // 持续 durationTicks：tick 0 到 durationTicks - 1 减伤，之后恢复，到期的实例被移除

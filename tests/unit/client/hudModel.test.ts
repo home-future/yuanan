@@ -126,7 +126,7 @@ describe("hudModel: 技能栏、公共冷却、施法条", () => {
       mana: 100,
       maxMana: 100,
       xp: 0,
-      xpToNext: 300,
+      xpToNext: real.balance.xpToNext[3],
     });
     expect(buildHudModel(mage(10), real, 0).player.xpToNext).toBeNull();
   });

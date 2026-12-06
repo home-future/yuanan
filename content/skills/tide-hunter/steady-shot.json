@@ -7,7 +7,7 @@
   "triggersGcd": true,
   "cost": {
     "kind": "focus",
-    "amount": 20
+    "amount": 14
   },
   "range": 9,
   "target": "enemy",
@@ -17,7 +17,7 @@
     {
       "kind": "damage",
       "school": "physical",
-      "base": 14,
+      "base": 10,
       "powerCoef": 1.1
     }
   ]
