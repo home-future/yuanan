@@ -1,0 +1,21 @@
+{
+  "id": "rust-anchor-loot",
+  "dropChance": 1,
+  "entries": [
+    {
+      "itemId": "reef-blade",
+      "quality": "rare",
+      "weight": 1
+    },
+    {
+      "itemId": "shell-helm",
+      "quality": "rare",
+      "weight": 1
+    },
+    {
+      "itemId": "lighthouse-charm",
+      "quality": "rare",
+      "weight": 1
+    }
+  ]
+}

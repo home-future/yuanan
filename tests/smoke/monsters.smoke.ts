@@ -65,7 +65,10 @@ test("每种普通怪和精英怪都能被打死，发放经验并播放死亡�
     .toBeGreaterThan(0);
 
   const initial = await smoke<State>(page, "getState");
-  expect(new Set(initial.monsters.map((m) => m.defId))).toEqual(new Set(MONSTER_IDS));
+  // 另有首领锈锚（M1-09），由 boss.smoke.ts 测
+  expect(new Set(initial.monsters.map((m) => m.defId))).toEqual(
+    new Set([...MONSTER_IDS, "rust-anchor"]),
+  );
 
   await page.locator("canvas").click();
   await setManualClock(page, true);

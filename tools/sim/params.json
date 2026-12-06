@@ -3,5 +3,13 @@
   "firstSeed": 1000,
   "reactionJitterTicks": 3,
   "startOffsetTiles": 1.5,
-  "maxTicksPerRun": 1200
+  "maxTicksPerRun": 1200,
+  "bossFight": {
+    "runsPerScenario": 200,
+    "firstSeed": 5000,
+    "maxTicksPerRun": 3000,
+    "dpsOpenerTicks": 40,
+    "reactionJitterTicks": 3,
+    "minTankShare": 0.8
+  }
 }

@@ -12,6 +12,8 @@ assets/game/atlas/kelp-shambler.json,tools/assets/procgen/generate.ts,Yuanan pro
 assets/game/atlas/kelp-shambler.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"kelp-shambler 的 5 方向 × 5 种动画与头像；tools/assets/procgen/models.ts 渲染"
 assets/game/atlas/mist-mage.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"mist-mage.png 的帧表"
 assets/game/atlas/mist-mage.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"mist-mage 的 5 方向 × 5 种动画与头像；tools/assets/procgen/models.ts 渲染"
+assets/game/atlas/rust-anchor.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"rust-anchor.png 的帧表"
+assets/game/atlas/rust-anchor.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"rust-anchor 的 5 方向 × 5 种动画与头像；tools/assets/procgen/models.ts 渲染"
 assets/game/atlas/shore.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"shore.png 的帧表"
 assets/game/atlas/shore.png,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"礁石墙、港口与潮洞道具、贴地装饰；tools/assets/procgen/models.ts 与 generate.ts 渲染"
 assets/game/atlas/tide-crawler.json,tools/assets/procgen/generate.ts,Yuanan project,project,tools/assets/procgen/README.md,2026-12-06,no,"tide-crawler.png 的帧表"

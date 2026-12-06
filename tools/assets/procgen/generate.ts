@@ -23,6 +23,7 @@ import {
   kelpShambler,
   mistMage,
   rockWall,
+  rustAnchor,
   tideCrawler,
   tideHunter,
   tideSeer,
@@ -112,6 +113,14 @@ const SPRITES: SpriteJob[] = [
     shadow: { rx: 18, ry: 8 },
     hitArea: { w: 40, h: 76 },
     portrait: { zoom: 2.6, focusZ: 1.3 },
+  },
+  // M1-09：首领
+  {
+    id: "rust-anchor",
+    model: rustAnchor,
+    shadow: { rx: 30, ry: 13 },
+    hitArea: { w: 64, h: 108 },
+    portrait: { zoom: 1.8, focusZ: 1.95 },
   },
 ];
 
@@ -300,6 +309,10 @@ function icon(kind: string): Image {
     "icon.shell-crush": [0x4a2c1e, 0xb07a52],
     "icon.mist-lance": [0x1e3e4a, 0x6ab0c4],
     "icon.drowning-hex": [0x163a38, 0x3f8a80],
+    // 首领技能（M1-09）
+    "icon.anchor-swing": [0x3a2a22, 0x8a5a3e],
+    "icon.anchor-slam": [0x4a1e14, 0xc0703f],
+    "icon.rust-chain": [0x2e2a28, 0x9a4f2e],
     // 装备图标（M1-11）：底色按部位区分，品质颜色由界面另加
     "icon.reef-blade": [0x3a2e2a, 0x9a8a7a],
     "icon.shell-helm": [0x3e3428, 0xb8a27e],
@@ -607,6 +620,9 @@ for (const job of SPRITES) {
     "icon.shell-crush",
     "icon.mist-lance",
     "icon.drowning-hex",
+    "icon.anchor-swing",
+    "icon.anchor-slam",
+    "icon.rust-chain",
   ]) {
     frames.push({ name: id, img: icon(id) });
   }

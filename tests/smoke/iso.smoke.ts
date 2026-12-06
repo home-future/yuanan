@@ -64,12 +64,13 @@ test("等距画面：待机、施法、击杀后的动画与截图", async ({ pa
 
   const first = await snapshot(page);
   expect(first.missingFrames).toEqual([]);
-  // 灯塔湾有多个刷新点（M1-07）：玩家一个，其余是 3 种普通怪和 2 种精英怪（M1-08）
+  // 灯塔湾有多个刷新点（M1-07）：玩家一个，其余是 3 种普通怪、2 种精英怪（M1-08）和首领锈锚（M1-09）
   expect([...new Set(first.entities.map((e) => e.spriteId))].sort()).toEqual([
     "barnacle-brute",
     "cave-flitter",
     "kelp-shambler",
     "mist-mage",
+    "rust-anchor",
     "tide-crawler",
     "tide-seer",
   ]);

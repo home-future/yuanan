@@ -91,5 +91,10 @@
   "item.shell-helm.name": "贝壳盔",
   "item.kelp-vest.name": "海藻甲",
   "item.tidewalker-greaves.name": "踏潮护腿",
-  "item.lighthouse-charm.name": "灯塔护符"
+  "item.lighthouse-charm.name": "灯塔护符",
+  "skill.anchor-swing.name": "锚链挥击",
+  "skill.anchor-slam.name": "沉锚重砸",
+  "skill.rust-chain.name": "锈蚀锁链",
+  "status.rusted.name": "锈蚀",
+  "monster.rust-anchor.name": "锈锚"
 }

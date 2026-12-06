@@ -1,0 +1,26 @@
+{
+  "id": "rust-chain",
+  "nameKey": "skill.rust-chain.name",
+  "iconId": "icon.rust-chain",
+  "castTicks": 30,
+  "cooldownTicks": 120,
+  "triggersGcd": true,
+  "cost": null,
+  "range": 7,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "physical",
+      "base": 5,
+      "powerCoef": 0.3
+    },
+    {
+      "kind": "applyStatus",
+      "statusId": "rusted",
+      "durationTicks": 120
+    }
+  ]
+}

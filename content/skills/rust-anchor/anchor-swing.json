@@ -1,0 +1,21 @@
+{
+  "id": "anchor-swing",
+  "nameKey": "skill.anchor-swing.name",
+  "iconId": "icon.anchor-swing",
+  "castTicks": 0,
+  "cooldownTicks": 40,
+  "triggersGcd": false,
+  "cost": null,
+  "range": 2.0,
+  "target": "enemy",
+  "movableWhileCasting": false,
+  "interruptLockoutTicks": 40,
+  "effects": [
+    {
+      "kind": "damage",
+      "school": "physical",
+      "base": 3,
+      "powerCoef": 0.25
+    }
+  ]
+}

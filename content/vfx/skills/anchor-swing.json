@@ -1,0 +1,7 @@
+{
+  "id": "anchor-swing",
+  "impact": {
+    "particles": "sand-hit",
+    "flash": true
+  }
+}
