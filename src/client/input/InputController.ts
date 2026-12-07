@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { Command } from "../../sim";
 import { screenDirToSim } from "../iso/iso";
+import { PressLatch } from "./pressLatch";
 
 type KeyList = Phaser.Input.Keyboard.Key[];
 
@@ -8,15 +9,16 @@ type KeyList = Phaser.Input.Keyboard.Key[];
  * 键盘到 Command 的映射：移动（WASD 按屏幕方向，经 screenDirToSim 换成规则层方向）、
  * 技能栏 1–6 号键、Tab 切换目标、Esc 关对话窗口 / 取消施法 / 取消目标、
  * F 交互（拾取或对话，对象由场景决定，见 interactPressed）、B 打开或关闭背包（bagPressed）、L 打开或关闭任务日志（questLogPressed）。
+ * 单次按键用 PressLatch 记录，按下和松开落在同一帧也不会丢（M1-30）。
  */
 export class InputController {
   private readonly move: { up: KeyList; down: KeyList; left: KeyList; right: KeyList };
-  private readonly skillKeys: Phaser.Input.Keyboard.Key[];
-  private readonly tab: Phaser.Input.Keyboard.Key;
-  private readonly esc: Phaser.Input.Keyboard.Key;
-  private readonly interact: Phaser.Input.Keyboard.Key;
-  private readonly bag: Phaser.Input.Keyboard.Key;
-  private readonly questLog: Phaser.Input.Keyboard.Key;
+  private readonly skillKeys: PressLatch[];
+  private readonly tab: PressLatch;
+  private readonly esc: PressLatch;
+  private readonly interact: PressLatch;
+  private readonly bag: PressLatch;
+  private readonly questLog: PressLatch;
   private lastDirKey = "0,0";
 
   constructor(scene: Phaser.Scene, slotCount: number) {
@@ -30,12 +32,13 @@ export class InputController {
       right: [kb.addKey(K.D), kb.addKey(K.RIGHT)],
     };
     const digits = [K.ONE, K.TWO, K.THREE, K.FOUR, K.FIVE, K.SIX];
-    this.skillKeys = digits.slice(0, slotCount).map((code) => kb.addKey(code));
-    this.tab = kb.addKey(K.TAB);
-    this.esc = kb.addKey(K.ESC);
-    this.interact = kb.addKey(K.F);
-    this.bag = kb.addKey(K.B);
-    this.questLog = kb.addKey(K.L);
+    const latch = (code: number): PressLatch => new PressLatch(kb.addKey(code));
+    this.skillKeys = digits.slice(0, slotCount).map(latch);
+    this.tab = latch(K.TAB);
+    this.esc = latch(K.ESC);
+    this.interact = latch(K.F);
+    this.bag = latch(K.B);
+    this.questLog = latch(K.L);
     kb.addCapture([K.TAB, K.UP, K.DOWN, K.LEFT, K.RIGHT]); // 不让浏览器抢走这些键
   }
 
@@ -57,12 +60,13 @@ export class InputController {
 
     this.skillKeys.forEach((key, i) => {
       const skillId = skillIds[i];
-      if (skillId && Phaser.Input.Keyboard.JustDown(key)) {
+      // 先读按键再看技能：空格子上的按下也要清掉，不留到以后
+      if (key.take() && skillId) {
         commands.push({ type: "useSkill", skillId });
       }
     });
-    if (Phaser.Input.Keyboard.JustDown(this.tab)) commands.push({ type: "cycleTarget" });
-    if (Phaser.Input.Keyboard.JustDown(this.esc)) {
+    if (this.tab.take()) commands.push({ type: "cycleTarget" });
+    if (this.esc.take()) {
       commands.push(
         panelOpen
           ? { type: "closeDialogue" }
@@ -76,16 +80,16 @@ export class InputController {
 
   /** 本帧是否按下了交互键 F（每次按下只返回一次 true）。 */
   interactPressed(): boolean {
-    return Phaser.Input.Keyboard.JustDown(this.interact);
+    return this.interact.take();
   }
 
   /** 本帧是否按下了背包键 B（每次按下只返回一次 true）。 */
   bagPressed(): boolean {
-    return Phaser.Input.Keyboard.JustDown(this.bag);
+    return this.bag.take();
   }
 
   /** 本帧是否按下了任务日志键 L（每次按下只返回一次 true）。 */
   questLogPressed(): boolean {
-    return Phaser.Input.Keyboard.JustDown(this.questLog);
+    return this.questLog.take();
   }
 }
